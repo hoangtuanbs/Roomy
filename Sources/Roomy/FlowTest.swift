@@ -1073,7 +1073,10 @@ final class FlowTest {
         try expect(AppEnvironment.defaults.integer(forKey: CloudBackupModel.Keys.minimumBytes) == 100_000_000, "the size was not kept")
         try expect(Set(backup.items.map(\.path)) == [render, trip], "found: \(backup.items.map(\.path))")
         try expect(backup.destination?.folderPath == drive, "the destination is \(backup.destination?.folderPath ?? "none")")
-        try expect(Set(backup.destinations.map(\.provider.name)) == ["iCloud Drive", "Dropbox"], "destinations: \(backup.destinations.map(\.provider.name))")
+        // The sandbox has iCloud Drive, Dropbox and two Google Drive accounts (the stuck one and the work one).
+        try expect(backup.destinations.map(\.provider.name).sorted() == ["Dropbox", "Google Drive", "Google Drive", "iCloud Drive"],
+                   "destinations: \(backup.destinations.map(\.provider.name))")
+        try expect(backup.destinations.first?.provider.name == "iCloud Drive", "iCloud Drive is not listed first")
 
         // A folder outside the cloud folders is refused with a warning.
         backup.use(folder: home + "/Documents")
