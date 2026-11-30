@@ -58,7 +58,11 @@ export async function onRequestPost({ request, env }) {
     if (!check.success) return reply({ ok: false, error: "The bot check didn't pass. Please reload the page and try again." }, 400);
   }
 
-  if (!env.RESEND_API_KEY || !env.CONTACT_TO) {
+  // Secrets pasted into a settings page often carry a stray space or newline.
+  const apiKey = String(env.RESEND_API_KEY || "").trim();
+  const to = String(env.CONTACT_TO || "").trim();
+  const from = String(env.CONTACT_FROM || "").trim();
+  if (!apiKey || !to) {
     return reply({ ok: false, error: "The contact form isn't connected yet. Please open an issue on GitHub instead." }, 503);
   }
 
@@ -73,8 +77,8 @@ export async function onRequestPost({ request, env }) {
   // One key per submission, so a retry can never deliver the same message twice.
   const idempotencyKey = `contact-${crypto.randomUUID()}`;
   const payload = JSON.stringify({
-    from: env.CONTACT_FROM || "RoomyDisk website <onboarding@resend.dev>",
-    to: [env.CONTACT_TO],
+    from: from || "RoomyDisk website <onboarding@resend.dev>",
+    to: [to],
     reply_to: email,
     subject,
     text,
@@ -84,7 +88,7 @@ export async function onRequestPost({ request, env }) {
     fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
-        authorization: `Bearer ${env.RESEND_API_KEY}`,
+        authorization: `Bearer ${apiKey}`,
         "content-type": "application/json",
         "idempotency-key": idempotencyKey,
       },
@@ -105,7 +109,8 @@ export async function onRequestPost({ request, env }) {
   else console.error("contact email failed", res.status, result.name || "", result.message || "");
 
   if (res.status === 429) return reply({ ok: false, error: "Lots of messages today. Please try again tomorrow." }, 503);
-  if (!res.ok) return reply({ ok: false, error: "Your message couldn't be sent just now. Please try again in a minute." }, 502);
+  // "reason" is Resend's error code (such as validation_error); it names no secret and helps the site owner.
+  if (!res.ok) return reply({ ok: false, reason: result.name || `http_${res.status}`, error: "Your message couldn't be sent just now. Please try again in a minute." }, 502);
   return reply({ ok: true });
 }
 
