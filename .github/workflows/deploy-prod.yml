@@ -38,7 +38,7 @@ concurrency:
 
 jobs:
   deploy-prod:
-    runs-on: avrea-macos-latest
+    runs-on: [self-hosted, macOS, ARM64]
     environment:
       name: production
       url: https://github.com/${{ github.repository }}/releases/latest
