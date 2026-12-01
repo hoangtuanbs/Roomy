@@ -17,9 +17,11 @@ public struct PhotosLibrary: Sendable, Identifiable, Equatable {
     public let isSystemLibrary: Bool
     /// Whether Optimize Mac Storage is on. Nil when it cannot be known, which is the case on every Mac checked so far.
     public let optimizeStorage: Bool?
+    /// True when the walk stopped at its entry cap, so the sizes are minimums.
+    public let isPartial: Bool
 
     public init(path: String, name: String, isReadable: Bool, bytes: Int64, originalsBytes: Int64?,
-                isSystemLibrary: Bool, optimizeStorage: Bool?) {
+                isSystemLibrary: Bool, optimizeStorage: Bool?, isPartial: Bool = false) {
         self.path = path
         self.name = name
         self.isReadable = isReadable
@@ -27,6 +29,7 @@ public struct PhotosLibrary: Sendable, Identifiable, Equatable {
         self.originalsBytes = originalsBytes
         self.isSystemLibrary = isSystemLibrary
         self.optimizeStorage = optimizeStorage
+        self.isPartial = isPartial
     }
 }
 
@@ -45,11 +48,15 @@ public struct PhotosLibraryInspector: Sendable {
     public let homePath: String
     /// Reads Optimize Mac Storage for the library at a path, or nil when unknown.
     public let optimizeStorageSetting: @Sendable (String) -> Bool?
+    /// Entries counted across one library's walk before it stops. A library has many thumbnails, so the cap is high.
+    public let maxEntries: Int
 
     public init(homePath: String = NSHomeDirectory(),
-                optimizeStorageSetting: @escaping @Sendable (String) -> Bool? = { _ in nil }) {
+                optimizeStorageSetting: @escaping @Sendable (String) -> Bool? = { _ in nil },
+                maxEntries: Int = 500_000) {
         self.homePath = DiskScanner.standardize(homePath)
         self.optimizeStorageSetting = optimizeStorageSetting
+        self.maxEntries = maxEntries
     }
 
     /// The Photos libraries in Pictures, by name.
@@ -62,17 +69,55 @@ public struct PhotosLibraryInspector: Sendable {
                 let readable = DirectoryReader.list(path: path) != nil
                 let originals = path + "/originals"
                 let hasOriginals = readable && DirectoryReader.entry(atPath: originals) != nil
+                let measured = readable
+                    ? Self.measure(path, originals: hasOriginals ? originals : nil, maxEntries: maxEntries)
+                    : (bytes: Int64(0), originalsBytes: Int64(0), partial: false)
                 return PhotosLibrary(
                     path: path,
                     name: String(entry.name.dropLast(".photoslibrary".count)),
                     isReadable: readable,
-                    bytes: readable ? DiskUsage.allocatedSize(atPath: path) : 0,
-                    originalsBytes: hasOriginals ? DiskUsage.allocatedSize(atPath: originals) : nil,
+                    bytes: measured.bytes,
+                    originalsBytes: hasOriginals ? measured.originalsBytes : nil,
                     isSystemLibrary: entry.name == Self.systemLibraryName,
-                    optimizeStorage: optimizeStorageSetting(path)
+                    optimizeStorage: optimizeStorageSetting(path),
+                    isPartial: measured.partial
                 )
             }
             .sorted { $0.bytes != $1.bytes ? $0.bytes > $1.bytes : $0.name < $1.name }
+    }
+
+    /// One walk of a library that records its whole size and the size of its originals folder, counting hard links
+    /// once. It stops after `maxEntries` entries or when the task is cancelled, and says so.
+    static func measure(_ path: String, originals: String?, maxEntries: Int) -> (bytes: Int64, originalsBytes: Int64, partial: Bool) {
+        guard let root = DirectoryReader.entry(atPath: path) else { return (0, 0, false) }
+        var total = root.allocated
+        var originalsTotal: Int64 = 0
+        guard root.kind == .directory else { return (total, 0, false) }
+        var counted = 0
+        var seen = Set<FileIdentity>()
+        var stack: [(path: String, inOriginals: Bool)] = [(path, false)]
+        while let (dir, inOriginals) = stack.popLast() {
+            if Task.isCancelled { return (total, originalsTotal, true) }
+            guard let entries = DirectoryReader.list(path: dir) else { continue }
+            for entry in entries {
+                counted += 1
+                if counted > maxEntries { return (total, originalsTotal, true) }
+                if entry.kind != .directory && entry.linkCount > 1 {
+                    if !seen.insert(FileIdentity(device: entry.device, inode: entry.inode)).inserted { continue }
+                }
+                let childPath = DiskScanner.join(dir, entry.name)
+                let within = inOriginals || childPath == originals
+                total += entry.allocated
+                if within { originalsTotal += entry.allocated }
+                if entry.kind == .directory { stack.append((childPath, within)) }
+            }
+        }
+        return (total, originalsTotal, false)
+    }
+
+    private struct FileIdentity: Hashable {
+        let device: UInt64
+        let inode: UInt64
     }
 
     /// Tells the user where to change Optimize Mac Storage, since Roomy cannot read or change it.

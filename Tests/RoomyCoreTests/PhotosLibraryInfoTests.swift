@@ -69,6 +69,29 @@ final class PhotosLibraryInfoTests: XCTestCase {
         XCTAssertEqual(inspector.libraries().first?.optimizeStorage, true)
     }
 
+    /// The sizes from the one walk match what a separate measure of the library and its originals gives.
+    func testSizesMatchSeparateMeasuresOfTheLibraryAndItsOriginals() throws {
+        try file("Pictures/Photos Library.photoslibrary/database/Photos.sqlite", bytes: 50_000)
+        try file("Pictures/Photos Library.photoslibrary/originals/A/IMG_1.heic", bytes: 30_000)
+        try file("Pictures/Photos Library.photoslibrary/resources/thumb.jpg", bytes: 9_000)
+
+        let library = try XCTUnwrap(PhotosLibraryInspector(homePath: home).libraries().first)
+        let path = library.path
+        XCTAssertEqual(library.bytes, DiskUsage.allocatedSize(atPath: path))
+        XCTAssertEqual(library.originalsBytes, DiskUsage.allocatedSize(atPath: path + "/originals"))
+        XCTAssertFalse(library.isPartial)
+    }
+
+    /// A library with more entries than the cap is measured partly, and says so.
+    func testAWalkThatHitsItsCapIsReportedAsPartial() throws {
+        for index in 0..<10 {
+            try file("Pictures/Big.photoslibrary/resources/thumb\(index).jpg", bytes: 4_000)
+        }
+        let library = try XCTUnwrap(PhotosLibraryInspector(homePath: home, maxEntries: 5).libraries().first)
+        XCTAssertTrue(library.isPartial)
+        XCTAssertLessThan(library.bytes, DiskUsage.allocatedSize(atPath: library.path))
+    }
+
     func testEmptyPicturesFolderGivesNoLibraries() {
         XCTAssertEqual(PhotosLibraryInspector(homePath: home).libraries(), [])
     }
