@@ -6,6 +6,7 @@ import UserNotifications
 enum GrowthAlertSettings {
     static let rulesKey = "growthAlertRules"
     static let lastAlertsKey = "growthAlertLastAlerts"
+    static let overLimitKey = "growthAlertOverLimit"
     static let gigabyte: Int64 = 1_000_000_000
 
     static func decode(_ data: Data) -> GrowthAlertRules {
@@ -30,6 +31,16 @@ enum GrowthAlertSettings {
         }
         set { AppEnvironment.defaults.set(newValue.mapValues { $0.timeIntervalSince1970 }, forKey: lastAlertsKey) }
     }
+
+    /// The folders (as written in the rules) that were over their size limit at the last check. Cleared when a folder
+    /// drops back under its limit, so it can alert again when it crosses the limit later.
+    static var overLimit: Set<String> {
+        get { Set(AppEnvironment.defaults.stringArray(forKey: overLimitKey) ?? []) }
+        set { AppEnvironment.defaults.set(newValue.sorted(), forKey: overLimitKey) }
+    }
+
+    /// The paths of the watched folders, so a scan's record keeps them (see `FolderSizes`).
+    static var watchedPaths: [String] { rules.folders.map(\.path) }
 
     static func isWatched(_ path: String) -> Bool {
         rules.folders.contains { $0.path == path }
@@ -60,16 +71,23 @@ enum GrowthAlertChecker {
         // The baseline is read before the new record is saved, so the record never compares with itself.
         let baseline = store.weekAgo(for: record.rootPath, now: record.date)
         try? store.append(record)
+        // Which folders are over their limit is kept up to date even when no alert goes out, so a folder that drops
+        // back under its limit can alert again when it crosses it later.
+        let wasOver = GrowthAlertSettings.overLimit
+        GrowthAlertSettings.overLimit = GrowthAlert.overLimitPaths(rules: rules, sizeOf: { record.bytes(at: $0) },
+                                                                   previous: wasOver)
+        // Alert times of folders that are no longer watched are dropped.
+        GrowthAlertSettings.lastAlerts = GrowthAlert.pruned(GrowthAlertSettings.lastAlerts, keeping: rules.folders)
         guard !rules.folders.isEmpty else { return 0 }
         // Growth is only compared with a record about a week old; the oldest one there is would describe a shorter time.
         let weekAgo = baseline.flatMap { $0.isFallback ? nil : $0.record }
         let events = GrowthAlert.evaluate(rules: rules, current: record, weekAgo: weekAgo,
-                                          lastAlerts: GrowthAlertSettings.lastAlerts, now: record.date)
+                                          lastAlerts: GrowthAlertSettings.lastAlerts, overLimit: wasOver, now: record.date)
         guard !events.isEmpty else { return 0 }
         let sent = await GrowthAlertNotifier.post(events)
         var alerts = GrowthAlertSettings.lastAlerts
         for path in sent { alerts[path] = record.date }
-        GrowthAlertSettings.lastAlerts = alerts
+        GrowthAlertSettings.lastAlerts = GrowthAlert.pruned(alerts, keeping: rules.folders)
         return sent.count
     }
 }

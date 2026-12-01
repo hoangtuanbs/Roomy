@@ -234,6 +234,12 @@ public struct DiskScanner: Sendable {
         }
     }
 
+    /// True when `path` is `folder` itself or lies inside it. Compares whole path components, so `/a/Downloads2` is not
+    /// inside `/a/Downloads`.
+    public static func isInside(_ path: String, folder: String) -> Bool {
+        path == folder || path.hasPrefix(folder == "/" ? "/" : folder + "/")
+    }
+
     public static func standardize(_ path: String) -> String {
         var p = (path as NSString).expandingTildeInPath
         p = (p as NSString).standardizingPath

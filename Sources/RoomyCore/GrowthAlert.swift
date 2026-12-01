@@ -43,6 +43,9 @@ public struct GrowthAlertEvent: Sendable, Equatable {
 
 /// Decides which watched folders should alert now. At most one alert per folder per day: a size over the limit comes
 /// before growth. Folders missing from the record are skipped.
+///
+/// A folder over its limit alerts once when it crosses the limit. It stays "over" (see `overLimitPaths`) until it drops
+/// back under, and only then can it alert again.
 public enum GrowthAlert {
     /// At least this long between two alerts for the same folder.
     public static let repeatInterval: TimeInterval = 24 * 60 * 60
@@ -53,9 +56,11 @@ public enum GrowthAlert {
         current: FolderSizes,
         weekAgo: FolderSizes?,
         lastAlerts: [String: Date],
+        overLimit: Set<String> = [],
         now: Date
     ) -> [GrowthAlertEvent] {
-        evaluate(rules: rules, sizeOf: { current.bytes(at: $0) }, weekAgo: weekAgo, lastAlerts: lastAlerts, now: now)
+        evaluate(rules: rules, sizeOf: { current.bytes(at: $0) }, weekAgo: weekAgo, lastAlerts: lastAlerts,
+                 overLimit: overLimit, now: now)
     }
 
     /// Evaluates the rules, reading each folder's current size with `sizeOf` (nil when it is not known).
@@ -64,11 +69,14 @@ public enum GrowthAlert {
     ///   - weekAgo: the baseline record for growth. Growth is skipped for folders it does not have.
     ///   - lastAlerts: when each folder last alerted, by the folder's path as written in the rules. A folder whose
     ///     last alert is in the future (the clock went back) is not held back.
+    ///   - overLimit: the folders (as written in the rules) that were already over their limit at the last check. Such a
+    ///     folder does not get another size alert until `overLimitPaths` clears it.
     public static func evaluate(
         rules: GrowthAlertRules,
         sizeOf: (String) -> Int64?,
         weekAgo: FolderSizes?,
         lastAlerts: [String: Date],
+        overLimit: Set<String> = [],
         now: Date
     ) -> [GrowthAlertEvent] {
         var events: [GrowthAlertEvent] = []
@@ -81,7 +89,7 @@ public enum GrowthAlert {
             guard let bytes = sizeOf(key) else { continue }
             let name = folderName(folder.path)
 
-            if folder.thresholdBytes > 0, bytes > folder.thresholdBytes {
+            if folder.thresholdBytes > 0, bytes > folder.thresholdBytes, !overLimit.contains(folder.path) {
                 let message = String(
                     format: String(localized: "%@ is now %@, over the %@ you set."),
                     name, ByteFormat.string(bytes), ByteFormat.string(folder.thresholdBytes))
@@ -105,6 +113,27 @@ public enum GrowthAlert {
             }
         }
         return events
+    }
+
+    /// The folders (as written in the rules) that are over their size limit now. A folder whose size is not in the
+    /// record keeps its `previous` state, so a folder that is missing from one scan is not alerted again when it returns.
+    public static func overLimitPaths(rules: GrowthAlertRules, sizeOf: (String) -> Int64?, previous: Set<String>) -> Set<String> {
+        var over = Set<String>()
+        for folder in rules.folders {
+            guard let bytes = sizeOf(DiskScanner.standardize(folder.path)) else {
+                if previous.contains(folder.path) { over.insert(folder.path) }
+                continue
+            }
+            if folder.thresholdBytes > 0, bytes > folder.thresholdBytes { over.insert(folder.path) }
+        }
+        return over
+    }
+
+    /// The alert times of the folders that are still watched; the others are dropped, so the saved times do not grow
+    /// with every folder ever watched.
+    public static func pruned(_ alerts: [String: Date], keeping folders: [WatchedFolder]) -> [String: Date] {
+        let watched = Set(folders.map(\.path))
+        return alerts.filter { watched.contains($0.key) }
     }
 
     /// The last part of a folder's path, such as "Downloads"; "/" for the root of the disk.

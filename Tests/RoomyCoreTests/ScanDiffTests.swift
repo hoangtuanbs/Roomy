@@ -150,4 +150,61 @@ final class ScanDiffTests: XCTestCase {
         XCTAssertEqual(diff.grew(limit: 10).first { $0.path == root + "/fresh" }?.delta, second.size(second.index(ofPath: root + "/fresh")!))
         XCTAssertLessThan(diff.changes.first { $0.path == root + "/other" }?.delta ?? 0, 0)
     }
+
+    // MARK: Folders too small to be recorded
+
+    func testAFolderThatWasTooSmallBeforeOnlyCountsAsAtLeastItsBound() {
+        // Small was 45 MB (under the 50 MB minimum) and is 55 MB now: the change is at least 5 MB, below the floor.
+        let old = FolderSizes(rootPath: "/scan", date: now, sizes: ["/scan": 1000 * mb], minimumBytes: 50 * mb)
+        let new = FolderSizes(rootPath: "/scan", date: now, sizes: ["/scan": 1010 * mb, "/scan/Small": 55 * mb],
+                              minimumBytes: 50 * mb)
+
+        let diff = ScanDiff(old: old, new: new, minimumChange: 1, minimumShare: 0)
+
+        XCTAssertNil(diff.grew(limit: 10).first { $0.path == "/scan/Small" }, "+55 MB was never a real change")
+        XCTAssertEqual(diff.changes.first { $0.path == "/scan/Small" }?.delta, 5 * mb, "The bound is 55 MB less the 50 MB minimum")
+    }
+
+    func testAFolderThatGrewPastTheMinimumIsReportedAsAtLeastTheBound() {
+        // Big was under 50 MB and is 120 MB now: at least 70 MB of growth, which is reported as an estimate.
+        let old = FolderSizes(rootPath: "/scan", date: now, sizes: ["/scan": 1000 * mb], minimumBytes: 50 * mb)
+        let new = FolderSizes(rootPath: "/scan", date: now, sizes: ["/scan": 1120 * mb, "/scan/Big": 120 * mb],
+                              minimumBytes: 50 * mb)
+
+        let diff = ScanDiff(old: old, new: new, minimumChange: 1, minimumShare: 0)
+
+        let big = diff.grew(limit: 10).first { $0.path == "/scan/Big" }
+        XCTAssertEqual(big?.delta, 70 * mb)
+        XCTAssertEqual(big?.isEstimate, true)
+        XCTAssertEqual(diff.changes.first { $0.path == "/scan" }?.isEstimate, false, "Exact folders are not estimates")
+    }
+
+    func testAFolderThatShrankBelowTheMinimumIsReportedAsAtLeastTheBound() {
+        let old = FolderSizes(rootPath: "/scan", date: now, sizes: ["/scan": 1000 * mb, "/scan/Gone": 200 * mb],
+                              minimumBytes: 50 * mb)
+        let new = FolderSizes(rootPath: "/scan", date: now, sizes: ["/scan": 800 * mb], minimumBytes: 50 * mb)
+
+        let diff = ScanDiff(old: old, new: new, minimumChange: 1, minimumShare: 0)
+
+        let gone = diff.shrank(limit: 10).first { $0.path == "/scan/Gone" }
+        XCTAssertEqual(gone?.delta, -150 * mb, "At least 150 MB went away: it was 200 MB and is under 50 MB now")
+        XCTAssertEqual(gone?.isEstimate, true)
+    }
+
+    func testABoundWhoseDirectionIsNotCertainIsNotReported() {
+        // Small was under 50 MB and is 30 MB now: it may have grown or shrunk, so no change is claimed.
+        let old = FolderSizes(rootPath: "/scan", date: now, sizes: ["/scan": 1000 * mb], minimumBytes: 50 * mb)
+        let new = FolderSizes(rootPath: "/scan", date: now, sizes: ["/scan": 1030 * mb, "/scan/Small": 30 * mb],
+                              minimumBytes: 50 * mb)
+
+        let diff = ScanDiff(old: old, new: new, minimumChange: 1, minimumShare: 0)
+
+        XCTAssertNil(diff.changes.first { $0.path == "/scan/Small" })
+    }
+
+    func testRecordsFromBeforeTheMinimumWasStoredUseTheDefault() throws {
+        let json = #"{"rootPath":"/scan","date":0,"volumeID":"","sizes":{"/scan":1}}"#
+        let record = try JSONDecoder().decode(FolderSizes.self, from: Data(json.utf8))
+        XCTAssertEqual(record.minimumBytes, FolderSizes.defaultMinimumBytes)
+    }
 }

@@ -510,7 +510,9 @@ final class AppModel {
         let snapshot = scanned.snapshot(scannedAt: date)
         let store = AppEnvironment.scanHistory
         Task.detached(priority: .utility) {
-            _ = await GrowthAlertChecker.record(FolderSizes(tree: ScanTree(snapshot: snapshot), date: date), in: store)
+            let record = FolderSizes(tree: ScanTree(snapshot: snapshot), date: date,
+                                     alwaysInclude: GrowthAlertSettings.watchedPaths)
+            _ = await GrowthAlertChecker.record(record, in: store)
         }
     }
 
@@ -980,14 +982,29 @@ final class AppModel {
     }
 
     /// Opens Space Changes at a watched folder, and selects that folder on the map when the scan has it. Nothing closes.
+    /// With no scan that holds the folder, Space Changes opens on the saved history that does.
     func openWatchedFolder(_ path: String) {
-        if let tree, let node = tree.index(ofPath: path) {
-            zoomingOut = false
-            currentFolder = tree.parent(node) ?? ScanTree.root
-            selection = node
+        var root: String?
+        if let tree {
+            if DiskScanner.isInside(DiskScanner.standardize(path), folder: tree.rootPath) { root = tree.rootPath }
+            if let node = tree.index(ofPath: path) {
+                zoomingOut = false
+                currentFolder = tree.parent(node) ?? ScanTree.root
+                selection = node
+            }
         }
-        openSpaceChanges()
+        if root == nil { root = historyRoot(containing: path) }
+        showSpaceChanges = true
+        spaceChanges.open(root: root)
         spaceChanges.drill(into: path)
+    }
+
+    /// The folder whose saved history holds `path`: the last scanned folder or another one with history, the most
+    /// specific that contains it. Nil when none does.
+    private func historyRoot(containing path: String) -> String? {
+        var candidates = AppEnvironment.scanHistory.roots()
+        if let last = AppEnvironment.defaults.string(forKey: BackgroundCheckSettings.lastScanKey) { candidates.append(last) }
+        return ScanHistoryStore.root(containing: path, in: candidates)
     }
 
     /// Whether the folder at `path` is in the scan on show, so the map can select it.

@@ -194,4 +194,48 @@ final class ScanHistoryTests: XCTestCase {
         XCTAssertFalse(trend.isEmpty)
         XCTAssertTrue(SizeTrend(path: "/scan/Missing", records: records).isEmpty)
     }
+
+    // MARK: Watched folders, pruning, and the history of a folder
+
+    func testWatchedFoldersAreKeptWhateverTheirDepthOrSize() {
+        let tree = sampleTree()
+        // With a depth limit of 1, Deeper (under Old/Deep) is not recorded.
+        let plain = FolderSizes(tree: tree, maxDepth: 1, minimumBytes: 50 * mb, date: now)
+        XCTAssertNil(plain.bytes(at: "/scan/Downloads/Old/Deep/Deeper"))
+        XCTAssertNil(plain.bytes(at: "/scan/Downloads/Old"))
+
+        let watched = FolderSizes(tree: tree, maxDepth: 1, minimumBytes: 50 * mb, date: now,
+                                  alwaysInclude: ["/scan/Downloads/Old/Deep/Deeper"])
+        XCTAssertEqual(watched.bytes(at: "/scan/Downloads/Old/Deep/Deeper"), 300 * mb)
+        XCTAssertEqual(watched.bytes(at: "/scan/Downloads/Old/Deep"), 300 * mb, "The folders above it are kept too")
+        XCTAssertEqual(watched.bytes(at: "/scan/Downloads/Old"), 301 * mb)
+        XCTAssertEqual(watched.minimumBytes, 50 * mb)
+    }
+
+    func testAFolderOlderThanNinetyDaysIsRemovedWhenAnotherIsSaved() throws {
+        let store = ScanHistoryStore(directory: folder + "/History")
+        try store.append(record("/old/root", daysAgo: 100))
+        XCTAssertEqual(store.roots(), ["/old/root"])
+
+        try store.append(record("/new/root", daysAgo: 0))
+        XCTAssertEqual(store.roots(), ["/new/root"], "The folder with no record in 90 days is pruned")
+        XCTAssertTrue(store.records(for: "/old/root").isEmpty)
+    }
+
+    func testOnlyTheNewestFoldersAreKeptBeyondTheCap() throws {
+        let store = ScanHistoryStore(directory: folder + "/History", maxRoots: 3)
+        for (i, daysAgo) in [5.0, 4.0, 3.0, 2.0, 1.0].enumerated() {
+            try store.append(record("/root\(i)", daysAgo: daysAgo))
+        }
+        XCTAssertEqual(Set(store.roots()), ["/root2", "/root3", "/root4"], "The oldest folders go first")
+    }
+
+    func testARootIsFoundByTheMostSpecificFolderThatHoldsIt() {
+        let roots = ["/Users/me", "/Users/me/Downloads", "/Users/me/Downloads2"]
+        XCTAssertEqual(ScanHistoryStore.root(containing: "/Users/me/Downloads/a.zip", in: roots), "/Users/me/Downloads")
+        XCTAssertEqual(ScanHistoryStore.root(containing: "/Users/me/Downloads2", in: roots), "/Users/me/Downloads2")
+        XCTAssertEqual(ScanHistoryStore.root(containing: "/Users/me/Music", in: roots), "/Users/me")
+        XCTAssertNil(ScanHistoryStore.root(containing: "/elsewhere", in: roots))
+        XCTAssertFalse(DiskScanner.isInside("/Users/me/Downloads2", folder: "/Users/me/Downloads"))
+    }
 }

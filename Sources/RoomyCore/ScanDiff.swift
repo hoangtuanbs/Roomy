@@ -4,25 +4,38 @@ import Foundation
 public struct SizeChange: Sendable, Equatable, Identifiable {
     public var id: String { path }
     public let path: String
+    /// The recorded size before, or 0 when the folder was too small to be recorded then (see `isEstimate`).
     public let oldBytes: Int64
+    /// The recorded size after, or 0 when the folder was too small to be recorded then (see `isEstimate`).
     public let newBytes: Int64
+    /// True when one side was too small to be recorded, so its size is only known to be under the record's minimum.
+    /// Then `delta` is a lower bound: the folder changed by at least this much, in the same direction.
+    public let isEstimate: Bool
+    /// Positive when the folder grew, negative when it shrank. For an estimate, the smallest change that is certain.
+    public let delta: Int64
 
     public init(path: String, oldBytes: Int64, newBytes: Int64) {
+        self.init(path: path, oldBytes: oldBytes, newBytes: newBytes, isEstimate: false, delta: newBytes - oldBytes)
+    }
+
+    init(path: String, oldBytes: Int64, newBytes: Int64, isEstimate: Bool, delta: Int64) {
         self.path = path
         self.oldBytes = oldBytes
         self.newBytes = newBytes
+        self.isEstimate = isEstimate
+        self.delta = delta
     }
-
-    /// Positive when the folder grew, negative when it shrank.
-    public var delta: Int64 { newBytes - oldBytes }
 }
 
 /// What grew or shrank between an older and a newer `FolderSizes` record of the same root.
 ///
-/// A folder present in both records has an exact change. A folder missing from one record counts as 0 there only when
-/// its parent is recorded on that side, because then it was too small to be kept. When the parent is missing too, the
-/// folder's size is unknown and it is skipped. Changes below the threshold are never reported: the threshold is the
-/// larger of `minimumChange` and `minimumShare` of the root's larger recorded size.
+/// A folder present in both records has an exact change. A folder missing from one record was too small to be kept
+/// there, so its size on that side is somewhere under that record's minimum. Its change is then only known as a bound:
+/// a folder that appeared (or grew from nothing) counts at least `newBytes - oldMinimum`, and it is reported only when
+/// that bound is a growth; one that disappeared counts at least `oldBytes - newMinimum` as a shrink, and only when that
+/// bound is a shrink. A folder whose parent is missing too has an unknown size and is skipped. Changes below the
+/// threshold are never reported: the threshold is the larger of `minimumChange` and `minimumShare` of the root's larger
+/// recorded size. A bound is also reported only when it is bigger than the record's minimum.
 public struct ScanDiff: Sendable, Equatable {
     /// Changes smaller than this (10 MB) are not reported by default.
     public static let defaultMinimumChange: Int64 = 10_000_000
@@ -42,6 +55,8 @@ public struct ScanDiff: Sendable, Equatable {
     public let totalDelta: Int64
     /// The smallest change that is reported.
     public let threshold: Int64
+    /// The smallest size a bound is reported for: the larger minimum of the two records.
+    let estimateFloor: Int64
 
     public init(
         old: FolderSizes,
@@ -52,11 +67,29 @@ public struct ScanDiff: Sendable, Equatable {
         rootPath = old.rootPath
         oldDate = old.date
         newDate = new.date
+        estimateFloor = max(old.minimumBytes, new.minimumBytes)
 
         var comparable: [SizeChange] = []
         for path in Set(old.sizes.keys).union(new.sizes.keys).sorted() {
-            guard let before = Self.size(of: path, in: old), let after = Self.size(of: path, in: new) else { continue }
-            comparable.append(SizeChange(path: path, oldBytes: before, newBytes: after))
+            switch (old.sizes[path], new.sizes[path]) {
+            case let (before?, after?):
+                comparable.append(SizeChange(path: path, oldBytes: before, newBytes: after))
+            case let (nil, after?):
+                // Missing before. Only a folder whose parent was recorded then was too small to be kept.
+                guard Self.wasTooSmall(path, in: old) else { continue }
+                let growth = after - old.minimumBytes
+                if growth > 0 {
+                    comparable.append(SizeChange(path: path, oldBytes: 0, newBytes: after, isEstimate: true, delta: growth))
+                }
+            case let (before?, nil):
+                guard Self.wasTooSmall(path, in: new) else { continue }
+                let shrink = before - new.minimumBytes
+                if shrink > 0 {
+                    comparable.append(SizeChange(path: path, oldBytes: before, newBytes: 0, isEstimate: true, delta: -shrink))
+                }
+            case (nil, nil):
+                continue
+            }
         }
         changes = comparable
         let rootSize = max(old.rootBytes ?? 0, new.rootBytes ?? 0)
@@ -75,7 +108,8 @@ public struct ScanDiff: Sendable, Equatable {
         mostSpecific(reportable.filter { $0.delta < 0 }, limit: limit)
     }
 
-    /// The reported changes of the direct subfolders of `path`, biggest change first.
+    /// The reported changes of the direct subfolders of `path`, biggest change first. Estimates are marked with
+    /// `isEstimate`, so the UI can say "at least".
     public func children(of path: String) -> [SizeChange] {
         let parent = DiskScanner.standardize(path)
         return reportable
@@ -86,7 +120,10 @@ public struct ScanDiff: Sendable, Equatable {
     // MARK: Helpers
 
     private var reportable: [SizeChange] {
-        changes.filter { abs($0.delta) >= threshold && $0.delta != 0 }
+        changes.filter { change in
+            guard abs(change.delta) >= threshold, change.delta != 0 else { return false }
+            return !change.isEstimate || abs(change.delta) > estimateFloor
+        }
     }
 
     /// Keeps the most specific changes of one direction, sorted by size of change.
@@ -102,11 +139,10 @@ public struct ScanDiff: Sendable, Equatable {
         return Array(sorted.prefix(max(0, limit)))
     }
 
-    /// The recorded size of `path` in `record`, or nil when it cannot be known (see the type's description).
-    private static func size(of path: String, in record: FolderSizes) -> Int64? {
-        if let bytes = record.sizes[path] { return bytes }
-        guard let parent = parentPath(of: path), record.sizes[parent] != nil else { return nil }
-        return 0
+    /// True when `path` is missing from `record` while its parent is recorded: the folder was then too small to be kept.
+    private static func wasTooSmall(_ path: String, in record: FolderSizes) -> Bool {
+        guard let parent = parentPath(of: path) else { return false }
+        return record.sizes[parent] != nil
     }
 
     /// The folder above `path`, or nil for "/".

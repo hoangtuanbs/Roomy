@@ -90,9 +90,9 @@ final class SpaceChangesModel {
         return Array(inside.prefix(Self.listLimit))
     }
 
-    /// Shows the changes inside `path` in the lists.
+    /// Shows the changes inside `path` in the lists. Only folders inside the root can be shown.
     func drill(into path: String) {
-        guard let root, path.hasPrefix(root) else { return }
+        guard let root, DiskScanner.isInside(path, folder: root) else { return }
         focus = path
     }
 

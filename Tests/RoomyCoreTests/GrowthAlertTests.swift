@@ -134,4 +134,34 @@ final class GrowthAlertTests: XCTestCase {
         let data = try JSONEncoder().encode(rules)
         XCTAssertEqual(try JSONDecoder().decode(GrowthAlertRules.self, from: data), rules)
     }
+
+    func testAFolderOverItsLimitAlertsOnceUntilItDropsBelow() {
+        let folders = GrowthAlertRules(folders: [WatchedFolder(path: downloads, thresholdBytes: 40 * gb)])
+        var over = GrowthAlert.overLimitPaths(rules: folders, sizeOf: { _ in 50 * gb }, previous: [])
+        XCTAssertEqual(over, [downloads])
+        let first = GrowthAlert.evaluate(rules: folders, sizeOf: { _ in 50 * gb }, weekAgo: nil, lastAlerts: [:],
+                                         overLimit: [], now: now)
+        XCTAssertEqual(first.count, 1, "Crossing the limit alerts")
+        // Still over a day later: no second alert while the folder stays over.
+        let later = now.addingTimeInterval(2 * 86_400)
+        XCTAssertTrue(GrowthAlert.evaluate(rules: folders, sizeOf: { _ in 55 * gb }, weekAgo: nil, lastAlerts: [:],
+                                           overLimit: over, now: later).isEmpty)
+        // Back under the limit clears the flag; crossing again alerts again.
+        over = GrowthAlert.overLimitPaths(rules: folders, sizeOf: { _ in 30 * gb }, previous: over)
+        XCTAssertTrue(over.isEmpty)
+        XCTAssertEqual(GrowthAlert.evaluate(rules: folders, sizeOf: { _ in 45 * gb }, weekAgo: nil, lastAlerts: [:],
+                                            overLimit: over, now: later.addingTimeInterval(86_400)).count, 1)
+    }
+
+    func testAFolderMissingFromTheRecordKeepsItsOverLimitState() {
+        let folders = GrowthAlertRules(folders: [WatchedFolder(path: downloads, thresholdBytes: 40 * gb)])
+        XCTAssertEqual(GrowthAlert.overLimitPaths(rules: folders, sizeOf: { _ in nil }, previous: [downloads]), [downloads])
+        XCTAssertTrue(GrowthAlert.overLimitPaths(rules: folders, sizeOf: { _ in nil }, previous: []).isEmpty)
+    }
+
+    func testAlertTimesOfUnwatchedFoldersArePruned() {
+        let kept = WatchedFolder(path: downloads, thresholdBytes: gb)
+        let alerts = [downloads: now, "/Users/me/Music": now]
+        XCTAssertEqual(GrowthAlert.pruned(alerts, keeping: [kept]), [downloads: now])
+    }
 }

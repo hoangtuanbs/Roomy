@@ -92,6 +92,13 @@ enum SpaceChangeText {
         return String(localized: "No change")
     }
 
+    /// The same, for a change that is only known to be at least this big (one side was too small to be recorded).
+    static func signed(_ change: SizeChange) -> String {
+        guard change.isEstimate else { return signed(change.delta) }
+        if change.delta > 0 { return String(format: String(localized: "at least +%@"), change.delta.bytes) }
+        return String(format: String(localized: "at least −%@"), (-change.delta).bytes)
+    }
+
     /// The period the comparison covers, such as "since last week" or "since 3 Nov 2026" when no record is a week old.
     static func period(_ comparison: SpaceChangesModel.Comparison) -> String {
         if comparison.baseline.isFallback {
@@ -245,7 +252,7 @@ private struct ChangeRow: View {
         let name = (change.path as NSString).lastPathComponent
         let parent = (change.path as NSString).deletingLastPathComponent
         let onMap = model.canShowInMap(change.path)
-        let signed = SpaceChangeText.signed(change.delta)
+        let signed = SpaceChangeText.signed(change)
         HStack(spacing: 10) {
             Button {
                 model.spaceChanges.drill(into: change.path)
