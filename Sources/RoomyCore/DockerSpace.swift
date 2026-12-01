@@ -43,20 +43,27 @@ public enum DockerUsageState: Sendable, Equatable {
     case notInstalled
     /// Docker is installed but its engine did not answer, so it is probably not running.
     case notRunning
+    /// Docker's current context talks to a Docker engine on another computer (ssh://, tcp://, or a socket outside
+    /// the usual folders). Nothing is read or removed here.
+    case otherMachine
     case ready(DockerUsage)
 }
 
 /// The things `DockerSpace.prune` can remove.
+///
+/// The order is the order they run in. Volumes go before stopped containers: a volume that only a stopped container
+/// used is not an unused volume until that container is gone, so pruning containers first would free volumes the
+/// sheet never showed.
 public enum DockerPruneKind: String, CaseIterable, Sendable {
     /// Images no container uses (`docker image prune -a`). They can be downloaded again.
     case unusedImages
-    /// Stopped containers (`docker container prune`). Their saved state is lost, but nothing else.
-    case stoppedContainers
     /// The build cache (`docker builder prune -a`). Builds are slower the next time.
     case buildCache
     /// Volumes no container uses (`docker volume prune`). Volumes hold data that can NOT be recovered once removed,
     /// so the UI keeps this one unchecked and asks for confirmation.
     case unusedVolumes
+    /// Stopped containers (`docker container prune`). Their saved state is lost, but nothing else.
+    case stoppedContainers
 
     /// True for kinds whose removal can lose data that cannot be downloaded again.
     public var losesData: Bool { self == .unusedVolumes }
@@ -89,6 +96,10 @@ public struct DockerPruneReport: Sendable, Equatable {
 
 /// Reads and prunes Docker's disk use through the `docker` command-line tool. Nothing runs unless a Docker tool
 /// is found at one of the known paths. Tests and the flow test pass a `FakeToolRunner`.
+///
+/// Every command names the current Docker context explicitly (`docker --context <name> …`), and only runs when that
+/// context talks to a socket on this Mac. A context that points at another computer is left alone: Docker would
+/// otherwise prune that machine.
 public struct DockerSpace: Sendable {
     public let home: String
     public let runner: any ToolRunning
@@ -98,6 +109,10 @@ public struct DockerSpace: Sendable {
     static let usageTimeout: TimeInterval = 30
     /// Timeout for each prune command. Pruning a large build cache can take minutes.
     static let pruneTimeout: TimeInterval = 600
+    /// Timeout for the quick `docker context` questions.
+    static let contextTimeout: TimeInterval = 15
+    /// `DOCKER_HOST` is blanked for every command, so the context decides where Docker goes, not the environment.
+    static let environment = ["DOCKER_HOST": ""]
 
     public init(home: String = NSHomeDirectory(), runner: any ToolRunning = SystemToolRunner(),
                 exists: @escaping @Sendable (String) -> Bool = ToolLocator.defaultExists) {
@@ -122,12 +137,62 @@ public struct DockerSpace: Sendable {
         ToolLocator.firstInstalled(Self.candidatePaths(home: home), exists: exists)
     }
 
-    /// Docker's disk use. Runs `docker system df` only when Docker is installed.
+    /// Docker's disk use. Runs `docker system df` only when Docker is installed and its current context is a local
+    /// socket.
     public func usage() -> DockerUsageState {
+        switch target() {
+        case .notInstalled: return .notInstalled
+        case .unreadable: return .notRunning
+        case .otherMachine: return .otherMachine
+        case .local(let docker, let context):
+            guard let output = runner.run(docker, Self.arguments(context, ["system", "df", "--format", "{{json .}}"]),
+                                          timeout: Self.usageTimeout, environment: Self.environment),
+                  output.status == 0 else { return .notRunning }
+            return .ready(Self.parseUsage(output.text))
+        }
+    }
+
+    /// Where Docker commands go, decided before any of them runs.
+    enum Target {
+        case notInstalled
+        /// Installed, but the context could not be read.
+        case unreadable
+        /// The context points at a socket or host that is not on this Mac.
+        case otherMachine
+        case local(docker: String, context: String)
+    }
+
+    /// Reads the current context and its endpoint. Only a `unix://` socket in the usual Docker folders counts as local.
+    func target() -> Target {
         guard let docker = locate() else { return .notInstalled }
-        guard let output = runner.run(docker, ["system", "df", "--format", "{{json .}}"], timeout: Self.usageTimeout),
-              output.status == 0 else { return .notRunning }
-        return .ready(Self.parseUsage(output.text))
+        guard let show = runner.run(docker, ["context", "show"], timeout: Self.contextTimeout,
+                                    environment: Self.environment),
+              show.status == 0 else { return .unreadable }
+        let context = show.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !context.isEmpty, !context.contains(" ") else { return .unreadable }
+        guard let inspect = runner.run(docker, ["context", "inspect", context, "--format", "{{.Endpoints.docker.Host}}"],
+                                       timeout: Self.contextTimeout, environment: Self.environment),
+              inspect.status == 0 else { return .unreadable }
+        let host = inspect.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard Self.isLocalSocket(host, home: home) else { return .otherMachine }
+        return .local(docker: docker, context: context)
+    }
+
+    /// Whether a Docker endpoint is a socket in one of the usual local folders: `/var/run` (or its private twin),
+    /// or Docker Desktop's, OrbStack's, Colima's or Rancher Desktop's folder under home.
+    static func isLocalSocket(_ host: String, home: String) -> Bool {
+        let scheme = "unix://"
+        guard host.hasPrefix(scheme) else { return false }
+        let path = String(host.dropFirst(scheme.count))
+        guard !path.split(separator: "/").contains(".."), path.hasSuffix(".sock") else { return false }
+        let folders = ["/var/run/", "/private/var/run/", home + "/.docker/", home + "/.orbstack/",
+                       home + "/.colima/", home + "/.rd/"]
+        return folders.contains { path.hasPrefix($0) }
+    }
+
+    /// Docker's own arguments with the context named, so the command never depends on the current context.
+    static func arguments(_ context: String, _ arguments: [String]) -> [String] {
+        ["--context", context] + arguments
     }
 
     /// Parses `docker system df --format '{{json .}}'`: one JSON object per line. Unreadable lines are skipped.
@@ -167,35 +232,44 @@ public struct DockerSpace: Sendable {
     }
 
     /// Removes the chosen kinds of unused Docker data, one command each, in `DockerPruneKind` order.
-    /// Returns `.notInstalled` (nothing run) when Docker is not installed; otherwise `.ready` with one result per
-    /// kind, where a failed kind has `succeeded == false`. A daemon that is not running shows up as failures.
+    /// Returns `.notInstalled` (nothing run) when Docker is not installed, and `.failed` when its context is unreadable
+    /// or points at another computer (nothing run then either). Otherwise `.ready` with one result per kind, where a
+    /// failed kind has `succeeded == false`. A daemon that is not running shows up as failures.
     public func prune(_ kinds: Set<DockerPruneKind>) -> ToolQuery<DockerPruneReport> {
-        guard let docker = locate() else { return .notInstalled }
-        var results: [DockerPruneResult] = []
-        for kind in DockerPruneKind.allCases where kinds.contains(kind) {
-            results.append(prune(kind, docker: docker))
+        switch target() {
+        case .notInstalled:
+            return .notInstalled
+        case .unreadable, .otherMachine:
+            return .failed
+        case .local(let docker, let context):
+            var results: [DockerPruneResult] = []
+            for kind in DockerPruneKind.allCases where kinds.contains(kind) {
+                results.append(prune(kind, docker: docker, context: context))
+            }
+            return .ready(DockerPruneReport(results: results))
         }
-        return .ready(DockerPruneReport(results: results))
     }
 
-    private func prune(_ kind: DockerPruneKind, docker: String) -> DockerPruneResult {
+    private func prune(_ kind: DockerPruneKind, docker: String, context: String) -> DockerPruneResult {
         switch kind {
         case .unusedImages:
-            return runPrune(kind, docker: docker, [["image", "prune", "-a", "-f"]])
-        case .stoppedContainers:
-            return runPrune(kind, docker: docker, [["container", "prune", "-f"]])
+            return runPrune(kind, docker: docker, context: context, [["image", "prune", "-a", "-f"]])
         case .buildCache:
-            return runPrune(kind, docker: docker, [["builder", "prune", "-a", "-f"]])
+            return runPrune(kind, docker: docker, context: context, [["builder", "prune", "-a", "-f"]])
         case .unusedVolumes:
             // Older Docker versions do not accept -a for volume prune; retry without it when the first try fails.
-            return runPrune(kind, docker: docker, [["volume", "prune", "-a", "-f"], ["volume", "prune", "-f"]])
+            return runPrune(kind, docker: docker, context: context,
+                            [["volume", "prune", "-a", "-f"], ["volume", "prune", "-f"]])
+        case .stoppedContainers:
+            return runPrune(kind, docker: docker, context: context, [["container", "prune", "-f"]])
         }
     }
 
     /// Runs the first argument list; if it exits with an error, runs the next one. The timeouts are not retried.
-    private func runPrune(_ kind: DockerPruneKind, docker: String, _ attempts: [[String]]) -> DockerPruneResult {
+    private func runPrune(_ kind: DockerPruneKind, docker: String, context: String, _ attempts: [[String]]) -> DockerPruneResult {
         for arguments in attempts {
-            guard let output = runner.run(docker, arguments, timeout: Self.pruneTimeout) else {
+            guard let output = runner.run(docker, Self.arguments(context, arguments), timeout: Self.pruneTimeout,
+                                          environment: Self.environment) else {
                 return DockerPruneResult(kind: kind, succeeded: false, reclaimedBytes: 0)
             }
             if output.status == 0 {
