@@ -102,6 +102,7 @@ final class FlowTest {
         await run("settings") { try await self.settingsScenario() }
         await run("welcome") { try await self.welcomeScenario() }
         await run("whats-new") { try await self.whatsNewScenario() }
+        await run("media-and-messages") { try await self.mediaAndMessagesScenario() }
         await run("localization") { try await self.localizationScenario() }
         finish()
     }
@@ -777,6 +778,64 @@ final class FlowTest {
         try expect(!hunters.selected.contains(home + "/Downloads/holiday copy.mov"), "an old download was ticked by itself")
         try expect(hunters.foundBytes > 0, "the hunt found nothing")
         hunters.now = { Date() }
+    }
+
+    /// Chat attachments, an old screen recording, a Photos library and a GarageBand library. Only the screen recording
+    /// (ticked by default) and one chat file are moved; the chat files are not ticked by default, the libraries are
+    /// only shown, and the safety rules refuse the library files and the Music folder even when ticked.
+    private func mediaAndMessagesScenario() async throws {
+        let hunters = model.spaceHunters
+        let chat = home + "/Library/Messages/Attachments/ab/12/3F9C2B1A-6E0D/clip.mov"
+        let whatsApp = home + "/Library/Group Containers/group.net.whatsapp.WhatsApp.shared/Message/Media/12345@s.whatsapp.net/3/video.mp4"
+        let recording = home + "/Desktop/Screen Recording 2025-01-01 at 10.00.00.mov"
+        let photoFile = home + "/Pictures/Photos Library.photoslibrary/originals/A/IMG_1.heic"
+        let musicFile = home + "/Music/Music/Media.localized/x.m4a"
+        try write("Library/Messages/Attachments/ab/12/3F9C2B1A-6E0D/clip.mov", bytes: 3_000_000, fill: 31)
+        try write("Library/Group Containers/group.net.whatsapp.WhatsApp.shared/Message/Media/12345@s.whatsapp.net/3/video.mp4",
+                  bytes: 3_000_000, fill: 32)
+        try write("Desktop/Screen Recording 2025-01-01 at 10.00.00.mov", bytes: 3_000_000, fill: 33)
+        try write("Pictures/Photos Library.photoslibrary/originals/A/IMG_1.heic", bytes: 1_500_000, fill: 34)
+        try write("Music/Music/Media.localized/x.m4a", bytes: 1_000_000, fill: 35)
+        try write("Applications/GarageBand.app/Contents/Info.plist", bytes: 1_000, fill: 36)
+        let loops = AppEnvironment.sharedLibrary + "/Application Support/GarageBand/Drum Kit.pkg"
+        try FileManager.default.createDirectory(atPath: (loops as NSString).deletingLastPathComponent,
+                                                withIntermediateDirectories: true)
+        try Data(repeating: 37, count: 3_000_000).write(to: URL(fileURLWithPath: loops))
+        // Made 60 days ago, so the screen recording counts as old and is ticked.
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-60 * 86_400)],
+                                              ofItemAtPath: recording)
+
+        model.openSpaceHunters()
+        try await expectSheet("Space Hunters")
+        try await waitUntil("the hunt", limit: 150) { hunters.phase == .ready }
+
+        let chatPaths = hunters.conversations.flatMap { $0.attachments.map(\.path) }
+        try expect(chatPaths.contains(chat), "the Messages attachment was not found: \(chatPaths)")
+        try expect(chatPaths.contains(whatsApp), "the WhatsApp attachment was not found: \(chatPaths)")
+        try expect(!hunters.selected.contains(chat) && !hunters.selected.contains(whatsApp), "a chat file was ticked by itself")
+        let recordings = hunters.videoGroups.first { $0.kind == .screenRecordings }?.items ?? []
+        try expect(recordings.contains { $0.path == recording && $0.isPreselected }, "the screen recording is not preselected: \(recordings.map(\.name))")
+        try expect(hunters.selected.contains(recording), "the old screen recording is not ticked")
+
+        let library = home + "/Pictures/Photos Library.photoslibrary"
+        try expect(hunters.photosLibraries.contains { $0.path == library && $0.isReadable }, "the Photos library is not listed: \(hunters.photosLibraries.map(\.path))")
+        try expect(hunters.soundLibraries.contains { $0.app == .garageBand && $0.installedApp }, "the GarageBand library is not listed: \(hunters.soundLibraries.map(\.app))")
+        try expect(hunters.removable(.libraries).isEmpty, "a library can be removed from Space Hunters")
+        try expect(AppEnvironment.policy.verdict(for: photoFile).isBlocked, "a Photos library file is not blocked")
+        try expect(AppEnvironment.policy.verdict(for: musicFile).isBlocked, "a Music file is not blocked")
+
+        // Ticking a library file or a Music file does not make it removable, and a clean leaves it alone.
+        hunters.toggle(photoFile)
+        hunters.toggle(musicFile)
+        hunters.toggle(chat)
+        try expect(hunters.selectedCount == 2, "ticked items: \(hunters.selectedCount)")
+        hunters.clean()
+        try await waitUntil("the clean", limit: 30) { hunters.phase == .done }
+        guard let report = hunters.report else { throw Failure("no report") }
+        try expect(Set(report.results.map(\.path)) == [recording, chat], "moved: \(report.results.map(\.path))")
+        try checkTrashed(report.results)
+        try expect(exists(photoFile) && exists(musicFile), "a library or Music file was moved")
+        try expect(exists(whatsApp), "an unticked WhatsApp file was moved")
     }
 
     /// Duplicates finds the two copies of the film, keeps one and moves the other.
