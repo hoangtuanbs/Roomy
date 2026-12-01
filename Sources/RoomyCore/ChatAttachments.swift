@@ -181,13 +181,16 @@ public struct ChatAttachmentsFinder: Sendable {
         let identifier: String?
     }
 
-    /// The attachment rows with their chat, or nil when the database cannot be opened or queried.
-    /// `immutable=1` keeps SQLite from creating or touching any file beside chat.db.
+    /// The attachment rows with their chat, or nil when the database cannot be copied, opened or queried.
+    ///
+    /// Messages is writing to chat.db while this runs, and its newest rows may still be in the write-ahead log. So
+    /// the database is copied with its `-wal` and `-shm` files into a new temporary folder, and the copy is read.
+    /// Messages is never touched, and the copy is removed afterwards.
     private func readRows(databasePath: String) -> [MessageRow]? {
-        let encoded = databasePath.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? databasePath
+        guard let copy = copyOfDatabase(at: databasePath) else { return nil }
+        defer { try? FileManager.default.removeItem(atPath: copy.folder) }
         var handle: OpaquePointer?
-        guard sqlite3_open_v2("file:" + encoded + "?mode=ro&immutable=1", &handle,
-                              SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil) == SQLITE_OK, let db = handle else {
+        guard sqlite3_open_v2(copy.database, &handle, SQLITE_OPEN_READONLY, nil) == SQLITE_OK, let db = handle else {
             sqlite3_close(handle)
             return nil
         }
@@ -216,7 +219,8 @@ public struct ChatAttachmentsFinder: Sendable {
     }
 
     /// Each attachment with the message it came in and the chat that message belongs to. A message in several chats
-    /// gives several rows; the caller keeps the first.
+    /// gives several rows. The rows come in a fixed order, so an attachment in several chats is always counted in the
+    /// first of them (a real chat before none, then the lowest chat ID); the caller keeps the first row per file.
     private static let attachmentQuery = """
         SELECT attachment.filename, message.date, chat.ROWID, chat.display_name, chat.chat_identifier
         FROM attachment
@@ -224,13 +228,42 @@ public struct ChatAttachmentsFinder: Sendable {
         JOIN message ON message.ROWID = message_attachment_join.message_id
         LEFT JOIN chat_message_join ON chat_message_join.message_id = message.ROWID
         LEFT JOIN chat ON chat.ROWID = chat_message_join.chat_id
+        WHERE attachment.filename IS NOT NULL
+        ORDER BY attachment.ROWID, chat.ROWID IS NULL, chat.ROWID
         """
 
-    /// Messages stores paths as "~/Library/Messages/Attachments/…"; the tilde is this home folder.
+    /// Copies chat.db and its `-wal` and `-shm` files, the ones that exist, into a new temporary folder. Nil when
+    /// chat.db cannot be copied.
+    private func copyOfDatabase(at path: String) -> (folder: String, database: String)? {
+        let fm = FileManager.default
+        let folder = fm.temporaryDirectory.appendingPathComponent("RoomyMessages-\(UUID().uuidString)").path
+        do {
+            try fm.createDirectory(atPath: folder, withIntermediateDirectories: true)
+            for suffix in ["", "-wal", "-shm"] where fm.fileExists(atPath: path + suffix) {
+                try fm.copyItem(atPath: path + suffix, toPath: folder + "/chat.db" + suffix)
+            }
+            guard fm.fileExists(atPath: folder + "/chat.db") else { throw CocoaError(.fileNoSuchFile) }
+            return (folder, folder + "/chat.db")
+        } catch {
+            try? fm.removeItem(atPath: folder)
+            return nil
+        }
+    }
+
+    /// Messages stores paths as "~/Library/Messages/Attachments/…"; the tilde is this home folder. Only a path that,
+    /// once standardized, lies strictly inside this home folder's Messages attachments is kept. Anything else (another
+    /// home folder, a system folder, a `..` that climbs out) is not an attachment of this Mac's Messages.
     private func messagesPath(_ filename: String) -> String? {
-        if filename.hasPrefix("~/") { return homePath + String(filename.dropFirst(1)) }
-        if filename.hasPrefix("/") { return filename }
-        return nil
+        let expanded: String
+        if filename.hasPrefix("~/") {
+            expanded = homePath + String(filename.dropFirst(1))
+        } else if filename.hasPrefix("/") {
+            expanded = filename
+        } else {
+            return nil
+        }
+        let path = DiskScanner.standardize(expanded)
+        return path.hasPrefix(messagesAttachments + "/") ? path : nil
     }
 
     // MARK: WhatsApp

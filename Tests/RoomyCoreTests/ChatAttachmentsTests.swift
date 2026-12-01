@@ -142,6 +142,98 @@ final class ChatAttachmentsTests: XCTestCase {
         XCTAssertEqual(groups?.first?.attachments.map(\.name), ["IMG_1.heic"])
     }
 
+    /// The Messages tables the finder reads, empty.
+    private static let messagesSchema = [
+        "CREATE TABLE chat (ROWID INTEGER PRIMARY KEY, display_name TEXT, chat_identifier TEXT)",
+        "CREATE TABLE message (ROWID INTEGER PRIMARY KEY, date INTEGER)",
+        "CREATE TABLE attachment (ROWID INTEGER PRIMARY KEY, filename TEXT, total_bytes INTEGER)",
+        "CREATE TABLE message_attachment_join (message_id INTEGER, attachment_id INTEGER)",
+        "CREATE TABLE chat_message_join (chat_id INTEGER, message_id INTEGER)",
+    ]
+
+    /// Only attachments that are plain files inside this home folder's Messages attachments are listed. Paths that
+    /// point elsewhere, climb out with `..`, or have no file name are left out, even when the file exists.
+    func testPathsOutsideThisHomeFolderAreIgnored() throws {
+        let outside = base + "/elsewhere/big.jpg"
+        try fm.createDirectory(atPath: (outside as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+        try Data(repeating: 7, count: big).write(to: URL(fileURLWithPath: outside))
+        let inside = try file("Library/Messages/Attachments/ab/12/ok.mov", bytes: big)
+        try sql(Self.messagesSchema + [
+            "INSERT INTO chat VALUES (1, 'Family', 'chat1')",
+            "INSERT INTO message VALUES (10, 700000000000000000)",
+            "INSERT INTO chat_message_join VALUES (1, 10)",
+            "INSERT INTO attachment VALUES (1, '\(outside)', \(big))",
+            "INSERT INTO attachment VALUES (2, '/Users/someone-else/Library/Messages/Attachments/x.jpg', \(big))",
+            "INSERT INTO attachment VALUES (3, '~/Library/Messages/Attachments/../../elsewhere/big.jpg', \(big))",
+            "INSERT INTO attachment VALUES (4, '~/Library/Messages/Attachments/ab/12/ok.mov', \(big))",
+            "INSERT INTO attachment VALUES (5, NULL, \(big))",
+            "INSERT INTO message_attachment_join VALUES (10, 1)",
+            "INSERT INTO message_attachment_join VALUES (10, 2)",
+            "INSERT INTO message_attachment_join VALUES (10, 3)",
+            "INSERT INTO message_attachment_join VALUES (10, 4)",
+            "INSERT INTO message_attachment_join VALUES (10, 5)",
+        ], at: home + "/Library/Messages/chat.db")
+        let paths = conversations(.messages)?.flatMap(\.attachments).map(\.path)
+        XCTAssertEqual(paths, [inside])
+    }
+
+    /// An attachment in two chats is counted once, in the real chat with the lowest ID, whatever order the rows come in.
+    func testAnAttachmentInTwoChatsIsCountedOnceInTheFirstChat() throws {
+        let shared = try file("Library/Messages/Attachments/ab/12/shared.mov", bytes: big)
+        try sql(Self.messagesSchema + [
+            "INSERT INTO chat VALUES (1, 'First', 'chat-a')",
+            "INSERT INTO chat VALUES (2, 'Second', 'chat-b')",
+            "INSERT INTO message VALUES (10, 700000000000000000)",
+            "INSERT INTO message VALUES (11, 700000000000000000)",
+            "INSERT INTO chat_message_join VALUES (2, 10)",
+            "INSERT INTO chat_message_join VALUES (1, 11)",
+            "INSERT INTO attachment VALUES (1, '~/Library/Messages/Attachments/ab/12/shared.mov', \(big))",
+            "INSERT INTO message_attachment_join VALUES (10, 1)",
+            "INSERT INTO message_attachment_join VALUES (11, 1)",
+        ], at: home + "/Library/Messages/chat.db")
+        let groups = conversations(.messages) ?? []
+        XCTAssertEqual(groups.map(\.name), ["First"])
+        XCTAssertEqual(groups.first?.attachments.map(\.path), [shared])
+    }
+
+    /// Messages keeps its newest rows in the write-ahead log until it checkpoints. Those rows must still be found while
+    /// Messages has the database open, which a read that ignores the log would miss.
+    func testRowsStillInTheWriteAheadLogAreFound() throws {
+        let path = home + "/Library/Messages/chat.db"
+        let first = try file("Library/Messages/Attachments/ab/12/first.mov", bytes: big)
+        var writer: OpaquePointer?
+        guard sqlite3_open_v2(path, &writer, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil) == SQLITE_OK, let db = writer else {
+            return XCTFail("The writer should open")
+        }
+        defer { sqlite3_close(db) }
+        try exec(db, ["PRAGMA journal_mode=WAL", "PRAGMA wal_autocheckpoint=0"] + Self.messagesSchema + [
+            "INSERT INTO chat VALUES (1, 'Family', 'chat1')",
+            "INSERT INTO message VALUES (10, 700000000000000000)",
+            "INSERT INTO chat_message_join VALUES (1, 10)",
+            "INSERT INTO attachment VALUES (1, '~/Library/Messages/Attachments/ab/12/first.mov', \(big))",
+            "INSERT INTO message_attachment_join VALUES (10, 1)",
+        ])
+        let second = try file("Library/Messages/Attachments/cd/34/second.mov", bytes: big)
+        try exec(db, [
+            "INSERT INTO message VALUES (11, 710000000000000000)",
+            "INSERT INTO chat_message_join VALUES (1, 11)",
+            "INSERT INTO attachment VALUES (2, '~/Library/Messages/Attachments/cd/34/second.mov', \(big))",
+            "INSERT INTO message_attachment_join VALUES (11, 2)",
+        ])
+        XCTAssertTrue(fm.fileExists(atPath: path + "-wal"), "The rows should still be in the log")
+        let paths = Set(conversations(.messages)?.flatMap(\.attachments).map(\.path) ?? [])
+        XCTAssertEqual(paths, [first, second])
+    }
+
+    /// Runs SQL on an open connection.
+    private func exec(_ db: OpaquePointer, _ statements: [String]) throws {
+        for statement in statements {
+            guard sqlite3_exec(db, statement, nil, nil, nil) == SQLITE_OK else {
+                throw NSError(domain: "Test", code: 2, userInfo: [NSLocalizedDescriptionKey: statement])
+            }
+        }
+    }
+
     // MARK: Messages: fallbacks
 
     func testWithoutADatabaseTheFolderIsListedAsOneGroup() throws {
