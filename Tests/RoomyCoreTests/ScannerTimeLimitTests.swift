@@ -74,6 +74,7 @@ final class ScannerTimeLimitTests: XCTestCase {
 
         XCTAssertLessThan(Date().timeIntervalSince(start), 5, "The stalled folder did not hold the scan up")
         XCTAssertEqual(tree.completion, .complete, "One folder is not enough to stop the scan")
+        XCTAssertFalse(tree.isComplete, "A folder that did not answer makes the scan partial")
         let stalled = try node(tree, "b")
         XCTAssertTrue(tree.isUnanswered(stalled))
         XCTAssertEqual(tree.size(stalled), 0)
@@ -110,6 +111,18 @@ final class ScannerTimeLimitTests: XCTestCase {
         let again = try await DiskScanner(options: options(reader())).scan(root: root)
         XCTAssertEqual(again.completion, .complete)
         XCTAssertTrue(again.unansweredFolders.isEmpty)
+    }
+
+    func testAPartialRescanOfASubfolderLeavesTheOldSubfolderInPlace() async throws {
+        let tree = try await DiskScanner().scan(root: root)
+        let before = tree.size(try node(tree, "b"))
+        XCTAssertGreaterThan(before, 0)
+        // Reading the subfolder again stalls, so its fresh scan is partial and must not replace what the tree holds.
+        let report = try await QuickRescan.apply(folders: [], subtrees: [root + "/b"], to: tree,
+                                                 options: options(reader(stalled: [root + "/b"])))
+        XCTAssertEqual(report.scannedFolders, 0)
+        XCTAssertEqual(tree.size(try node(tree, "b")), before)
+        XCTAssertEqual(tree.children(try node(tree, "b")).count, 1)
     }
 
     func testAScanThatAnswersInTimeIsTheSameAsAPlainScan() async throws {

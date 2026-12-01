@@ -223,9 +223,10 @@ final class QuickRescanTests: XCTestCase {
         XCTAssertGreaterThan(tree.journalID, 0)
 
         // The root reports that its volume is not local: FSEvents would not see changes made on the server.
+        // Each test has its own stuck-read registry, so the stall below cannot hold up other scans.
         let remote = ScanOptions(reader: FolderReader(probe: { path in
             RootProbe(entry: DirectoryReader.entry(atPath: path), volumeID: tree.volumeID, isLocal: false)
-        }))
+        }), stuckReads: StuckReads())
         let network = try await QuickRescan.run(tree, options: remote)
         XCTAssertEqual(network, QuickRescanResult.needsFullScan("network volume"))
 
@@ -233,7 +234,7 @@ final class QuickRescanTests: XCTestCase {
         let stalledOptions = ScanOptions(reader: FolderReader(probe: { _ in
             Thread.sleep(forTimeInterval: 2)
             return RootProbe(entry: nil, volumeID: "", isLocal: true)
-        }), folderTimeout: 0.3)
+        }), folderTimeout: 0.3, stuckReads: StuckReads())
         let start = Date()
         let stalled = try await QuickRescan.run(tree, options: stalledOptions)
         XCTAssertEqual(stalled, QuickRescanResult.needsFullScan("the folder did not answer"))

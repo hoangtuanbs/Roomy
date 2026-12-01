@@ -75,8 +75,9 @@ public enum QuickRescan {
                 if ChangeJournal.isInside(path, tree.rootPath) { queue.append(parentPath(path)) }
                 continue
             }
+            // A scan that did not answer in full is used like a failed one: the subtree keeps what it had.
             guard let fresh = try? await DiskScanner(options: options)
-                .scan(root: path, cloneFamilies: tree.cloneFamilies(carriedOutside: node)) else {
+                .scan(root: path, cloneFamilies: tree.cloneFamilies(carriedOutside: node)), fresh.isComplete else {
                 queue.append(parentPath(path))
                 continue
             }
@@ -180,7 +181,7 @@ public enum QuickRescan {
             tree.setOnlineSize(item.onlineBytes, at: index)
             if item.descend {
                 if let fresh = try? await DiskScanner(options: options)
-                    .scan(root: childPath, cloneFamilies: tree.cloneFamilies(carriedOutside: index)) {
+                    .scan(root: childPath, cloneFamilies: tree.cloneFamilies(carriedOutside: index)), fresh.isComplete {
                     tree.replaceSubtree(index, with: fresh)
                     report.scannedFolders += 1
                 } else {

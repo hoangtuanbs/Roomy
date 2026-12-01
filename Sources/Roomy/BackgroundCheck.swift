@@ -66,10 +66,9 @@ enum BackgroundChecker {
         guard let outcome, !work.isCancelled else { return .gaveUp }
         let tree = outcome.tree
 
-        var alerts = 0
-        if tree.completion == .complete {
-            alerts = await GrowthAlertChecker.record(FolderSizes(tree: tree, date: now), in: history)
-        }
+        // A partial scan is neither recorded nor saved: the app's cache keeps the last complete scan.
+        guard tree.isComplete else { return .gaveUp }
+        let alerts = await GrowthAlertChecker.record(FolderSizes(tree: tree, date: now), in: history)
         try? cache.save(tree.snapshot(scannedAt: now))
         if let free = DiskSpace.read(forPath: "/", scanned: 0)?.availableForImportantUsage {
             await MainActor.run { LowSpaceNotifier.checkStartupDisk(free: free) }

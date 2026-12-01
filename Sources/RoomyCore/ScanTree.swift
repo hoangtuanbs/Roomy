@@ -84,6 +84,11 @@ public final class ScanTree: @unchecked Sendable {
 
     public var count: Int { names.count }
 
+    /// True when every folder was read and answered, so the tree is the folder as it is now. Only such a tree is saved
+    /// to the cache or recorded in the size history: a partial one would show the folders that did not answer as
+    /// empty, and later comparisons would read that as a shrink.
+    public var isComplete: Bool { completion == .complete && unansweredFolders.isEmpty }
+
     /// True when the folder `i` did not answer in time, so it was not read.
     public func isUnanswered(_ i: Index) -> Bool {
         unansweredFolders.contains(i) && !flags[Int(i)].contains(.removed)

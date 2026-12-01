@@ -401,7 +401,8 @@ final class AppModel {
     /// Brings the shown results of `path` up to date: a quick rescan of what changed since they were made when the
     /// FSEvents history allows it, otherwise a full scan.
     private func refresh(path: String) async {
-        if let shown = tree, shown.rootPath == DiskScanner.standardize(path) {
+        // A tree that did not answer in full is not patched: the full scan replaces it.
+        if let shown = tree, shown.isComplete, shown.rootPath == DiskScanner.standardize(path) {
             if await quickRescan(shown) { return }
         }
         guard !Task.isCancelled, selectedPath == path else { return }
@@ -503,9 +504,9 @@ final class AppModel {
     }
 
     /// Adds the folder sizes of a finished scan to the size history, built and saved off the main thread. A partial
-    /// scan (a drive that stopped answering) is not recorded, since its sizes are short.
+    /// scan (a drive or folder that did not answer) is not recorded, since its sizes are short.
     private func recordHistory(of scanned: ScanTree, at date: Date) {
-        guard scanned.completion == .complete else { return }
+        guard scanned.isComplete else { return }
         let snapshot = scanned.snapshot(scannedAt: date)
         let store = AppEnvironment.scanHistory
         Task.detached(priority: .utility) {
@@ -513,9 +514,10 @@ final class AppModel {
         }
     }
 
-    /// Saves the shown tree for next time, off the main thread.
+    /// Saves the shown tree for next time, off the main thread. A partial tree is not saved: the cache keeps the last
+    /// complete one, since a restored scan cannot tell folders that did not answer from empty ones.
     private func saveCache() {
-        guard let tree, let scannedAt else { return }
+        guard let tree, tree.isComplete, let scannedAt else { return }
         let snapshot = tree.snapshot(scannedAt: scannedAt)
         let cache = scanCache
         Task.detached(priority: .utility) { try? cache.save(snapshot) }
