@@ -1211,3 +1211,7 @@
 /* Other drives in the sidebar */
 "Drives" = "Unidades";
 "Not answering" = "No responde";
+
+/* A drive that stops answering during a scan */
+"%@ stopped answering, so this scan is incomplete." = "%@ dejó de responder, así que este análisis está incompleto.";
+"This folder did not answer in time, so it was not read." = "Esta carpeta no respondió a tiempo, así que no se leyó.";

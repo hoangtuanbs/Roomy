@@ -1211,3 +1211,7 @@
 /* Other drives in the sidebar */
 "Drives" = "ドライブ";
 "Not answering" = "応答なし";
+
+/* A drive that stops answering during a scan */
+"%@ stopped answering, so this scan is incomplete." = "%@ が応答しなくなったため、このスキャンは不完全です。";
+"This folder did not answer in time, so it was not read." = "このフォルダは時間内に応答しなかったため、読み取られていません。";

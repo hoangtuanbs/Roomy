@@ -1211,3 +1211,7 @@
 /* Other drives in the sidebar */
 "Drives" = "Ổ khác";
 "Not answering" = "Không phản hồi";
+
+/* A drive that stops answering during a scan */
+"%@ stopped answering, so this scan is incomplete." = "%@ đã ngừng phản hồi, nên lần quét này chưa đầy đủ.";
+"This folder did not answer in time, so it was not read." = "Thư mục này không phản hồi kịp thời nên chưa được đọc.";

@@ -194,6 +194,13 @@ struct ItemRow: View {
                                 .foregroundStyle(.orange)
                                 .lineLimit(1)
                         }
+                        if tree.isUnanswered(node) {
+                            Label("Not answering", systemImage: "wifi.exclamationmark")
+                                .font(.caption2)
+                                .foregroundStyle(.orange)
+                                .lineLimit(1)
+                                .help("This folder did not answer in time, so it was not read.")
+                        }
                         if flags.contains(.dataless) {
                             Image(systemName: "icloud")
                                 .font(.caption2)
@@ -297,6 +304,7 @@ struct ItemRow: View {
         if flags.contains(.inaccessible) { parts.append(String(localized: "Not accessible. Grant Full Disk Access to measure it.")) }
         if flags.contains(.otherVolume) { parts.append(String(localized: "other disk")) }
         if flags.contains(.unavailable) { parts.append(CloudGuard.unavailableNote(for: tree.path(of: node))) }
+        if tree.isUnanswered(node) { parts.append(String(localized: "Not answering")) }
         if flags.contains(.dataless) { parts.append(SpaceNotes.cloudOnly(node, in: tree)) }
         if flags.contains(.clone) { parts.append(SpaceNotes.clone(node, in: tree)) }
         if model.rescanningNode == node { parts.append(String(localized: "Scanning this folder again")) }

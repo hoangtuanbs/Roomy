@@ -1211,3 +1211,7 @@
 /* Other drives in the sidebar */
 "Drives" = "驱动器";
 "Not answering" = "无响应";
+
+/* A drive that stops answering during a scan */
+"%@ stopped answering, so this scan is incomplete." = "%@ 停止响应，因此本次扫描不完整。";
+"This folder did not answer in time, so it was not read." = "此文件夹未能及时响应，因此没有被读取。";
