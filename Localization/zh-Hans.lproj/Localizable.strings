@@ -1005,3 +1005,24 @@
 "months" = "个月";
 "year" = "年";
 "years" = "年";
+
+/* First-run welcome */
+"Welcome to RoomyDisk" = "欢迎使用 RoomyDisk";
+"See what fills your disk, then free up space safely." = "看看是什么占满了磁盘，然后安全地释放空间。";
+"RoomyDisk finds the big files, old downloads and leftover junk, and lets you clear them in a few clicks." = "RoomyDisk 会找出大文件、旧下载和残留的垃圾，让你几次点击就能清理。";
+"Built to keep your files safe" = "为保护你的文件而设计";
+"Four promises RoomyDisk keeps every time." = "RoomyDisk 每次都会遵守的四项承诺。";
+"Only the Trash" = "只移到废纸篓";
+"Nothing is deleted for good. Anything you remove goes to the Trash, so you can put it back." = "绝不会永久删除。你移除的东西都会进入废纸篓，因此可以放回原处。";
+"System files stay put" = "系统文件保持原样";
+"RoomyDisk never touches macOS system files, or the inside of your Photos library." = "RoomyDisk 从不触碰 macOS 系统文件，也不会进入你的照片图库内部。";
+"It asks first" = "总是先询问";
+"Anything risky is unticked and marked Review first, so you decide before anything moves." = "有风险的项目会被取消勾选并标为“先检查”，让你在任何移动发生前做决定。";
+"Everything stays on your Mac" = "一切都留在你的 Mac 上";
+"RoomyDisk reads only file names and sizes. Nothing is sent anywhere." = "RoomyDisk 只读取文件名和大小，不会把任何内容发送出去。";
+"Back" = "返回";
+"Continue" = "继续";
+"Start scanning" = "开始扫描";
+"Pages" = "页面";
+"Page %lld of %lld" = "第 %lld 页，共 %lld 页";
+"Full Disk Access is on, so RoomyDisk can see the whole disk." = "“完全磁盘访问权限”已开启，因此 RoomyDisk 可以查看整个磁盘。";

@@ -97,6 +97,7 @@ final class FlowTest {
         await run("csv-export") { try await self.csvScenario() }
         await run("notification-route") { try await self.notificationScenario() }
         await run("settings") { try await self.settingsScenario() }
+        await run("welcome") { try await self.welcomeScenario() }
         await run("localization") { try await self.localizationScenario() }
         finish()
     }
@@ -366,6 +367,49 @@ final class FlowTest {
     }
 
     // MARK: Scenarios
+
+    /// The first-launch welcome: it opens on its first page while welcomeSeen is unset, its pages move through the
+    /// model, and Start scanning closes it, marks it seen and starts no second scan.
+    private func welcomeScenario() async throws {
+        let defaults = AppEnvironment.defaults
+        defaults.removeObject(forKey: OnboardingModel.welcomeSeenKey)
+        defaults.removeObject(forKey: OnboardingModel.dismissedKey)
+        let onboarding = model.onboarding
+        model.presentOnboardingAtLaunch()
+        try expect(model.showOnboarding, "the welcome did not open on the first launch")
+        try expect(onboarding.mode == .firstRun && onboarding.page == .welcome,
+                   "the welcome opened at \(onboarding.page), in \(onboarding.mode)")
+        try expect(onboarding.pageNumber == 1, "the welcome shows page \(onboarding.pageNumber)")
+        try await waitUntil("the welcome sheet", limit: 10) { mainWindow?.attachedSheet != nil }
+
+        onboarding.next()
+        try expect(onboarding.page == .safety && onboarding.movingForward, "after Continue the page is \(onboarding.page)")
+        onboarding.next()
+        try expect(onboarding.page == .access, "the third page is \(onboarding.page)")
+        onboarding.next()
+        try expect(onboarding.page == .access, "moving past the last page changed it to \(onboarding.page)")
+        onboarding.back()
+        try expect(onboarding.page == .safety && !onboarding.movingForward, "Back went to \(onboarding.page)")
+        onboarding.go(to: .access)
+        try expect(onboarding.page == .access && onboarding.pageNumber == 3, "go(to:) left the page at \(onboarding.page)")
+        try expect(!defaults.bool(forKey: OnboardingModel.welcomeSeenKey), "welcomeSeen was set before the welcome closed")
+
+        // Start scanning closes the welcome. A scan that already finished is not run again.
+        let phase = model.state.phase
+        model.startScanningFromWelcome()
+        try expect(!model.showOnboarding, "the welcome is still open after Start scanning")
+        try expect(defaults.bool(forKey: OnboardingModel.welcomeSeenKey), "welcomeSeen is not set after the welcome closed")
+        if phase == 2 {
+            try expect(model.state.phase == 2, "Start scanning started a second scan")
+        }
+        try await waitUntil("the welcome sheet to close", limit: 10) { mainWindow?.attachedSheet == nil }
+
+        // Later launches open only the Full Disk Access page.
+        model.presentOnboardingAtLaunch()
+        try expect(onboarding.mode == .accessOnly && onboarding.page == .access,
+                   "a later launch opened \(onboarding.page) in \(onboarding.mode)")
+        model.showOnboarding = false
+    }
 
     /// Scans the fake home and checks the totals against the disk and the biggest files.
     private func scanScenario() async throws {

@@ -1005,3 +1005,24 @@
 "months" = "Monaten";
 "year" = "Jahr";
 "years" = "Jahren";
+
+/* First-run welcome */
+"Welcome to RoomyDisk" = "Willkommen bei RoomyDisk";
+"See what fills your disk, then free up space safely." = "Sieh, was deine Festplatte füllt, und schaff sicher Platz.";
+"RoomyDisk finds the big files, old downloads and leftover junk, and lets you clear them in a few clicks." = "RoomyDisk findet große Dateien, alte Downloads und übrig gebliebenen Datenmüll und hilft dir, sie mit ein paar Klicks zu entfernen.";
+"Built to keep your files safe" = "So gebaut, dass deine Dateien sicher bleiben";
+"Four promises RoomyDisk keeps every time." = "Vier Versprechen, die RoomyDisk jedes Mal hält.";
+"Only the Trash" = "Nur in den Papierkorb";
+"Nothing is deleted for good. Anything you remove goes to the Trash, so you can put it back." = "Nichts wird endgültig gelöscht. Was du entfernst, landet im Papierkorb, sodass du es zurücklegen kannst.";
+"System files stay put" = "Systemdateien bleiben unberührt";
+"RoomyDisk never touches macOS system files, or the inside of your Photos library." = "RoomyDisk fasst nie macOS-Systemdateien oder das Innere deiner Fotomediathek an.";
+"It asks first" = "Fragt immer zuerst";
+"Anything risky is unticked and marked Review first, so you decide before anything moves." = "Riskante Einträge sind abgewählt und als Zuerst prüfen markiert, damit du entscheidest, bevor etwas verschoben wird.";
+"Everything stays on your Mac" = "Alles bleibt auf deinem Mac";
+"RoomyDisk reads only file names and sizes. Nothing is sent anywhere." = "RoomyDisk liest nur Dateinamen und Größen. Nichts wird irgendwohin gesendet.";
+"Back" = "Zurück";
+"Continue" = "Weiter";
+"Start scanning" = "Scan starten";
+"Pages" = "Seiten";
+"Page %lld of %lld" = "Seite %lld von %lld";
+"Full Disk Access is on, so RoomyDisk can see the whole disk." = "Der volle Festplattenzugriff ist an, damit RoomyDisk die gesamte Festplatte sehen kann.";

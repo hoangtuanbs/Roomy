@@ -1005,3 +1005,24 @@
 "months" = "tháng";
 "year" = "năm";
 "years" = "năm";
+
+/* First-run welcome */
+"Welcome to RoomyDisk" = "Chào mừng đến với RoomyDisk";
+"See what fills your disk, then free up space safely." = "Xem những gì đang chiếm dung lượng đĩa, rồi giải phóng dung lượng một cách an toàn.";
+"RoomyDisk finds the big files, old downloads and leftover junk, and lets you clear them in a few clicks." = "RoomyDisk tìm các tệp lớn, bản tải xuống cũ và rác còn sót lại, rồi giúp bạn dọn chúng chỉ với vài cú nhấp chuột.";
+"Built to keep your files safe" = "Được thiết kế để giữ tệp của bạn an toàn";
+"Four promises RoomyDisk keeps every time." = "Bốn cam kết RoomyDisk luôn giữ.";
+"Only the Trash" = "Chỉ vào Thùng rác";
+"Nothing is deleted for good. Anything you remove goes to the Trash, so you can put it back." = "Không có gì bị xóa vĩnh viễn. Mọi thứ bạn bỏ đi đều vào Thùng rác, nên bạn có thể đưa lại.";
+"System files stay put" = "Tệp hệ thống luôn được giữ nguyên";
+"RoomyDisk never touches macOS system files, or the inside of your Photos library." = "RoomyDisk không bao giờ động đến tệp hệ thống của macOS, hay phần bên trong thư viện Ảnh của bạn.";
+"It asks first" = "Luôn hỏi trước";
+"Anything risky is unticked and marked Review first, so you decide before anything moves." = "Mục nào có rủi ro sẽ được bỏ chọn và đánh dấu Xem lại trước, để bạn quyết định trước khi có gì được di chuyển.";
+"Everything stays on your Mac" = "Mọi thứ ở lại trên Mac của bạn";
+"RoomyDisk reads only file names and sizes. Nothing is sent anywhere." = "RoomyDisk chỉ đọc tên và kích thước tệp. Không có gì được gửi đi đâu cả.";
+"Back" = "Quay lại";
+"Continue" = "Tiếp tục";
+"Start scanning" = "Bắt đầu quét";
+"Pages" = "Các trang";
+"Page %lld of %lld" = "Trang %lld trên %lld";
+"Full Disk Access is on, so RoomyDisk can see the whole disk." = "Quyền Truy cập toàn bộ ổ đĩa đang bật, nên RoomyDisk có thể xem toàn bộ ổ đĩa.";

@@ -64,7 +64,7 @@ struct ContentView: View {
         .sheet(isPresented: $model.showExplain) {
             ExplainView().environment(model)
         }
-        .sheet(isPresented: $model.showOnboarding) {
+        .sheet(isPresented: $model.showOnboarding, onDismiss: { model.dismissOnboarding() }) {
             OnboardingView().environment(model)
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in

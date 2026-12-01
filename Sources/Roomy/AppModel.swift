@@ -162,6 +162,8 @@ final class AppModel {
     private var keyMonitor: Any?
 
     var hasFullDiskAccess = FullDiskAccess.isGranted()
+    /// The welcome sheet's pages and which of them it shows; see `presentOnboardingAtLaunch`.
+    let onboarding = OnboardingModel()
     var showOnboarding = false
 
     let policy = AppEnvironment.policy
@@ -181,8 +183,7 @@ final class AppModel {
         spaceHunters.onRemoved = { [weak self] paths in self?.applyRemoved(paths) }
         spaceHunters.onShowAccessHelp = { [weak self] in self?.showAccessHelpFromHunters() }
         autoCheck.onRemoved = { [weak self] paths in self?.applyRemoved(paths) }
-        let dismissed = AppEnvironment.defaults.bool(forKey: "onboardingDismissed")
-        showOnboarding = !hasFullDiskAccess && !dismissed && !AppEnvironment.isFlowTest
+        if !AppEnvironment.isFlowTest { presentOnboardingAtLaunch() }
 
         installKeyMonitor()
         QuickLook.shared.onMove = { [weak self] delta in self?.moveSelection(by: delta) }
@@ -938,7 +939,7 @@ final class AppModel {
         showSpaceHunters = false
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(450))
-            showOnboarding = true
+            showFullDiskAccessHelp()
         }
     }
 
@@ -1059,7 +1060,8 @@ final class AppModel {
         let granted = FullDiskAccess.isGranted()
         if granted != hasFullDiskAccess {
             hasFullDiskAccess = granted
-            if granted { showOnboarding = false }
+            // The first-run welcome stays open on its last page, where the green check shows.
+            if granted, showOnboarding, onboarding.isAccessOnly { showOnboarding = false }
         }
     }
 
@@ -1067,8 +1069,39 @@ final class AppModel {
         NSWorkspace.shared.open(FullDiskAccess.settingsURL)
     }
 
+    /// Decides what the welcome sheet shows at launch: the three-page welcome on the very first launch, and after
+    /// that only the Full Disk Access page, while access is still missing and the user has not closed it.
+    func presentOnboardingAtLaunch() {
+        let defaults = AppEnvironment.defaults
+        if defaults.bool(forKey: OnboardingModel.welcomeSeenKey) {
+            onboarding.open(.accessOnly)
+            showOnboarding = !hasFullDiskAccess && !defaults.bool(forKey: OnboardingModel.dismissedKey)
+        } else {
+            onboarding.open(.firstRun)
+            showOnboarding = true
+        }
+    }
+
+    /// Opens the Full Disk Access page on its own, from the sidebar, the disk overview or Space Hunters.
+    func showFullDiskAccessHelp() {
+        onboarding.open(.accessOnly)
+        showOnboarding = true
+    }
+
+    /// Closes the welcome sheet by any route, and remembers that it has been seen, so it is not shown again.
     func dismissOnboarding() {
-        AppEnvironment.defaults.set(true, forKey: "onboardingDismissed")
+        AppEnvironment.defaults.set(true, forKey: OnboardingModel.dismissedKey)
+        AppEnvironment.defaults.set(true, forKey: OnboardingModel.welcomeSeenKey)
         showOnboarding = false
+    }
+
+    /// The welcome's last button: closes it and starts the home folder scan, unless a scan is already running or
+    /// has finished.
+    func startScanningFromWelcome() {
+        dismissOnboarding()
+        switch state {
+        case .idle, .failed: scan(path: home)
+        case .scanning, .ready: break
+        }
     }
 }

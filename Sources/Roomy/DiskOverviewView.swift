@@ -303,7 +303,7 @@ private struct PartExplanation: View {
                             close()
                             Task { @MainActor in
                                 try? await Task.sleep(for: .milliseconds(250))
-                                model.showOnboarding = true
+                                model.showFullDiskAccessHelp()
                             }
                         }
                         .buttonStyle(.borderedProminent)

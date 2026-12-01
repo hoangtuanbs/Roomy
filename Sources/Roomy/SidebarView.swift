@@ -312,7 +312,7 @@ private struct SidebarFooter: View {
         VStack(alignment: .leading, spacing: Space.s) {
             if !model.hasFullDiskAccess {
                 Button {
-                    model.showOnboarding = true
+                    model.showFullDiskAccessHelp()
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "lock.trianglebadge.exclamationmark")
