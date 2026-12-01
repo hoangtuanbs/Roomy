@@ -1152,3 +1152,13 @@
 "Group %@" = "Gruppe %@";
 "Chat %@" = "Chat %@";
 "Telegram media cache" = "Telegram-Medien-Cache";
+
+/* Space Hunters: big videos, Photos libraries and sound libraries */
+"Screen recordings" = "Bildschirmaufnahmen";
+"Old exported videos" = "Alte exportierte Videos";
+"TV app downloads" = "Downloads der TV-App";
+"Podcast downloads" = "Podcast-Downloads";
+"Remove downloads in the TV app. Its library still points at them, so Roomy only shows them." = "Entferne die Downloads in der TV-App. Deren Mediathek verweist noch auf sie, daher zeigt Roomy sie nur an.";
+"Podcasts downloads an episode again when you play it, so it is safe to remove here." = "Podcasts lädt eine Folge erneut, wenn du sie abspielst. Das Entfernen hier ist daher unbedenklich.";
+"Remove this sound library from inside the app, which keeps track of what is installed. Roomy only shows its size." = "Entferne diese Klangbibliothek innerhalb der App, die den Überblick über installierte Inhalte behält. Roomy zeigt nur ihre Größe an.";
+"Open Photos, then choose Settings › iCloud to see whether Optimize Mac Storage is on." = "Öffne Fotos und wähle Einstellungen › iCloud, um zu sehen, ob „Mac-Speicher optimieren“ aktiv ist.";

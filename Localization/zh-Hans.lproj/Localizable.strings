@@ -1152,3 +1152,13 @@
 "Group %@" = "群组 %@";
 "Chat %@" = "聊天 %@";
 "Telegram media cache" = "Telegram 媒体缓存";
+
+/* Space Hunters: big videos, Photos libraries and sound libraries */
+"Screen recordings" = "屏幕录制";
+"Old exported videos" = "旧的导出视频";
+"TV app downloads" = "“电视”App 下载内容";
+"Podcast downloads" = "播客下载内容";
+"Remove downloads in the TV app. Its library still points at them, so Roomy only shows them." = "请在“电视”App 中删除这些下载内容。它的资料库仍指向这些文件，因此 Roomy 只做显示。";
+"Podcasts downloads an episode again when you play it, so it is safe to remove here." = "播放时“播客”会重新下载该单集，因此在这里删除是安全的。";
+"Remove this sound library from inside the app, which keeps track of what is installed. Roomy only shows its size." = "请在 App 内删除此声音资料库，因为 App 会记录已安装的内容。Roomy 只显示它的大小。";
+"Open Photos, then choose Settings › iCloud to see whether Optimize Mac Storage is on." = "打开“照片”App，前往“设置”>“iCloud”，查看“优化 Mac 存储空间”是否已开启。";

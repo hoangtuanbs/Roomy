@@ -1152,3 +1152,13 @@
 "Group %@" = "Nhóm %@";
 "Chat %@" = "Trò chuyện %@";
 "Telegram media cache" = "Bộ nhớ đệm phương tiện của Telegram";
+
+/* Space Hunters: big videos, Photos libraries and sound libraries */
+"Screen recordings" = "Bản ghi màn hình";
+"Old exported videos" = "Video xuất cũ";
+"TV app downloads" = "Tải xuống từ app TV";
+"Podcast downloads" = "Tập podcast đã tải";
+"Remove downloads in the TV app. Its library still points at them, so Roomy only shows them." = "Xóa các mục đã tải trong app TV. Thư viện của app vẫn trỏ tới chúng, nên Roomy chỉ hiển thị.";
+"Podcasts downloads an episode again when you play it, so it is safe to remove here." = "Podcast tải lại tập này khi bạn phát, nên xóa ở đây là an toàn.";
+"Remove this sound library from inside the app, which keeps track of what is installed. Roomy only shows its size." = "Xóa thư viện âm thanh này từ bên trong app, vì app theo dõi những gì đã cài. Roomy chỉ hiển thị dung lượng.";
+"Open Photos, then choose Settings › iCloud to see whether Optimize Mac Storage is on." = "Mở app Ảnh, rồi chọn Cài đặt › iCloud để xem có bật Tối ưu hóa dung lượng Mac không.";

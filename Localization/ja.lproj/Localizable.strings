@@ -1152,3 +1152,13 @@
 "Group %@" = "グループ %@";
 "Chat %@" = "チャット %@";
 "Telegram media cache" = "Telegram のメディアキャッシュ";
+
+/* Space Hunters: big videos, Photos libraries and sound libraries */
+"Screen recordings" = "画面収録";
+"Old exported videos" = "古い書き出し済みビデオ";
+"TV app downloads" = "TV App のダウンロード";
+"Podcast downloads" = "ポッドキャストのダウンロード";
+"Remove downloads in the TV app. Its library still points at them, so Roomy only shows them." = "削除は TV App で行ってください。ライブラリがこれらを参照しているため、Roomy では表示のみです。";
+"Podcasts downloads an episode again when you play it, so it is safe to remove here." = "エピソードは再生すると再びダウンロードされるため、ここで削除しても問題ありません。";
+"Remove this sound library from inside the app, which keeps track of what is installed. Roomy only shows its size." = "このサウンドライブラリは App の中から削除してください。インストール済みの内容は App が管理しています。Roomy はサイズを表示するだけです。";
+"Open Photos, then choose Settings › iCloud to see whether Optimize Mac Storage is on." = "写真 App を開き、設定 › iCloud で「Mac のストレージを最適化」がオンかどうか確認してください。";
