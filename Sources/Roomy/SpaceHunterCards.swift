@@ -13,7 +13,8 @@ struct HunterCard: View {
         let state = hunters.state(hunter)
         let isEmpty = hunters.isEmpty(hunter)
         let isExpanded = hunters.expanded.contains(hunter) && !isEmpty
-        let canTick = !hunters.removable(hunter).isEmpty
+        // Chat attachments are ticked per conversation, so the card has no box for them.
+        let canTick = hunter != .chats && !hunters.removable(hunter).isEmpty
 
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 12) {
@@ -440,7 +441,8 @@ private struct ChatAppSection: View {
     }
 }
 
-/// One chat: its name, how many files and how big they are. Opened, it lists its biggest files, each unticked.
+/// One chat: a box that ticks all its files, its name, how many files and how big they are. Opened, it lists its
+/// biggest files, each unticked.
 private struct ConversationRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -451,40 +453,48 @@ private struct ConversationRow: View {
         let isOpen = hunters.expandedConversations.contains(conversation.id)
         let color = SpaceHuntersModel.Hunter.chats.color
         let count = conversation.attachments.count
+        let state = hunters.conversationState(conversation)
         VStack(alignment: .leading, spacing: 0) {
-            Button {
-                withAnimation(Motion.spring.unless(reduceMotion)) { hunters.toggleConversation(conversation.id) }
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "bubble.left.and.bubble.right.fill")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(color)
-                        .frame(width: 26, height: 26)
-                        .background(Circle().fill(color.opacity(0.16)))
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(conversation.name)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                        Text(String(format: String(localized: "%lld %@"), count, Plural.word(count, "file", "files")))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .contentTransition(.numericText())
+            HStack(spacing: 10) {
+                SelectionBox(state: state, color: color, name: conversation.name) {
+                    withAnimation(Motion.quick.unless(reduceMotion)) {
+                        hunters.setConversation(conversation, selected: state != .all)
                     }
-                    Spacer(minLength: 8)
-                    Text(conversation.totalBytes.bytes)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.tertiary)
-                        .rotationEffect(.degrees(isOpen ? 90 : 0))
-                        .accessibilityHidden(true)
                 }
-                .contentShape(Rectangle())
+                Button {
+                    withAnimation(Motion.spring.unless(reduceMotion)) { hunters.toggleConversation(conversation.id) }
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "bubble.left.and.bubble.right.fill")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(color)
+                            .frame(width: 26, height: 26)
+                            .background(Circle().fill(color.opacity(0.16)))
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(conversation.name)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Text(String(format: String(localized: "%lld %@"), count, Plural.word(count, "file", "files")))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .contentTransition(.numericText())
+                        }
+                        Spacer(minLength: 8)
+                        Text(conversation.totalBytes.bytes)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.tertiary)
+                            .rotationEffect(.degrees(isOpen ? 90 : 0))
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(isOpen ? String(localized: "Hide the items") : String(localized: "Show the items"))
             }
-            .buttonStyle(.plain)
-            .accessibilityHint(isOpen ? String(localized: "Hide the items") : String(localized: "Show the items"))
             .padding(.horizontal, 14)
             .padding(.vertical, 5)
 
@@ -492,7 +502,8 @@ private struct ConversationRow: View {
                 VStack(spacing: 0) {
                     ForEach(conversation.attachments.prefix(shownRows)) { attachment in
                         HunterRow(path: attachment.path, title: attachment.name,
-                                  detail: String(localized: "Received ") + attachment.date.formatted(.relative(presentation: .named)),
+                                  detail: String(format: String(localized: "Received %@"),
+                                                 attachment.date.formatted(.relative(presentation: .named))),
                                   bytes: attachment.bytes, color: color) {
                             FileThumbnail(path: attachment.path, size: 28)
                         } badges: {
@@ -562,7 +573,7 @@ private struct VideoGroupSection: View {
             }
             ForEach(group.items.prefix(shownRows)) { item in
                 HunterRow(path: item.path, title: item.name,
-                          detail: String(localized: "Changed ") + item.date.formatted(.relative(presentation: .named)),
+                          detail: String(format: String(localized: "Changed %@"), item.date.formatted(.relative(presentation: .named))),
                           bytes: item.bytes, color: SpaceHuntersModel.Hunter.videos.color,
                           tickable: group.canTrash) {
                     FileThumbnail(path: item.path, size: 28)
@@ -655,13 +666,18 @@ private struct PhotosLibraryRow: View {
                     .padding(.top, 2)
             }
             Spacer(minLength: 8)
-            Text(library.isReadable ? library.bytes.bytes : "–")
+            Text(library.isReadable ? sizeText : "–")
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .accessibilityElement(children: .contain)
+    }
+
+    /// The whole size, marked as a minimum when the walk stopped at its cap.
+    private var sizeText: String {
+        library.isPartial ? String(format: String(localized: "At least %@"), library.bytes.bytes) : library.bytes.bytes
     }
 
     private var optimizeText: String {

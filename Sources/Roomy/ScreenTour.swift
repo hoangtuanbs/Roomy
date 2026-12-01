@@ -59,11 +59,15 @@ enum ScreenTour {
             model.uninstaller.section = .apps
             model.showUninstaller = false
 
+            // Space Hunters looks in the sample folder only, so the tour never reads the real Messages, Group Containers,
+            // Photos libraries or Movies folders (which would trigger macOS privacy prompts).
             try? await Task.sleep(for: .seconds(1))
+            model.spaceHunters.homeOverride = model.tree?.rootPath
             model.openSpaceHunters()
             await waitWhile({ model.spaceHunters.isBusy }, limit: 40)
             await shot("7-space-hunters", wait: 2.5)
             model.showSpaceHunters = false
+            model.spaceHunters.homeOverride = nil
 
             try? await Task.sleep(for: .seconds(1))
             model.openCloudSpace()
