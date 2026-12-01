@@ -123,4 +123,20 @@ final class HomebrewSpaceTests: XCTestCase {
         XCTAssertEqual(Double(ruby.bytes), 34.6 * 1024 * 1024, accuracy: 2)
         XCTAssertEqual(preview.totalBytes, 392 * 1024 * 1024)
     }
+
+    /// Most real lines have one detail, the size, and no file count. Its path must not keep the "(11MB)".
+    func testSingleDetailLineGivesSizeAndCleanPath() throws {
+        let text = """
+            Would remove: /Users/me/Library/Caches/Homebrew/openssl@3--3.6.4 (11MB)
+            Would remove: /Users/me/Library/Caches/Homebrew/ca-certificates--2026-08-13 (112.2KB)
+            """
+        let preview = HomebrewCleanup.parsePreview(text)
+        let openssl = try XCTUnwrap(preview.items.first { $0.path.contains("openssl") })
+        XCTAssertEqual(openssl.path, "/Users/me/Library/Caches/Homebrew/openssl@3--3.6.4")
+        XCTAssertEqual(openssl.bytes, 11 * 1024 * 1024)
+        XCTAssertNil(openssl.files)
+        let certificates = try XCTUnwrap(preview.items.first { $0.path.contains("ca-certificates") })
+        XCTAssertEqual(certificates.path, "/Users/me/Library/Caches/Homebrew/ca-certificates--2026-08-13")
+        XCTAssertEqual(certificates.bytes, 114_893)
+    }
 }

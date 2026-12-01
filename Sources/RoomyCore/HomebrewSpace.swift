@@ -87,13 +87,21 @@ public struct HomebrewCleanup: Sendable {
             var rest = String(line.dropFirst(prefix.count))
             var bytes: Int64 = 0
             var files: Int?
-            // The details are in the last parentheses: "(12 files, 34.5MB)".
+            // The details are in the last parentheses: "(12 files, 34.5MB)", or just "(11MB)" for a single file.
             if rest.hasSuffix(")"), let open = rest.range(of: " (", options: .backwards) {
                 let details = rest[rest.index(open.lowerBound, offsetBy: 2)..<rest.index(before: rest.endIndex)]
                 let parts = details.components(separatedBy: ", ")
-                if parts.count == 2 {
-                    files = Int((parts[0].split(separator: " ").first ?? "").replacingOccurrences(of: ",", with: ""))
-                    bytes = ToolSize.bytes(parts[1], base: 1024) ?? 0
+                var understood = !parts.isEmpty
+                for part in parts {
+                    if part.contains("file") {
+                        files = Int((part.split(separator: " ").first ?? "").replacingOccurrences(of: ",", with: ""))
+                    } else if let size = ToolSize.bytes(part, base: 1024) {
+                        bytes = size
+                    } else {
+                        understood = false
+                    }
+                }
+                if understood {
                     rest = String(rest[..<open.lowerBound])
                 }
             }
