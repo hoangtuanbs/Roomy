@@ -1058,3 +1058,7 @@
 "Goes to the enclosing folder" = "Geht zum übergeordneten Ordner";
 "%@ can be freed" = "%@ können freigegeben werden";
 "Scan finished. %@ can be freed." = "Suche abgeschlossen. %@ können freigegeben werden.";
+
+/* Duplicates: the labels VoiceOver reads for each group and its selection */
+"%@, %lld copies, %@ each" = "%@, %lld Kopien, je %@";
+"%@ of %@ can be freed" = "%@ von %@ können freigegeben werden";

@@ -1058,3 +1058,7 @@
 "Goes to the enclosing folder" = "Mở thư mục chứa nó";
 "%@ can be freed" = "%@ có thể giải phóng";
 "Scan finished. %@ can be freed." = "Quét xong. Có thể giải phóng %@.";
+
+/* Duplicates: the labels VoiceOver reads for each group and its selection */
+"%@, %lld copies, %@ each" = "%@, %lld bản sao, mỗi bản %@";
+"%@ of %@ can be freed" = "%@ trên %@ có thể được giải phóng";

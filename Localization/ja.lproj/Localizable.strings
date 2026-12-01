@@ -1058,3 +1058,7 @@
 "Goes to the enclosing folder" = "上のフォルダへ移動";
 "%@ can be freed" = "%@ を解放できます";
 "Scan finished. %@ can be freed." = "スキャン完了。%@ を解放できます。";
+
+/* Duplicates: the labels VoiceOver reads for each group and its selection */
+"%@, %lld copies, %@ each" = "%@、コピー %lld 件、それぞれ %@";
+"%@ of %@ can be freed" = "%@（全 %@ のうち）を解放できます";

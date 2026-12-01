@@ -1058,3 +1058,7 @@
 "Goes to the enclosing folder" = "Ouvre le dossier parent";
 "%@ can be freed" = "%@ peuvent être libérés";
 "Scan finished. %@ can be freed." = "Analyse terminée. %@ peuvent être libérés.";
+
+/* Duplicates: the labels VoiceOver reads for each group and its selection */
+"%@, %lld copies, %@ each" = "%@, %lld copies, %@ chacune";
+"%@ of %@ can be freed" = "%@ sur %@ peuvent être libérés";
