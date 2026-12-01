@@ -1162,3 +1162,37 @@
 "Podcasts downloads an episode again when you play it, so it is safe to remove here." = "エピソードは再生すると再びダウンロードされるため、ここで削除しても問題ありません。";
 "Remove this sound library from inside the app, which keeps track of what is installed. Roomy only shows its size." = "このサウンドライブラリは App の中から削除してください。インストール済みの内容は App が管理しています。Roomy はサイズを表示するだけです。";
 "Open Photos, then choose Settings › iCloud to see whether Optimize Mac Storage is on." = "写真 App を開き、設定 › iCloud で「Mac のストレージを最適化」がオンかどうか確認してください。";
+
+/* Space Hunters: messages, big videos and Photos and sound libraries */
+"App installed" = "アプリはインストール済み";
+"App not installed" = "アプリは未インストール";
+"At least %@" = "%@ 以上";
+"Big photos, videos and files people sent or received in Messages, WhatsApp and Telegram, grouped by chat. Nothing is ticked: look through them first." = "メッセージ、WhatsApp、Telegram で送受信した大きな写真、ビデオ、ファイルをチャットごとにまとめています。何も選択されていません。まず確認してください。";
+"Big videos" = "大きなビデオ";
+"Changed " = "変更日 ";
+"Found here, removed in each app" = "ここで見つかったものです。各アプリで削除してください";
+"Libraries" = "ライブラリ";
+"Messages and chats" = "メッセージとチャット";
+"No Photos or sound libraries were found." = "「写真」やサウンドのライブラリは見つかりませんでした。";
+"No big attachments in %@." = "%@ に大きな添付ファイルはありません。";
+"No big attachments in Messages, WhatsApp or Telegram." = "メッセージ、WhatsApp、Telegram に大きな添付ファイルはありません。";
+"No big videos were found." = "大きなビデオは見つかりませんでした。";
+"Open %@" = "%@ を開く";
+"Open Photos" = "写真を開く";
+"Open TV" = "TV を開く";
+"Optimize Mac Storage is off" = "Mac の最適化ストレージはオフです";
+"Optimize Mac Storage is on" = "Mac の最適化ストレージはオンです";
+"Optimize Mac Storage: Unknown — check in Photos" = "Mac の最適化ストレージ: 不明。写真で確認してください";
+"Originals take %@" = "オリジナルの容量 %@";
+"Photos and music libraries" = "写真と音楽のライブラリ";
+"Photos and sound libraries are only measured here. Photos and the music apps remove what you don't need, because they keep track of what is inside." = "ここでは写真とサウンドのライブラリの容量を測るだけです。写真や音楽アプリが中身を把握しているため、不要なものはそれらのアプリで削除します。";
+"Photos libraries" = "写真ライブラリ";
+"Received " = "受信日 ";
+"RoomyDisk needs Full Disk Access to measure this library." = "このライブラリを測定するには、RoomyDisk にフルディスクアクセスが必要です。";
+"RoomyDisk needs Full Disk Access to see %@ files" = "%@ のファイルを見るには、RoomyDisk にフルディスクアクセスが必要です";
+"Screen recordings you made a while ago are ticked. Old exported videos and podcast downloads are not: look through them first." = "しばらく前に作った画面収録は選択されています。古い書き出し済みビデオとポッドキャストのダウンロードは選択されていません。まず確認してください。";
+"Sound libraries" = "サウンドライブラリ";
+"Videos" = "ビデオ";
+"macOS protects the storage of chat apps. Turn on Full Disk Access for RoomyDisk, then hunt again." = "macOS はチャットアプリの保存場所を保護しています。RoomyDisk にフルディスクアクセスを許可してから、もう一度探してください。";
+"conversation" = "会話";
+"conversations" = "会話";

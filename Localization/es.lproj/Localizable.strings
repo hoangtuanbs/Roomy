@@ -1162,3 +1162,37 @@
 "Podcasts downloads an episode again when you play it, so it is safe to remove here." = "Podcasts vuelve a descargar un episodio cuando lo reproduces, así que quitarlo aquí es seguro.";
 "Remove this sound library from inside the app, which keeps track of what is installed. Roomy only shows its size." = "Quita esta biblioteca de sonidos desde dentro de la app, que controla lo instalado. Roomy solo muestra su tamaño.";
 "Open Photos, then choose Settings › iCloud to see whether Optimize Mac Storage is on." = "Abre Fotos y ve a Ajustes › iCloud para ver si Optimizar almacenamiento del Mac está activado.";
+
+/* Space Hunters: messages, big videos and Photos and sound libraries */
+"App installed" = "App instalada";
+"App not installed" = "App no instalada";
+"At least %@" = "Al menos %@";
+"Big photos, videos and files people sent or received in Messages, WhatsApp and Telegram, grouped by chat. Nothing is ticked: look through them first." = "Fotos, vídeos y archivos grandes que se enviaron o recibieron en Mensajes, WhatsApp y Telegram, agrupados por chat. No hay nada marcado: revísalos primero.";
+"Big videos" = "Vídeos grandes";
+"Changed " = "Modificado ";
+"Found here, removed in each app" = "Encontrado aquí, se elimina en cada app";
+"Libraries" = "Bibliotecas";
+"Messages and chats" = "Mensajes y chats";
+"No Photos or sound libraries were found." = "No se encontraron bibliotecas de Fotos ni de sonido.";
+"No big attachments in %@." = "No hay adjuntos grandes en %@.";
+"No big attachments in Messages, WhatsApp or Telegram." = "No hay adjuntos grandes en Mensajes, WhatsApp ni Telegram.";
+"No big videos were found." = "No se encontraron vídeos grandes.";
+"Open %@" = "Abrir %@";
+"Open Photos" = "Abrir Fotos";
+"Open TV" = "Abrir TV";
+"Optimize Mac Storage is off" = "Optimizar almacenamiento del Mac está desactivado";
+"Optimize Mac Storage is on" = "Optimizar almacenamiento del Mac está activado";
+"Optimize Mac Storage: Unknown — check in Photos" = "Optimizar almacenamiento del Mac: desconocido, compruébalo en Fotos";
+"Originals take %@" = "Los originales ocupan %@";
+"Photos and music libraries" = "Bibliotecas de Fotos y música";
+"Photos and sound libraries are only measured here. Photos and the music apps remove what you don't need, because they keep track of what is inside." = "Aquí solo se miden las bibliotecas de Fotos y de sonido. Fotos y las apps de música quitan lo que no necesitas, porque ellas saben qué hay dentro.";
+"Photos libraries" = "Bibliotecas de Fotos";
+"Received " = "Recibido ";
+"RoomyDisk needs Full Disk Access to measure this library." = "RoomyDisk necesita acceso total al disco para medir esta biblioteca.";
+"RoomyDisk needs Full Disk Access to see %@ files" = "RoomyDisk necesita acceso total al disco para ver los archivos de %@";
+"Screen recordings you made a while ago are ticked. Old exported videos and podcast downloads are not: look through them first." = "Las grabaciones de pantalla que hiciste hace tiempo están marcadas. Los vídeos exportados antiguos y los podcasts descargados no: revísalos primero.";
+"Sound libraries" = "Bibliotecas de sonido";
+"Videos" = "Vídeos";
+"macOS protects the storage of chat apps. Turn on Full Disk Access for RoomyDisk, then hunt again." = "macOS protege el almacenamiento de las apps de chat. Activa el acceso total al disco para RoomyDisk y vuelve a buscar.";
+"conversation" = "conversación";
+"conversations" = "conversaciones";

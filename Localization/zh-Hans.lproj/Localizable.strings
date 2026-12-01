@@ -1162,3 +1162,37 @@
 "Podcasts downloads an episode again when you play it, so it is safe to remove here." = "播放时“播客”会重新下载该单集，因此在这里删除是安全的。";
 "Remove this sound library from inside the app, which keeps track of what is installed. Roomy only shows its size." = "请在 App 内删除此声音资料库，因为 App 会记录已安装的内容。Roomy 只显示它的大小。";
 "Open Photos, then choose Settings › iCloud to see whether Optimize Mac Storage is on." = "打开“照片”App，前往“设置”>“iCloud”，查看“优化 Mac 存储空间”是否已开启。";
+
+/* Space Hunters: messages, big videos and Photos and sound libraries */
+"App installed" = "已安装该 App";
+"App not installed" = "未安装该 App";
+"At least %@" = "至少 %@";
+"Big photos, videos and files people sent or received in Messages, WhatsApp and Telegram, grouped by chat. Nothing is ticked: look through them first." = "按聊天分组，列出在信息、WhatsApp 和 Telegram 中收发的大照片、视频和文件。默认不勾选任何项目，请先仔细查看。";
+"Big videos" = "大视频";
+"Changed " = "修改于 ";
+"Found here, removed in each app" = "在此找到，请在各自的 App 中移除";
+"Libraries" = "资源库";
+"Messages and chats" = "信息和聊天";
+"No Photos or sound libraries were found." = "未找到“照片”或声音资源库。";
+"No big attachments in %@." = "%@ 中没有大附件。";
+"No big attachments in Messages, WhatsApp or Telegram." = "信息、WhatsApp 或 Telegram 中没有大附件。";
+"No big videos were found." = "未找到大视频。";
+"Open %@" = "打开 %@";
+"Open Photos" = "打开“照片”";
+"Open TV" = "打开“电视”";
+"Optimize Mac Storage is off" = "“优化 Mac 存储空间”已关闭";
+"Optimize Mac Storage is on" = "“优化 Mac 存储空间”已开启";
+"Optimize Mac Storage: Unknown — check in Photos" = "“优化 Mac 存储空间”：未知，请在“照片”中查看";
+"Originals take %@" = "原始文件占用 %@";
+"Photos and music libraries" = "照片和音乐资源库";
+"Photos and sound libraries are only measured here. Photos and the music apps remove what you don't need, because they keep track of what is inside." = "这里只测量照片和声音资源库的大小。“照片”和音乐 App 清楚资源库里有什么，会自行移除不需要的内容。";
+"Photos libraries" = "照片资源库";
+"Received " = "收到于 ";
+"RoomyDisk needs Full Disk Access to measure this library." = "RoomyDisk 需要“完全磁盘访问权限”才能测量此资源库。";
+"RoomyDisk needs Full Disk Access to see %@ files" = "RoomyDisk 需要“完全磁盘访问权限”才能查看 %@ 的文件";
+"Screen recordings you made a while ago are ticked. Old exported videos and podcast downloads are not: look through them first." = "较早录制的屏幕录制已默认勾选。旧的导出视频和播客下载则不会勾选：请先仔细查看。";
+"Sound libraries" = "声音资源库";
+"Videos" = "视频";
+"macOS protects the storage of chat apps. Turn on Full Disk Access for RoomyDisk, then hunt again." = "macOS 保护聊天 App 的存储位置。请为 RoomyDisk 打开“完全磁盘访问权限”，然后重新查找。";
+"conversation" = "聊天";
+"conversations" = "聊天";
