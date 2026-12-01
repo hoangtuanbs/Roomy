@@ -422,7 +422,9 @@ final class AppModel {
             for removed in removedDuringRefresh {
                 if let node = outcome.tree.index(ofPath: removed) { outcome.tree.detach(node) }
             }
-            install(outcome.tree, scannedAt: Date(), keepPlace: true)
+            let date = Date()
+            install(outcome.tree, scannedAt: date, keepPlace: true)
+            recordHistory(of: outcome.tree, at: date)
             lastRefresh = .quick(report)
             saveCache()
             return true
@@ -446,8 +448,10 @@ final class AppModel {
             for removed in removedDuringRefresh {
                 if let node = result.index(ofPath: removed) { result.detach(node) }
             }
+            let date = Date()
             let keep = isRefreshing
-            install(result, scannedAt: Date(), keepPlace: keep)
+            install(result, scannedAt: date, keepPlace: keep)
+            recordHistory(of: result, at: date)
             switch lastRefresh {
             case .full?: break
             default: lastRefresh = .full(nil)
@@ -491,6 +495,17 @@ final class AppModel {
         removedDuringRefresh = []
         treeVersion += 1
         state = .ready
+    }
+
+    /// Adds the folder sizes of a finished scan to the size history, built and saved off the main thread. A partial
+    /// scan (a drive that stopped answering) is not recorded, since its sizes are short.
+    private func recordHistory(of scanned: ScanTree, at date: Date) {
+        guard scanned.completion == .complete else { return }
+        let snapshot = scanned.snapshot(scannedAt: date)
+        let store = AppEnvironment.scanHistory
+        Task.detached(priority: .utility) {
+            try? store.append(FolderSizes(tree: ScanTree(snapshot: snapshot), date: date))
+        }
     }
 
     /// Saves the shown tree for next time, off the main thread.
