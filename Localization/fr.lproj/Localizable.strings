@@ -1278,3 +1278,8 @@
 "History kept" = "Historique conservé";
 "Background checks" = "Vérifications en arrière-plan";
 "RoomyDisk can check the last folder you scanned while you are away, so growth alerts arrive without opening the app. It runs with low priority and removes nothing. You can also turn it off in System Settings, under General, then Login Items." = "RoomyDisk peut vérifier le dernier dossier analysé pendant votre absence, pour que les alertes de croissance arrivent sans ouvrir l'app. Il fonctionne en priorité basse et ne supprime rien. Vous pouvez aussi le désactiver dans Réglages du système, sous Général, puis Éléments de connexion.";
+
+/* Round 4 fixes: a drive that does not answer, and changes too small to be measured exactly */
+"%@ is not answering." = "%@ ne répond pas.";
+"at least +%@" = "au moins +%@";
+"at least −%@" = "au moins −%@";

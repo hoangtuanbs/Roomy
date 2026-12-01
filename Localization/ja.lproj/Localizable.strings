@@ -1278,3 +1278,8 @@
 "History kept" = "保存している履歴";
 "Background checks" = "バックグラウンド確認";
 "RoomyDisk can check the last folder you scanned while you are away, so growth alerts arrive without opening the app. It runs with low priority and removes nothing. You can also turn it off in System Settings, under General, then Login Items." = "離れている間に、最後にスキャンしたフォルダを RoomyDisk が確認するので、アプリを開かなくても増加の通知が届きます。優先度を低くして動き、何も削除しません。システム設定の「一般」→「ログイン項目」からオフにすることもできます。";
+
+/* Round 4 fixes: a drive that does not answer, and changes too small to be measured exactly */
+"%@ is not answering." = "%@ が応答していません。";
+"at least +%@" = "少なくとも +%@";
+"at least −%@" = "少なくとも −%@";

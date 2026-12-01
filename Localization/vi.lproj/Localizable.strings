@@ -1278,3 +1278,8 @@
 "History kept" = "Lịch sử đang giữ";
 "Background checks" = "Kiểm tra nền";
 "RoomyDisk can check the last folder you scanned while you are away, so growth alerts arrive without opening the app. It runs with low priority and removes nothing. You can also turn it off in System Settings, under General, then Login Items." = "RoomyDisk có thể kiểm tra thư mục bạn quét gần nhất khi bạn đi vắng, để cảnh báo tăng trưởng đến mà không cần mở ứng dụng. Ứng dụng chạy với độ ưu tiên thấp và không xóa gì. Bạn cũng có thể tắt trong Cài đặt Hệ thống, mục Chung, rồi Mục đăng nhập.";
+
+/* Round 4 fixes: a drive that does not answer, and changes too small to be measured exactly */
+"%@ is not answering." = "%@ không phản hồi.";
+"at least +%@" = "ít nhất +%@";
+"at least −%@" = "ít nhất −%@";
