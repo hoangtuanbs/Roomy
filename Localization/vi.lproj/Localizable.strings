@@ -1169,7 +1169,6 @@
 "At least %@" = "Ít nhất %@";
 "Big photos, videos and files people sent or received in Messages, WhatsApp and Telegram, grouped by chat. Nothing is ticked: look through them first." = "Ảnh, video và tệp lớn mà mọi người đã gửi hoặc nhận trong Messages, WhatsApp và Telegram, nhóm theo cuộc trò chuyện. Chưa chọn mục nào: hãy xem qua trước.";
 "Big videos" = "Video lớn";
-"Changed " = "Đã thay đổi ";
 "Found here, removed in each app" = "Tìm thấy ở đây, xóa trong từng ứng dụng";
 "Libraries" = "Thư viện";
 "Messages and chats" = "Tin nhắn và trò chuyện";
@@ -1187,7 +1186,6 @@
 "Photos and music libraries" = "Thư viện Ảnh và nhạc";
 "Photos and sound libraries are only measured here. Photos and the music apps remove what you don't need, because they keep track of what is inside." = "Ở đây chỉ đo thư viện Ảnh và âm thanh. Ảnh và các ứng dụng nhạc tự xóa những gì bạn không cần, vì chúng theo dõi nội dung bên trong.";
 "Photos libraries" = "Thư viện Ảnh";
-"Received " = "Nhận được ";
 "RoomyDisk needs Full Disk Access to measure this library." = "RoomyDisk cần Truy cập đầy đủ vào đĩa để đo thư viện này.";
 "RoomyDisk needs Full Disk Access to see %@ files" = "RoomyDisk cần Truy cập đầy đủ vào đĩa để xem tệp của %@";
 "Screen recordings you made a while ago are ticked. Old exported videos and podcast downloads are not: look through them first." = "Bản ghi màn hình bạn quay từ lâu đã được chọn sẵn. Video xuất ra cũ và tập podcast đã tải thì không: hãy xem qua trước.";
@@ -1196,3 +1194,12 @@
 "macOS protects the storage of chat apps. Turn on Full Disk Access for RoomyDisk, then hunt again." = "macOS bảo vệ nơi lưu của ứng dụng trò chuyện. Hãy bật Truy cập đầy đủ vào đĩa cho RoomyDisk, rồi tìm lại.";
 "conversation" = "cuộc trò chuyện";
 "conversations" = "cuộc trò chuyện";
+
+/* Space Hunters: chat dates, the safety notes for more library kinds and the size of a Photos library */
+"Changed %@" = "Đã thay đổi %@";
+"Messages keeps its attachment folders here. Remove single attachment files instead." = "Tin nhắn giữ các thư mục tệp đính kèm ở đây. Hãy xóa từng tệp đính kèm riêng lẻ.";
+"Received %@" = "Nhận được %@";
+"This is a download kept by the TV app. Remove it in the TV app instead." = "Đây là tệp tải xuống do ứng dụng TV giữ. Hãy xóa trong ứng dụng TV.";
+"This is a whole library or project. Remove it inside its app instead." = "Đây là toàn bộ thư viện hoặc dự án. Hãy xóa trong ứng dụng tương ứng.";
+"This is inside a photo, music or project library. Remove it inside its app instead." = "Mục này nằm trong thư viện ảnh, nhạc hoặc dự án. Hãy xóa trong ứng dụng tương ứng.";
+"This is inside your Photo Booth library. Remove photos in Photo Booth instead." = "Mục này nằm trong thư viện Photo Booth của bạn. Hãy xóa ảnh trong Photo Booth.";

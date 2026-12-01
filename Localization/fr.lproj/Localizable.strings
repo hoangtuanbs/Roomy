@@ -1169,7 +1169,6 @@
 "At least %@" = "Au moins %@";
 "Big photos, videos and files people sent or received in Messages, WhatsApp and Telegram, grouped by chat. Nothing is ticked: look through them first." = "Photos, vidéos et fichiers volumineux envoyés ou reçus dans Messages, WhatsApp et Telegram, regroupés par conversation. Rien n'est coché : examinez-les d'abord.";
 "Big videos" = "Grandes vidéos";
-"Changed " = "Modifié le ";
 "Found here, removed in each app" = "Trouvé ici, à supprimer dans chaque app";
 "Libraries" = "Bibliothèques";
 "Messages and chats" = "Messages et conversations";
@@ -1187,7 +1186,6 @@
 "Photos and music libraries" = "Bibliothèques Photos et musique";
 "Photos and sound libraries are only measured here. Photos and the music apps remove what you don't need, because they keep track of what is inside." = "Ici, les bibliothèques Photos et sonores sont seulement mesurées. Photos et les apps de musique suppriment ce dont vous n'avez pas besoin, car elles savent ce qu'elles contiennent.";
 "Photos libraries" = "Bibliothèques Photos";
-"Received " = "Reçu le ";
 "RoomyDisk needs Full Disk Access to measure this library." = "RoomyDisk a besoin de l'accès complet au disque pour mesurer cette bibliothèque.";
 "RoomyDisk needs Full Disk Access to see %@ files" = "RoomyDisk a besoin de l'accès complet au disque pour voir les fichiers de %@";
 "Screen recordings you made a while ago are ticked. Old exported videos and podcast downloads are not: look through them first." = "Les enregistrements d'écran anciens sont cochés. Les vidéos exportées anciennes et les podcasts téléchargés ne le sont pas : examinez-les d'abord.";
@@ -1196,3 +1194,12 @@
 "macOS protects the storage of chat apps. Turn on Full Disk Access for RoomyDisk, then hunt again." = "macOS protège le stockage des apps de messagerie. Activez l'accès complet au disque pour RoomyDisk, puis recherchez à nouveau.";
 "conversation" = "conversation";
 "conversations" = "conversations";
+
+/* Space Hunters: chat dates, the safety notes for more library kinds and the size of a Photos library */
+"Changed %@" = "Modifié le %@";
+"Messages keeps its attachment folders here. Remove single attachment files instead." = "Messages garde ici ses dossiers de pièces jointes. Supprimez plutôt les fichiers joints un par un.";
+"Received %@" = "Reçu le %@";
+"This is a download kept by the TV app. Remove it in the TV app instead." = "Ceci est un téléchargement conservé par l’app TV. Supprimez-le plutôt dans l’app TV.";
+"This is a whole library or project. Remove it inside its app instead." = "Ceci est une bibliothèque ou un projet entier. Supprimez-le plutôt dans son app.";
+"This is inside a photo, music or project library. Remove it inside its app instead." = "Ceci se trouve dans une bibliothèque de photos, de musique ou de projets. Supprimez-le plutôt dans son app.";
+"This is inside your Photo Booth library. Remove photos in Photo Booth instead." = "Ceci se trouve dans votre bibliothèque Photo Booth. Supprimez plutôt les photos dans Photo Booth.";

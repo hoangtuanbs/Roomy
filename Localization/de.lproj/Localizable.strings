@@ -1169,7 +1169,6 @@
 "At least %@" = "Mindestens %@";
 "Big photos, videos and files people sent or received in Messages, WhatsApp and Telegram, grouped by chat. Nothing is ticked: look through them first." = "Große Fotos, Videos und Dateien, die in Nachrichten, WhatsApp und Telegram gesendet oder empfangen wurden, nach Chat gruppiert. Nichts ist markiert: schau sie dir zuerst an.";
 "Big videos" = "Große Videos";
-"Changed " = "Geändert ";
 "Found here, removed in each app" = "Hier gefunden, in der jeweiligen App entfernen";
 "Libraries" = "Mediatheken";
 "Messages and chats" = "Nachrichten und Chats";
@@ -1187,7 +1186,6 @@
 "Photos and music libraries" = "Foto- und Musikmediatheken";
 "Photos and sound libraries are only measured here. Photos and the music apps remove what you don't need, because they keep track of what is inside." = "Hier werden Foto- und Klangbibliotheken nur gemessen. Fotos und die Musik-Apps entfernen, was du nicht brauchst, denn sie wissen, was darin ist.";
 "Photos libraries" = "Fotomediatheken";
-"Received " = "Empfangen ";
 "RoomyDisk needs Full Disk Access to measure this library." = "RoomyDisk braucht den vollen Festplattenzugriff, um diese Mediathek zu messen.";
 "RoomyDisk needs Full Disk Access to see %@ files" = "RoomyDisk braucht den vollen Festplattenzugriff, um die Dateien von %@ zu sehen";
 "Screen recordings you made a while ago are ticked. Old exported videos and podcast downloads are not: look through them first." = "Bildschirmaufnahmen, die du vor einiger Zeit gemacht hast, sind markiert. Alte exportierte Videos und Podcast-Downloads nicht: schau sie dir zuerst an.";
@@ -1196,3 +1194,12 @@
 "macOS protects the storage of chat apps. Turn on Full Disk Access for RoomyDisk, then hunt again." = "macOS schützt den Speicherort von Chat-Apps. Aktiviere den vollen Festplattenzugriff für RoomyDisk und suche dann erneut.";
 "conversation" = "Chat";
 "conversations" = "Chats";
+
+/* Space Hunters: chat dates, the safety notes for more library kinds and the size of a Photos library */
+"Changed %@" = "Geändert %@";
+"Messages keeps its attachment folders here. Remove single attachment files instead." = "Nachrichten hält hier seine Anhangordner. Entferne stattdessen einzelne Anhangdateien.";
+"Received %@" = "Empfangen %@";
+"This is a download kept by the TV app. Remove it in the TV app instead." = "Das ist ein Download der TV-App. Entferne ihn stattdessen in der TV-App.";
+"This is a whole library or project. Remove it inside its app instead." = "Das ist eine ganze Mediathek oder ein ganzes Projekt. Entferne es stattdessen in der App.";
+"This is inside a photo, music or project library. Remove it inside its app instead." = "Das liegt in einer Foto-, Musik- oder Projektmediathek. Entferne es stattdessen in der App.";
+"This is inside your Photo Booth library. Remove photos in Photo Booth instead." = "Das liegt in deiner Photo-Booth-Mediathek. Entferne Fotos stattdessen in Photo Booth.";
