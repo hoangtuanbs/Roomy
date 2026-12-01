@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   deploy-website:
-    runs-on: avrea-macos-latest
+    runs-on: [self-hosted, macOS, ARM64]
     environment:
       name: website
       url: ${{ steps.deploy.outputs.url }}

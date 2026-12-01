@@ -276,7 +276,7 @@ checks right away. Only release builds carry the update key, so local and CI bui
 
 ### Deploying from GitHub Actions
 
-Three deploy workflows, all on the Avrea Mac runner (`avrea-macos-latest`):
+Three deploy workflows, all on the organization's self-hosted Mac runner (labels `self-hosted, macOS, ARM64`):
 
 | Workflow | When it runs | What it publishes |
 | --- | --- | --- |
