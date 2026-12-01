@@ -138,6 +138,18 @@ public struct ScanHistoryStore: Sendable {
         return WeekBaseline(record: oldest, isFallback: true)
     }
 
+    /// The bytes the history files take on disk, for Settings.
+    public func storedBytes() -> Int64 {
+        let manager = FileManager.default
+        guard let names = try? manager.contentsOfDirectory(atPath: directory) else { return 0 }
+        return names.reduce(Int64(0)) { total, name in
+            guard name.hasSuffix(".roomyhistory"),
+                  let attributes = try? manager.attributesOfItem(atPath: directory + "/" + name),
+                  let size = attributes[.size] as? NSNumber else { return total }
+            return total + size.int64Value
+        }
+    }
+
     /// Deletes the saved history of `root`.
     public func remove(root: String) {
         try? FileManager.default.removeItem(atPath: filePath(forRoot: root))
