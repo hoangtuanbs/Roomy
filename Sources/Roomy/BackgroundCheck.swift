@@ -29,12 +29,21 @@ enum BackgroundCheckResult: Equatable {
     case checked(quick: Bool, alerts: Int)
     /// The check did not finish in time, or the scan failed. Nothing is recorded, so the next wake tries again.
     case gaveUp
+    /// Part of the folder did not answer, so its sizes are short. Nothing is recorded or saved.
+    case partial
 }
 
 /// The background check: brings the last scanned folder up to date (a quick rescan when the saved scan allows it,
 /// otherwise a full scan), records its sizes, sends the growth and low-space alerts, saves the scan for the app, and
 /// records when it ran. It removes nothing and shows no window.
 enum BackgroundChecker {
+    /// What the time-limited work found.
+    private enum Outcome: Sendable {
+        case missing
+        case scanned(tree: ScanTree, quick: Bool)
+        case failed
+    }
+
     /// Checks `root`, or the last scanned folder when nil. The whole check gives up after `timeLimit` seconds.
     static func run(root: String? = nil, now: Date = Date(), timeLimit: TimeInterval = BackgroundCheckPolicy.timeLimit,
                     cache: ScanCache = AppEnvironment.scanCache,
@@ -43,71 +52,111 @@ enum BackgroundChecker {
             return .nothingToCheck
         }
         let folder = DiskScanner.standardize(path)
-        var isFolder: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: folder, isDirectory: &isFolder), isFolder.boolValue else {
-            return .nothingToCheck
-        }
-
-        // Background priority: the check yields to whatever the person is doing.
-        let work = Task(priority: .utility) { () -> (tree: ScanTree, quick: Bool)? in
+        let watched = GrowthAlertSettings.watchedPaths
+        // The look at the folder is part of the time-limited work too: a stalled disk can hold even that.
+        let work = Task(priority: .utility) { () -> Outcome in
+            var isFolder: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: folder, isDirectory: &isFolder), isFolder.boolValue else {
+                return .missing
+            }
             if let snapshot = cache.load(root: folder) {
                 let saved = ScanTree(snapshot: snapshot)
-                if case .patched(_)? = try? await QuickRescan.run(saved) { return (saved, true) }
+                if case .patched(_)? = try? await QuickRescan.run(saved) { return .scanned(tree: saved, quick: true) }
             }
-            guard let scanned = try? await DiskScanner().scan(root: folder) else { return nil }
-            return (scanned, false)
+            guard let scanned = try? await DiskScanner().scan(root: folder) else { return .failed }
+            return .scanned(tree: scanned, quick: false)
         }
-        let deadline = Task {
-            try? await Task.sleep(for: .seconds(timeLimit))
-            work.cancel()
+        guard let outcome = await finish(work, within: timeLimit) else { return .gaveUp }
+        switch outcome {
+        case .missing:
+            return .nothingToCheck
+        case .failed:
+            return .gaveUp
+        case .scanned(let tree, let quick):
+            // A partial scan is neither recorded nor saved: the app's cache keeps the last complete scan.
+            guard tree.isComplete else { return .partial }
+            let record = FolderSizes(tree: tree, date: now, alwaysInclude: watched)
+            let alerts = await GrowthAlertChecker.record(record, in: history)
+            try? cache.save(tree.snapshot(scannedAt: now))
+            if let free = DiskSpace.read(forPath: "/", scanned: 0)?.availableForImportantUsage {
+                await LowSpaceNotifier.checkStartupDisk(free: free)
+            }
+            AppEnvironment.defaults.set(now.timeIntervalSince1970, forKey: BackgroundCheckSettings.lastCheckKey)
+            return .checked(quick: quick, alerts: alerts)
         }
-        let outcome = await work.value
-        deadline.cancel()
-        guard let outcome, !work.isCancelled else { return .gaveUp }
-        let tree = outcome.tree
+    }
 
-        // A partial scan is neither recorded nor saved: the app's cache keeps the last complete scan.
-        guard tree.isComplete else { return .gaveUp }
-        let alerts = await GrowthAlertChecker.record(FolderSizes(tree: tree, date: now), in: history)
-        try? cache.save(tree.snapshot(scannedAt: now))
-        if let free = DiskSpace.read(forPath: "/", scanned: 0)?.availableForImportantUsage {
-            await LowSpaceNotifier.checkStartupDisk(free: free)
+    /// Waits for `work` up to `seconds`. On the deadline the work is cancelled and nil is returned. This returns even
+    /// when the work is stuck in a call that ignores cancellation, which awaiting the task itself would not.
+    private static func finish(_ work: Task<Outcome, Never>, within seconds: TimeInterval) async -> Outcome? {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Outcome?, Never>) in
+            let once = OnceResume(continuation)
+            Task { once.finish(await work.value) }
+            Task {
+                try? await Task.sleep(for: .seconds(seconds))
+                work.cancel()
+                once.finish(nil)
+            }
         }
-        AppEnvironment.defaults.set(now.timeIntervalSince1970, forKey: BackgroundCheckSettings.lastCheckKey)
-        return .checked(quick: outcome.quick, alerts: alerts)
+    }
+
+    /// Resumes the waiting continuation once, whichever of the work or the deadline comes first.
+    private final class OnceResume: @unchecked Sendable {
+        private let lock = NSLock()
+        private var continuation: CheckedContinuation<Outcome?, Never>?
+
+        init(_ continuation: CheckedContinuation<Outcome?, Never>) {
+            self.continuation = continuation
+        }
+
+        func finish(_ value: Outcome?) {
+            lock.lock()
+            let waiting = continuation
+            continuation = nil
+            lock.unlock()
+            waiting?.resume(returning: value)
+        }
     }
 }
 
-/// What `RoomyDisk --background-check` does when the launch agent starts it: it leaves when RoomyDisk is already open
-/// or a weekly check is not due yet, and otherwise runs one check and quits. It never shows a window or a Dock icon.
+/// What `RoomyDisk --background-check` does when the launch agent starts it. `main.swift` calls it before any scene
+/// exists, so no window, menu bar item, Dock icon or app model appears. It leaves when RoomyDisk is already open or a
+/// check is not due yet, and otherwise runs one check and exits.
 @MainActor
 enum BackgroundCheckMode {
-    /// Keeps the process out of the Dock, before any window could appear.
-    static func prepare() {
-        NSApp.setActivationPolicy(.prohibited)
+    /// Runs the check and never returns. A watchdog ends the process if the check hangs past its time limit, so launchd
+    /// can start the next run; the check's own limit normally ends it well before that.
+    static func runAndExit() -> Never {
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + BackgroundCheckPolicy.timeLimit + 30) {
+            print("roomy: background check did not finish in time; stopping")
+            exit(3)
+        }
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        Task { @MainActor in
+            let status = await check()
+            exit(status)
+        }
+        NSApplication.shared.run()
+        exit(0)
     }
 
-    static func run() {
-        NSApp.windows.forEach { $0.orderOut(nil) }
+    /// One check, when no RoomyDisk window is open and one is due. Returns the process status.
+    private static func check() async -> Int32 {
         let bundleID = Bundle.main.bundleIdentifier ?? "io.github.hoangtuanbs.Roomy"
         let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
             .filter { $0 != NSRunningApplication.current }
         guard others.isEmpty else {
             print("roomy: background check left to the open RoomyDisk")
-            NSApp.terminate(nil)
-            return
+            return 0
         }
         let frequency = BackgroundCheckSettings.frequency
         guard BackgroundCheckPolicy.isDue(frequency, lastCheck: BackgroundCheckSettings.lastCheck, now: Date()) else {
             print("roomy: background check not due yet (\(frequency.rawValue))")
-            NSApp.terminate(nil)
-            return
+            return 0
         }
-        Task {
-            let result = await BackgroundChecker.run()
-            print("roomy: background check finished: \(result)")
-            NSApp.terminate(nil)
-        }
+        let result = await BackgroundChecker.run()
+        print("roomy: background check finished: \(result)")
+        return 0
     }
 }
 

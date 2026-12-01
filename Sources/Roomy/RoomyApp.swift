@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import UserNotifications
 
-@main
+/// The app. `main.swift` starts it, unless the background check runs instead.
 struct RoomyApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model = AppModel()
@@ -113,15 +113,7 @@ struct HelpCommands: Commands {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
-    func applicationWillFinishLaunching(_ notification: Notification) {
-        if AppEnvironment.isBackgroundCheck { MainActor.assumeIsolated { BackgroundCheckMode.prepare() } }
-    }
-
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if AppEnvironment.isBackgroundCheck {
-            MainActor.assumeIsolated { BackgroundCheckMode.run() }
-            return
-        }
         NSApplication.shared.setActivationPolicy(.regular)
         NSApplication.shared.activate(ignoringOtherApps: true)
         MainActor.assumeIsolated { _ = AppUpdater.shared }

@@ -6,12 +6,16 @@ import SwiftUI
 /// launch agent, when the last check ran, and how much history it keeps.
 struct BackgroundCheckSection: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Mirrors whether the launch agent is on, as last read from the system.
     @AppStorage(BackgroundCheckSettings.enabledKey, store: AppEnvironment.defaults) private var enabled = false
     @AppStorage(BackgroundCheckSettings.frequencyKey, store: AppEnvironment.defaults) private var frequencyName = BackgroundCheckFrequency.daily.rawValue
     @AppStorage(BackgroundCheckSettings.lastCheckKey, store: AppEnvironment.defaults) private var lastCheck = 0.0
     @State private var status: SMAppService.Status = BackgroundCheckAgent.status
     @State private var problem: String?
     @State private var historyBytes: Int64 = 0
+
+    /// The launch agent is on when the system says it is, or when it waits for approval in Login Items.
+    private var isOn: Bool { status == .enabled || status == .requiresApproval }
 
     private var frequency: Binding<BackgroundCheckFrequency> {
         Binding(get: { BackgroundCheckFrequency(rawValue: frequencyName) ?? .daily },
@@ -20,10 +24,9 @@ struct BackgroundCheckSection: View {
 
     var body: some View {
         Section {
-            Toggle("Check in the background", isOn: $enabled)
+            Toggle("Check in the background", isOn: Binding(get: { isOn }, set: { apply($0) }))
                 .accessibilityHint(Text("Checks the last folder you scanned now and then, with low priority, and sends the alerts you set."))
-                .onChange(of: enabled) { _, on in apply(on) }
-            if enabled {
+            if isOn {
                 Picker("How often", selection: frequency) {
                     Text("Every day").tag(BackgroundCheckFrequency.daily)
                     Text("Every week").tag(BackgroundCheckFrequency.weekly)
@@ -64,8 +67,12 @@ struct BackgroundCheckSection: View {
         .animation(Motion.spring.unless(reduceMotion), value: enabled)
         .animation(Motion.quick.unless(reduceMotion), value: problem)
         .onAppear {
-            status = BackgroundCheckAgent.status
+            refreshStatus()
             loadHistorySize()
+        }
+        // The person may have changed Login Items in System Settings; read the state again when RoomyDisk comes forward.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            refreshStatus()
         }
     }
 
@@ -74,7 +81,8 @@ struct BackgroundCheckSection: View {
         return Date(timeIntervalSince1970: lastCheck).formatted(.relative(presentation: .named))
     }
 
-    /// Turns the launch agent on or off, and says what the system answered.
+    /// Turns the launch agent on or off, and shows what the system answered. The toggle then follows the system's
+    /// status, so it never shows on when the agent did not register.
     private func apply(_ on: Bool) {
         problem = nil
         do {
@@ -83,7 +91,13 @@ struct BackgroundCheckSection: View {
             problem = String(format: String(localized: "RoomyDisk could not change background checks: %@"),
                              error.localizedDescription)
         }
+        refreshStatus()
+    }
+
+    /// Reads the launch agent's status from the system and mirrors it in the settings.
+    private func refreshStatus() {
         status = BackgroundCheckAgent.status
+        enabled = isOn
     }
 
     private func loadHistorySize() {
