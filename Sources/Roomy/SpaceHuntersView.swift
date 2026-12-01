@@ -16,6 +16,9 @@ extension SpaceHuntersModel.Hunter {
         case .downloads: return String(localized: "Old downloads")
         case .mail: return String(localized: "Mail attachments")
         case .photos: return String(localized: "Similar photos")
+        case .chats: return String(localized: "Messages and chats")
+        case .videos: return String(localized: "Big videos")
+        case .libraries: return String(localized: "Photos and music libraries")
         }
     }
 
@@ -25,6 +28,9 @@ extension SpaceHuntersModel.Hunter {
         case .downloads: return "Downloads"
         case .mail: return String(localized: "Mail")
         case .photos: return String(localized: "Photos")
+        case .chats: return String(localized: "Messages")
+        case .videos: return String(localized: "Videos")
+        case .libraries: return String(localized: "Libraries")
         }
     }
 
@@ -34,6 +40,9 @@ extension SpaceHuntersModel.Hunter {
         case .downloads: return "arrow.down.circle.fill"
         case .mail: return "paperclip"
         case .photos: return "photo.on.rectangle.angled"
+        case .chats: return "message.fill"
+        case .videos: return "film.stack"
+        case .libraries: return "photo.on.rectangle.angled"
         }
     }
 
@@ -43,6 +52,9 @@ extension SpaceHuntersModel.Hunter {
         case .downloads: return Color(red: 0.62, green: 0.45, blue: 0.85)
         case .mail: return Color(red: 0.25, green: 0.70, blue: 0.80)
         case .photos: return Color(red: 0.36, green: 0.72, blue: 0.48)
+        case .chats: return Color(red: 0.93, green: 0.40, blue: 0.56)
+        case .videos: return Color(red: 0.35, green: 0.42, blue: 0.86)
+        case .libraries: return Color(red: 0.96, green: 0.55, blue: 0.30)
         }
     }
 
@@ -53,6 +65,9 @@ extension SpaceHuntersModel.Hunter {
         case .downloads: return String(localized: "Everything in Downloads was used in the last 90 days.")
         case .mail: return String(localized: "Mail keeps no attachments on this Mac.")
         case .photos: return String(localized: "No look-alike pictures were found.")
+        case .chats: return String(localized: "No big attachments in Messages, WhatsApp or Telegram.")
+        case .videos: return String(localized: "No big videos were found.")
+        case .libraries: return String(localized: "No Photos or sound libraries were found.")
         }
     }
 
@@ -66,11 +81,17 @@ extension SpaceHuntersModel.Hunter {
             return String(localized: "Attachments Mail keeps in its own folder can only be removed in Mail. Copies of attachments you opened (Mail Downloads) can go to the Trash; Mail makes them again when needed.")
         case .photos:
             return String(localized: "Pictures that look almost the same, such as several shots of one moment. The sharpest, newest one is suggested to keep. Nothing is ticked: pick what to remove.")
+        case .chats:
+            return String(localized: "Big photos, videos and files people sent or received in Messages, WhatsApp and Telegram, grouped by chat. Nothing is ticked: look through them first.")
+        case .videos:
+            return String(localized: "Screen recordings you made a while ago are ticked. Old exported videos and podcast downloads are not: look through them first.")
+        case .libraries:
+            return String(localized: "Photos and sound libraries are only measured here. Photos and the music apps remove what you don't need, because they keep track of what is inside.")
         }
     }
 }
 
-/// Space Hunters: finds big, forgotten things in four places and moves what you tick to the Trash.
+/// Space Hunters: finds big, forgotten things in seven places and moves what you tick to the Trash.
 struct SpaceHuntersView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -218,7 +239,7 @@ private struct HuntingProgress: View {
         let hunters = model.spaceHunters
         VStack(spacing: 22) {
             ZStack {
-                BusyRing(gradient: .spaceHunters, size: 150, lineWidth: 4) { EmptyView() }
+                BusyRing(gradient: .spaceHunters, size: 124, lineWidth: 4) { EmptyView() }
                     .accessibilityHidden(true)
                 Circle()
                     .trim(from: 0, to: max(0.02, hunters.huntFraction))
@@ -233,12 +254,12 @@ private struct HuntingProgress: View {
                     .contentTransition(.numericText())
                     .animation(Motion.quick.unless(reduceMotion), value: Int(hunters.huntFraction * 100))
             }
-            .frame(width: 150, height: 150)
+            .frame(width: 124, height: 124)
             .accessibilityElement(children: .combine)
             .accessibilityLabel(String(localized: "Hunt progress"))
             .accessibilityValue("\(Int((hunters.huntFraction * 100).rounded()))%")
 
-            VStack(spacing: 8) {
+            VStack(spacing: 6) {
                 ForEach(Array(SpaceHuntersModel.Hunter.allCases.enumerated()), id: \.element) { index, hunter in
                     HuntingLine(hunter: hunter)
                         .entrance(index: index, offset: 10)
@@ -269,7 +290,7 @@ private struct HuntingLine: View {
             Text(hunter.title)
             Spacer()
             if done {
-                Text(hunter == .backups && hunters.backupsNeedAccess ? String(localized: "Needs access") : hunters.foundBytes(hunter).bytes)
+                Text(hunters.needsAccess(hunter) ? String(localized: "Needs access") : hunters.foundBytes(hunter).bytes)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
                     .transition(.opacity.combined(with: .move(edge: .trailing)))
@@ -327,14 +348,15 @@ private struct HuntSummary: View {
 
     var body: some View {
         let hunters = model.spaceHunters
-        HStack(spacing: 10) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 116), spacing: 10)], spacing: 10) {
             ForEach(Array(SpaceHuntersModel.Hunter.allCases.enumerated()), id: \.element) { index, hunter in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         IconTile(symbol: hunter.symbol, gradient: .tile(hunter.color), size: 18)
                         Text(hunter.shortTitle).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                            .lineLimit(1)
                     }
-                    if hunter == .backups && hunters.backupsNeedAccess {
+                    if hunters.needsAccess(hunter) {
                         Text("Needs access").font(.title3.weight(.semibold)).foregroundStyle(.orange)
                     } else {
                         CountingBytes(appeared ? hunters.foundBytes(hunter) : 0)
