@@ -72,12 +72,31 @@ final class MediaFinderTests: XCTestCase {
     }
 
     func testOnlyOldScreenRecordingsArePreselected() throws {
-        try file("Desktop/Screen Recording old.mov", daysOld: 45)
-        try file("Desktop/Screen Recording new.mov", daysOld: 3)
+        try file("Desktop/Screen Recording 2025-01-01 at 10.00.00.mov", daysOld: 45)
+        try file("Desktop/Screen Recording 2025-06-01 at 10.00.00.mov", daysOld: 3)
 
         let items = finder().screenRecordings()
-        XCTAssertEqual(items.first { $0.name == "Screen Recording old.mov" }?.isPreselected, true)
-        XCTAssertEqual(items.first { $0.name == "Screen Recording new.mov" }?.isPreselected, false)
+        XCTAssertEqual(items.first { $0.name == "Screen Recording 2025-01-01 at 10.00.00.mov" }?.isPreselected, true)
+        XCTAssertEqual(items.first { $0.name == "Screen Recording 2025-06-01 at 10.00.00.mov" }?.isPreselected, false)
+    }
+
+    /// A name that only starts like a recording is listed, but never checked by default.
+    func testLooseNamesAreListedButNotPreselected() throws {
+        try file("Desktop/Screen Recording notes.mov", daysOld: 200)
+        try file("Desktop/Screenshot 2025-01-01 at 10.00.00.mov", daysOld: 200)
+
+        let items = finder().screenRecordings()
+        XCTAssertEqual(Set(items.map(\.name)), ["Screen Recording notes.mov"])
+        XCTAssertTrue(items.allSatisfy { !$0.isPreselected }, "Loose names must not be ticked")
+    }
+
+    /// Japanese and Chinese names have no "at", only the date after the prefix.
+    func testMacOSNamesWithoutAtAreRecognised() {
+        XCTAssertTrue(BigVideoFinder.isMacOSRecordingName("画面収録 2025-01-01 10.00.00.mov"))
+        XCTAssertTrue(BigVideoFinder.isMacOSRecordingName("Bildschirmaufnahme 2025-01-01 um 10.00.00.mov"))
+        XCTAssertTrue(BigVideoFinder.isMacOSRecordingName("Enregistrement de l’écran 2025-01-01 à 10.00.00.mov"))
+        XCTAssertFalse(BigVideoFinder.isMacOSRecordingName("Screenshot 2025-01-01 at 10.00.00.mov"))
+        XCTAssertFalse(BigVideoFinder.isMacOSRecordingName("Screen Recording.mov"))
     }
 
     func testExportsNeedToBeOldAndLargeAndExcludeScreenRecordings() throws {
@@ -104,6 +123,18 @@ final class MediaFinderTests: XCTestCase {
         for item in all {
             XCTAssertFalse(BigVideoFinder.isInsideLibraryBundle(item.path))
         }
+    }
+
+    /// A Photos library renamed to a plain folder is recognised by its database and originals, and not walked.
+    func testRenamedPhotosLibrariesAreNotWalked() throws {
+        try file("Movies/Old Photos/database/Photos.sqlite", bytes: 10)
+        try file("Movies/Old Photos/originals/Screen Recording 2025-01-01 at 10.00.00.mov", daysOld: 200)
+        try file("Movies/Plain folder/Wedding export.mp4", daysOld: 200)
+
+        XCTAssertTrue(SafetyPolicy.isPhotosLibraryFolder(home + "/Movies/Old Photos"))
+        XCTAssertFalse(SafetyPolicy.isPhotosLibraryFolder(home + "/Movies/Plain folder"))
+        let exports = finder().exports().map(\.name)
+        XCTAssertEqual(exports, ["Wedding export.mp4"])
     }
 
     func testTVDownloadsAreLookOnly() throws {

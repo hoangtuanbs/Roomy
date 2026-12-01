@@ -103,13 +103,17 @@ public struct BigVideoFinder: Sendable {
 
     static let videoExtensions: Set<String> = ["mov", "mp4", "m4v"]
     static let podcastExtensions: Set<String> = ["mp3", "m4a", "mp4"]
-    /// Names macOS gives screen recordings and screenshots, in the languages macOS is offered in.
+    /// Names macOS gives screen recordings, in the languages macOS is offered in.
     static let screenRecordingPrefixes = [
-        "Screen Recording", "Screenshot", "Bildschirmaufnahme", "Enregistrement de l’écran",
+        "Screen Recording", "Bildschirmaufnahme", "Enregistrement de l’écran",
         "Enregistrement de l'écran", "Grabación de pantalla", "Ghi màn hình", "Bản ghi màn hình",
         "画面収録", "屏幕录制", "录屏",
     ]
-    static let libraryBundleExtensions = ["imovielibrary", "fcpbundle", "tvlibrary", "photoslibrary", "musiclibrary"]
+    /// Library packages and projects of the photo, video, music and audio apps. Their contents are never walked.
+    static let libraryBundleExtensions = [
+        "imovielibrary", "fcpbundle", "tvlibrary", "photoslibrary", "musiclibrary",
+        "photolibrary", "aplibrary", "lrlibrary", "lrdata", "logicx", "band",
+    ]
     /// Bundles and folders the walk never enters.
     static let skippedFolderExtensions = libraryBundleExtensions + ["app", "localized"]
     static let podcastCache = "/Library/Group Containers/243LU875E5.groups.com.apple.podcasts/Library/Cache"
@@ -147,9 +151,20 @@ public struct BigVideoFinder: Sendable {
         }
     }
 
-    /// True for a file whose name starts like a screen recording or screenshot, in any supported language.
+    /// True for a file whose name starts like a screen recording, in any supported language. Loose: a file named
+    /// only that way is listed, and it is kept out of Old exported videos.
     public static func isScreenRecordingName(_ name: String) -> Bool {
         screenRecordingPrefixes.contains { name.hasPrefix($0) }
+    }
+
+    /// True for a name macOS gives a recording: the prefix, then the date it was made, such as
+    /// "Screen Recording 2025-01-01 at 10.00.00.mov". Japanese and Chinese names have no "at", so only the date is
+    /// checked after the prefix.
+    static func isMacOSRecordingName(_ name: String) -> Bool {
+        screenRecordingPrefixes.contains { prefix in
+            guard name.hasPrefix(prefix) else { return false }
+            return name.dropFirst(prefix.count).range(of: #"^ \d{4}-\d{2}-\d{2}"#, options: .regularExpression) != nil
+        }
     }
 
     // MARK: Groups
@@ -160,7 +175,8 @@ public struct BigVideoFinder: Sendable {
             guard Self.isScreenRecordingName(file.name),
                   accept(file, extensions: Self.videoExtensions, minBytes: thresholds.screenRecordingBytes)
             else { return nil }
-            let old = now.timeIntervalSince(file.modified) >= thresholds.preselectAge
+            // Only the names macOS gives recordings are checked by default; a loose match is listed for the person to judge.
+            let old = now.timeIntervalSince(file.modified) >= thresholds.preselectAge && Self.isMacOSRecordingName(file.name)
             return item(file, preselected: old)
         }
     }
@@ -179,8 +195,10 @@ public struct BigVideoFinder: Sendable {
 
     func tvDownloads() -> [VideoItem] {
         let media = ["Media", "Media.localized"].map { homePath + "/Movies/TV/" + $0 }
+        // The safety rules keep the TV app's folders out of reach, so they are only listed here, never removed.
         return media.flatMap { files(under: $0, maxDepth: 4) }.compactMap { file in
-            guard accept(file, extensions: Self.videoExtensions, minBytes: thresholds.tvBytes) else { return nil }
+            guard accept(file, extensions: Self.videoExtensions, minBytes: thresholds.tvBytes, checksPolicy: false)
+            else { return nil }
             return item(file, preselected: false)
         }
     }
@@ -198,10 +216,10 @@ public struct BigVideoFinder: Sendable {
         VideoItem(path: file.path, name: file.name, bytes: file.bytes, date: file.modified, isPreselected: preselected)
     }
 
-    private func accept(_ file: FileEntry, extensions: Set<String>, minBytes: Int64) -> Bool {
+    private func accept(_ file: FileEntry, extensions: Set<String>, minBytes: Int64, checksPolicy: Bool = true) -> Bool {
         let ext = (file.name as NSString).pathExtension.lowercased()
-        return extensions.contains(ext) && file.bytes >= minBytes
-            && !Self.isInsideLibraryBundle(file.path) && !policy.verdict(for: file.path).isBlocked
+        guard extensions.contains(ext), file.bytes >= minBytes, !Self.isInsideLibraryBundle(file.path) else { return false }
+        return !checksPolicy || !policy.verdict(for: file.path).isBlocked
     }
 
     struct FileEntry {
@@ -220,7 +238,8 @@ public struct BigVideoFinder: Sendable {
     }
 
     /// The files under `root`, down to `maxDepth` folder levels (1 is the folder's own contents). Hidden items,
-    /// bundles and folders `skipping` accepts are not entered. Stops after `thresholds.maxEntries` entries.
+    /// bundles, renamed Photos libraries and folders `skipping` accepts are not entered. Stops after
+    /// `thresholds.maxEntries` entries.
     func files(under root: String, maxDepth: Int, skipping: (String) -> Bool = { _ in false }) -> [FileEntry] {
         var out: [FileEntry] = []
         var visited = 0
@@ -236,7 +255,8 @@ public struct BigVideoFinder: Sendable {
                 let path = DiskScanner.join(dir, child.name)
                 if child.isFile {
                     out.append(FileEntry(path: path, name: child.name, bytes: child.bytes, modified: child.modified))
-                } else if child.isDirectory, depth < maxDepth, !Self.isSkippedFolder(child.name), !skipping(path) {
+                } else if child.isDirectory, depth < maxDepth, !Self.isSkippedFolder(child.name), !skipping(path),
+                          !SafetyPolicy.isPhotosLibraryFolder(path) {
                     stack.append((path, depth + 1))
                 }
             }
