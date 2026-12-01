@@ -26,8 +26,15 @@ public enum QuickRescan {
     public static func run(_ tree: ScanTree, options: ScanOptions = ScanOptions()) async throws -> QuickRescanResult {
         let root = tree.rootPath
         guard tree.journalID > 0 else { return .needsFullScan("the scan has no event id") }
-        guard DirectoryReader.entry(atPath: root)?.kind == .directory else { return .needsFullScan("the folder is gone") }
-        let volume = ChangeJournal.volumeID(forPath: root)
+        // Read with the same time limit as a scan, so a stalled disk ends the rescan instead of holding it.
+        guard let probe = await DiskScanner.probeRoot(root, volumeKey: VolumeInfo.mountKey(forPath: root),
+                                                      options: options) else {
+            return .needsFullScan("the folder did not answer")
+        }
+        guard probe.entry?.kind == .directory else { return .needsFullScan("the folder is gone") }
+        // FSEvents only reports changes made on this Mac, so a network share is always scanned again whole.
+        guard probe.isLocal else { return .needsFullScan("network volume") }
+        let volume = probe.volumeID
         guard !volume.isEmpty, volume == tree.volumeID else { return .needsFullScan("the disk is not the same") }
         guard ChangeJournal.currentEventID() >= tree.journalID else { return .needsFullScan("event ids were reset") }
 

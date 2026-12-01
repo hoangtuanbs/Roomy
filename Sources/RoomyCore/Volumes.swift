@@ -262,6 +262,27 @@ public struct SystemVolumeSource: VolumeSource {
 
 /// Asks the kernel about a path's volume.
 public enum VolumeInfo {
+    /// The mount point of the volume that holds `path`, found in the mount table. The table is read without contacting
+    /// any volume, so this is safe to call for a share that does not answer. Used as the key for stuck reads.
+    public static func mountKey(forPath path: String) -> String {
+        #if canImport(Darwin)
+        var table: UnsafeMutablePointer<statfs>?
+        let count = getmntinfo(&table, MNT_NOWAIT)
+        guard count > 0, let table else { return "/" }
+        var best = "/"
+        for i in 0..<Int(count) {
+            let mount = withUnsafeBytes(of: table[i].f_mntonname) { raw in
+                String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
+            }
+            let inside = path == mount || path.hasPrefix(mount == "/" ? "/" : mount + "/")
+            if inside && mount.count > best.count { best = mount }
+        }
+        return best
+        #else
+        return "/"
+        #endif
+    }
+
     /// True when the volume holding `path` is local (`MNT_LOCAL`). False for network shares, and when the answer
     /// is not known. Can block on a stalled share, so callers that cannot wait should use `TimeLimit`.
     public static func isLocal(path: String) -> Bool {

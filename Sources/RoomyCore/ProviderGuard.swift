@@ -101,13 +101,17 @@ public struct FolderReader: Sendable {
     /// How long to wait for a cloud folder.
     public var timeout: TimeInterval
     let read: @Sendable (_ path: String, _ clones: Bool) -> [RawEntry]?
+    /// Looks at the scan's root folder: its entry, its volume and whether the volume is local.
+    let probe: @Sendable (_ path: String) -> RootProbe
     let stalls: StallGuard
 
     init(timeout: TimeInterval = 4, stalls: StallGuard = .shared,
-         read: @escaping @Sendable (_ path: String, _ clones: Bool) -> [RawEntry]? = { DirectoryReader.list(path: $0, clones: $1) }) {
+         read: @escaping @Sendable (_ path: String, _ clones: Bool) -> [RawEntry]? = { DirectoryReader.list(path: $0, clones: $1) },
+         probe: @escaping @Sendable (_ path: String) -> RootProbe = { RootProbe.read(path: $0) }) {
         self.timeout = timeout
         self.stalls = stalls
         self.read = read
+        self.probe = probe
     }
 
     /// Reads folders straight from the disk.
