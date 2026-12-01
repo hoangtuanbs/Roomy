@@ -1203,3 +1203,7 @@
 "This is a whole library or project. Remove it inside its app instead." = "Esta es una biblioteca o un proyecto completo. Elimínalo desde su app.";
 "This is inside a photo, music or project library. Remove it inside its app instead." = "Esto está dentro de una biblioteca de fotos, música o proyectos. Elimínalo desde su app.";
 "This is inside your Photo Booth library. Remove photos in Photo Booth instead." = "Esto está en tu biblioteca de Photo Booth. Elimina las fotos en Photo Booth.";
+
+/* Watch every drive: growth alerts for watched folders */
+"%@ is now %@, over the %@ you set." = "%@ ahora ocupa %@, más de los %@ que configuraste.";
+"%@ grew by %@ since %@." = "%@ creció %@ desde el %@.";

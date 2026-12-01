@@ -1203,3 +1203,7 @@
 "This is a whole library or project. Remove it inside its app instead." = "Đây là toàn bộ thư viện hoặc dự án. Hãy xóa trong ứng dụng tương ứng.";
 "This is inside a photo, music or project library. Remove it inside its app instead." = "Mục này nằm trong thư viện ảnh, nhạc hoặc dự án. Hãy xóa trong ứng dụng tương ứng.";
 "This is inside your Photo Booth library. Remove photos in Photo Booth instead." = "Mục này nằm trong thư viện Photo Booth của bạn. Hãy xóa ảnh trong Photo Booth.";
+
+/* Watch every drive: growth alerts for watched folders */
+"%@ is now %@, over the %@ you set." = "%@ hiện là %@, vượt quá giới hạn %@ bạn đã đặt.";
+"%@ grew by %@ since %@." = "%@ đã tăng thêm %@ kể từ %@.";

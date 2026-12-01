@@ -1203,3 +1203,7 @@
 "This is a whole library or project. Remove it inside its app instead." = "これはライブラリまたはプロジェクト全体です。そのAppの中で削除してください。";
 "This is inside a photo, music or project library. Remove it inside its app instead." = "これは写真・ミュージック・プロジェクトのライブラリの中にあります。そのAppの中で削除してください。";
 "This is inside your Photo Booth library. Remove photos in Photo Booth instead." = "これはあなたの Photo Booth ライブラリの中にあります。写真は Photo Booth で削除してください。";
+
+/* Watch every drive: growth alerts for watched folders */
+"%@ is now %@, over the %@ you set." = "%@ は現在 %@ で、設定した %@ を超えています。";
+"%@ grew by %@ since %@." = "%@ は %@ 増加しました（%@ 以降）。";

@@ -1203,3 +1203,7 @@
 "This is a whole library or project. Remove it inside its app instead." = "这是整个资料库或项目。请在对应的 App 中移除。";
 "This is inside a photo, music or project library. Remove it inside its app instead." = "这位于照片、音乐或项目资料库中。请在对应的 App 中移除。";
 "This is inside your Photo Booth library. Remove photos in Photo Booth instead." = "这位于你的 Photo Booth 资料库中。请在 Photo Booth 中删除照片。";
+
+/* Watch every drive: growth alerts for watched folders */
+"%@ is now %@, over the %@ you set." = "%@ 现在占用 %@，超过了你设置的 %@。";
+"%@ grew by %@ since %@." = "%@ 增加了 %@（自 %@ 以来）。";
