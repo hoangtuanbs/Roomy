@@ -36,6 +36,8 @@ struct SidebarView: View {
                             help: "Clean up old project builds, Docker, Xcode simulators, Homebrew and virtual machines") { model.openDeveloperSpace() }
                     ToolRow(title: "Disk Health", symbol: "stethoscope", gradient: .diskHealth,
                             help: "See what your disks report about their own health") { model.openDiskHealth() }
+                    ToolRow(title: "Space Changes", symbol: "chart.line.uptrend.xyaxis", gradient: .spaceChanges,
+                            help: "See what grew and shrank in this folder since last week") { model.openSpaceChanges() }
                     ToolRow(title: "Space Freed", symbol: "clock.arrow.circlepath", gradient: .history,
                             help: "See how much space RoomyDisk freed, month by month and tool by tool") { model.openHistory() }
 

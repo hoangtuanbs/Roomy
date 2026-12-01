@@ -146,6 +146,9 @@ final class AppModel {
     /// What RoomyDisk freed over time, from the cleanup history.
     let history = HistoryModel()
     var showHistory = false
+    /// Space Changes: what grew and shrank in the scanned folder since about a week ago.
+    let spaceChanges = SpaceChangesModel()
+    var showSpaceChanges = false
     /// What Is This? for the chosen item.
     let explain = ExplainModel()
     var showExplain = false
@@ -721,7 +724,8 @@ final class AppModel {
 
     private var anySheetOpen: Bool {
         showReview || showCompress || showSmartClean || showDuplicates || showUninstaller || showSpaceHunters
-            || showCloudSpace || showCloudBackup || showDeveloperSpace || showDiskHealth || showHistory || showExplain || showOnboarding
+            || showCloudSpace || showCloudBackup || showDeveloperSpace || showDiskHealth || showHistory || showSpaceChanges
+            || showExplain || showOnboarding
             || showWhatsNew
     }
 
@@ -963,6 +967,28 @@ final class AppModel {
         showDeveloperSpace = true
         developerSpace.scanTree = tree
         if !developerSpace.isBusy { developerSpace.find(usingScan: true) }
+    }
+
+    /// Opens Space Changes for the scanned folder and reads its saved history again.
+    func openSpaceChanges() {
+        showSpaceChanges = true
+        spaceChanges.open(root: tree?.rootPath)
+    }
+
+    /// Whether the folder at `path` is in the scan on show, so the map can select it.
+    func canShowInMap(_ path: String) -> Bool {
+        guard let tree else { return false }
+        return tree.index(ofPath: path) != nil
+    }
+
+    /// Closes Space Changes and selects the folder at `path` on the map, inside the folder that holds it.
+    func showInMap(_ path: String) {
+        guard let tree, let node = tree.index(ofPath: path) else { return }
+        showSpaceChanges = false
+        zoomingOut = false
+        currentFolder = tree.parent(node) ?? ScanTree.root
+        selection = node
+        hovered = nil
     }
 
     /// Opens Disk Health and reads the disks again, unless a read is already running.

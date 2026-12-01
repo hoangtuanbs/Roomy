@@ -1215,3 +1215,30 @@
 /* A drive that stops answering during a scan */
 "%@ stopped answering, so this scan is incomplete." = "%@ が応答しなくなったため、このスキャンは不完全です。";
 "This folder did not answer in time, so it was not read." = "このフォルダは時間内に応答しなかったため、読み取られていません。";
+
+/* Space Changes: what grew and shrank since last week */
+"Changes under %@ are left out." = "%@ 未満の変化は表示されません。";
+"+%@" = "+%@";
+"−%@" = "−%@";
+"No change" = "変化なし";
+"since %@" = "%@ 以降";
+"since last week" = "先週から";
+"Space Changes" = "容量の変化";
+"Space Changes…" = "容量の変化…";
+"See what grew and shrank in this folder since last week" = "このフォルダで先週から増えたもの・減ったものを表示";
+"Scan a folder to see what changed" = "フォルダをスキャンすると変化がわかります";
+"Nothing to compare yet" = "まだ比較できるものがありません";
+"Nothing saved yet. Each scan is kept, so a later scan can show what changed." = "まだ保存されていません。各スキャンが保存され、後のスキャンで変化を比べられます。";
+"Scan again in a few days to see what changed." = "数日後にもう一度スキャンすると、変化がわかります。";
+"Back to all changes" = "すべての変化に戻る";
+"Changes inside %@" = "%@ 内の変化";
+"Size over time" = "サイズの推移";
+"%@ to %@" = "%@ から %@";
+"Grew" = "増えた";
+"Shrank" = "減った";
+"Nothing grew noticeably here." = "ここで目立って増えたものはありません。";
+"Nothing shrank noticeably here." = "ここで目立って減ったものはありません。";
+"Show the changes inside this folder" = "このフォルダ内の変化を表示";
+"Opens the changes inside this folder" = "このフォルダ内の変化を開きます";
+"Show in Map" = "マップで表示";
+"This folder is not in the current scan." = "このフォルダは現在のスキャンに含まれていません。";

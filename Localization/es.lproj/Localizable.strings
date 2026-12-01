@@ -1215,3 +1215,30 @@
 /* A drive that stops answering during a scan */
 "%@ stopped answering, so this scan is incomplete." = "%@ dejó de responder, así que este análisis está incompleto.";
 "This folder did not answer in time, so it was not read." = "Esta carpeta no respondió a tiempo, así que no se leyó.";
+
+/* Space Changes: what grew and shrank since last week */
+"Changes under %@ are left out." = "Los cambios menores de %@ no se muestran.";
+"+%@" = "+%@";
+"−%@" = "−%@";
+"No change" = "Sin cambios";
+"since %@" = "desde el %@";
+"since last week" = "desde la semana pasada";
+"Space Changes" = "Cambios de espacio";
+"Space Changes…" = "Cambios de espacio…";
+"See what grew and shrank in this folder since last week" = "Ver qué creció o se redujo en esta carpeta desde la semana pasada";
+"Scan a folder to see what changed" = "Analiza una carpeta para ver qué ha cambiado";
+"Nothing to compare yet" = "Todavía no hay nada que comparar";
+"Nothing saved yet. Each scan is kept, so a later scan can show what changed." = "Aún no hay nada guardado. Cada análisis se guarda para que uno posterior pueda mostrar los cambios.";
+"Scan again in a few days to see what changed." = "Vuelve a analizar dentro de unos días para ver qué ha cambiado.";
+"Back to all changes" = "Volver a todos los cambios";
+"Changes inside %@" = "Cambios dentro de %@";
+"Size over time" = "Tamaño a lo largo del tiempo";
+"%@ to %@" = "de %@ a %@";
+"Grew" = "Creció";
+"Shrank" = "Se redujo";
+"Nothing grew noticeably here." = "Aquí no creció nada de forma notable.";
+"Nothing shrank noticeably here." = "Aquí no se redujo nada de forma notable.";
+"Show the changes inside this folder" = "Mostrar los cambios dentro de esta carpeta";
+"Opens the changes inside this folder" = "Abre los cambios dentro de esta carpeta";
+"Show in Map" = "Mostrar en el mapa";
+"This folder is not in the current scan." = "Esta carpeta no está en el análisis actual.";

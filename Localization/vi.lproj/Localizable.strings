@@ -1215,3 +1215,30 @@
 /* A drive that stops answering during a scan */
 "%@ stopped answering, so this scan is incomplete." = "%@ đã ngừng phản hồi, nên lần quét này chưa đầy đủ.";
 "This folder did not answer in time, so it was not read." = "Thư mục này không phản hồi kịp thời nên chưa được đọc.";
+
+/* Space Changes: what grew and shrank since last week */
+"Changes under %@ are left out." = "Thay đổi dưới %@ sẽ không được hiển thị.";
+"+%@" = "+%@";
+"−%@" = "−%@";
+"No change" = "Không đổi";
+"since %@" = "từ %@";
+"since last week" = "so với tuần trước";
+"Space Changes" = "Thay đổi dung lượng";
+"Space Changes…" = "Thay đổi dung lượng…";
+"See what grew and shrank in this folder since last week" = "Xem những gì đã tăng hoặc giảm trong thư mục này từ tuần trước";
+"Scan a folder to see what changed" = "Quét một thư mục để xem có gì thay đổi";
+"Nothing to compare yet" = "Chưa có gì để so sánh";
+"Nothing saved yet. Each scan is kept, so a later scan can show what changed." = "Chưa lưu gì. Mỗi lần quét đều được giữ lại để lần quét sau có thể cho thấy những thay đổi.";
+"Scan again in a few days to see what changed." = "Hãy quét lại sau vài ngày để xem có gì thay đổi.";
+"Back to all changes" = "Quay lại tất cả thay đổi";
+"Changes inside %@" = "Thay đổi trong %@";
+"Size over time" = "Dung lượng theo thời gian";
+"%@ to %@" = "%@ đến %@";
+"Grew" = "Đã tăng";
+"Shrank" = "Đã giảm";
+"Nothing grew noticeably here." = "Không có gì tăng đáng kể ở đây.";
+"Nothing shrank noticeably here." = "Không có gì giảm đáng kể ở đây.";
+"Show the changes inside this folder" = "Xem các thay đổi bên trong thư mục này";
+"Opens the changes inside this folder" = "Mở các thay đổi bên trong thư mục này";
+"Show in Map" = "Hiển thị trên bản đồ";
+"This folder is not in the current scan." = "Thư mục này không có trong lần quét hiện tại.";
