@@ -1132,3 +1132,9 @@
 "unused images" = "nicht genutzte Images";
 "unused volumes" = "nicht genutzte Volumes";
 "Clean up old project builds, Docker, Xcode simulators, Homebrew and virtual machines" = "Alte Projekt-Builds, Docker, Xcode-Simulatoren, Homebrew und virtuelle Maschinen aufräumen";
+
+/* Developer Space: a running virtual machine, Docker on another computer, the selected total and a note */
+"Running now. Shut it down before removing it." = "Läuft gerade. Fahre sie herunter, bevor du sie entfernst.";
+"Docker is set up to use another computer, so its data is left alone here." = "Docker ist so eingerichtet, dass es einen anderen Computer nutzt. Seine Daten bleiben hier unberührt.";
+"selected" = "ausgewählt";
+"Smart Clean also offers package caches." = "Smart Clean bietet außerdem Paket-Caches an.";

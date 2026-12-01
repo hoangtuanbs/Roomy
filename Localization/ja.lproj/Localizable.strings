@@ -1132,3 +1132,9 @@
 "unused images" = "未使用のイメージ";
 "unused volumes" = "未使用のボリューム";
 "Clean up old project builds, Docker, Xcode simulators, Homebrew and virtual machines" = "古いプロジェクトのビルド、Docker、Xcode シミュレータ、Homebrew、仮想マシンを整理";
+
+/* Developer Space: a running virtual machine, Docker on another computer, the selected total and a note */
+"Running now. Shut it down before removing it." = "実行中です。削除する前にシャットダウンしてください。";
+"Docker is set up to use another computer, so its data is left alone here." = "Docker は別のコンピュータを使うよう設定されているため、ここではそのデータに触れません。";
+"selected" = "選択中";
+"Smart Clean also offers package caches." = "Smart Clean にはパッケージのキャッシュもあります。";

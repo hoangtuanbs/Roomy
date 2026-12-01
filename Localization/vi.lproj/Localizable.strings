@@ -1132,3 +1132,9 @@
 "unused images" = "ảnh không dùng";
 "unused volumes" = "volume không dùng";
 "Clean up old project builds, Docker, Xcode simulators, Homebrew and virtual machines" = "Dọn bản dựng dự án cũ, Docker, trình giả lập Xcode, Homebrew và máy ảo";
+
+/* Developer Space: a running virtual machine, Docker on another computer, the selected total and a note */
+"Running now. Shut it down before removing it." = "Đang chạy. Hãy tắt máy ảo trước khi xóa.";
+"Docker is set up to use another computer, so its data is left alone here." = "Docker đang dùng một máy tính khác, nên dữ liệu của nó được giữ nguyên ở đây.";
+"selected" = "đã chọn";
+"Smart Clean also offers package caches." = "Smart Clean cũng đề xuất dọn bộ nhớ đệm của trình quản lý gói.";
