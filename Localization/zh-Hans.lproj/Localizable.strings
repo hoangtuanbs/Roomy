@@ -1138,3 +1138,17 @@
 "Docker is set up to use another computer, so its data is left alone here." = "Docker 设置为使用另一台电脑，因此这里不会处理它的数据。";
 "selected" = "已选择";
 "Smart Clean also offers package caches." = "智能清理也会提供包管理器缓存。";
+
+/* Chat attachments and media libraries */
+"This is in your Music library. Remove songs in the Music app instead." = "这在你的“音乐”资料库中。请改为在“音乐”App 中删除歌曲。";
+"This is in your TV library. Remove shows in the TV app instead." = "这在你的“视频”资料库中。请改为在“视频”App 中删除节目。";
+"Remove projects and render files in iMovie / Final Cut Pro instead." = "请改为在 iMovie 或 Final Cut Pro 中删除项目和渲染文件。";
+"This is a whole media library. Remove it inside its app instead." = "这是整个媒体资料库。请改为在对应的 App 中删除。";
+"Removing an attachment here leaves the message but shows the file as missing. To remove whole conversations, use Messages." = "在这里删除附件会保留消息，但文件会显示为缺失。要删除整个对话，请使用“信息”。";
+"This is the Messages database. Removing it deletes your conversations." = "这是“信息”的数据库。删除它会删掉你的对话。";
+"Messages keeps your conversations here. Remove them in Messages instead." = "“信息”在这里保存你的对话。请改为在“信息”中删除。";
+"WhatsApp keeps these files so chats can show their photos and videos. Removing one here leaves its message without the file. To remove whole chats, use WhatsApp." = "WhatsApp 保存这些文件，以便聊天中显示照片和视频。在这里删除一个文件，会让对应消息失去该文件。要删除整个聊天，请使用 WhatsApp。";
+"Telegram downloads media again when you open it." = "打开时，Telegram 会重新下载媒体。";
+"Group %@" = "群组 %@";
+"Chat %@" = "聊天 %@";
+"Telegram media cache" = "Telegram 媒体缓存";

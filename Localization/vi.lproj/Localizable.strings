@@ -1138,3 +1138,17 @@
 "Docker is set up to use another computer, so its data is left alone here." = "Docker đang dùng một máy tính khác, nên dữ liệu của nó được giữ nguyên ở đây.";
 "selected" = "đã chọn";
 "Smart Clean also offers package caches." = "Smart Clean cũng đề xuất dọn bộ nhớ đệm của trình quản lý gói.";
+
+/* Chat attachments and media libraries */
+"This is in your Music library. Remove songs in the Music app instead." = "Mục này nằm trong thư viện Nhạc của bạn. Hãy xóa bài hát trong ứng dụng Nhạc thay thế.";
+"This is in your TV library. Remove shows in the TV app instead." = "Mục này nằm trong thư viện TV của bạn. Hãy xóa chương trình trong ứng dụng TV thay thế.";
+"Remove projects and render files in iMovie / Final Cut Pro instead." = "Hãy xóa dự án và tệp kết xuất trong iMovie hoặc Final Cut Pro thay thế.";
+"This is a whole media library. Remove it inside its app instead." = "Đây là toàn bộ thư viện đa phương tiện. Hãy xóa nó trong ứng dụng tương ứng thay thế.";
+"Removing an attachment here leaves the message but shows the file as missing. To remove whole conversations, use Messages." = "Xóa tệp đính kèm ở đây sẽ giữ lại tin nhắn nhưng tệp sẽ hiển thị là bị thiếu. Để xóa toàn bộ cuộc trò chuyện, hãy dùng Tin nhắn.";
+"This is the Messages database. Removing it deletes your conversations." = "Đây là cơ sở dữ liệu của Tin nhắn. Xóa nó sẽ xóa các cuộc trò chuyện của bạn.";
+"Messages keeps your conversations here. Remove them in Messages instead." = "Tin nhắn lưu các cuộc trò chuyện của bạn ở đây. Hãy xóa chúng trong Tin nhắn thay thế.";
+"WhatsApp keeps these files so chats can show their photos and videos. Removing one here leaves its message without the file. To remove whole chats, use WhatsApp." = "WhatsApp giữ các tệp này để trò chuyện hiển thị ảnh và video. Xóa một tệp ở đây sẽ khiến tin nhắn của nó không còn tệp. Để xóa toàn bộ trò chuyện, hãy dùng WhatsApp.";
+"Telegram downloads media again when you open it." = "Telegram sẽ tải lại phương tiện khi bạn mở chúng.";
+"Group %@" = "Nhóm %@";
+"Chat %@" = "Trò chuyện %@";
+"Telegram media cache" = "Bộ nhớ đệm phương tiện của Telegram";

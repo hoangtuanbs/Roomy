@@ -1138,3 +1138,17 @@
 "Docker is set up to use another computer, so its data is left alone here." = "Docker está configurado para usar otro equipo, así que sus datos se dejan intactos aquí.";
 "selected" = "seleccionado";
 "Smart Clean also offers package caches." = "Smart Clean también ofrece las cachés de paquetes.";
+
+/* Chat attachments and media libraries */
+"This is in your Music library. Remove songs in the Music app instead." = "Esto está en tu biblioteca de Música. Elimina las canciones en la app Música.";
+"This is in your TV library. Remove shows in the TV app instead." = "Esto está en tu biblioteca de TV. Elimina los programas en la app TV.";
+"Remove projects and render files in iMovie / Final Cut Pro instead." = "Elimina los proyectos y los archivos renderizados en iMovie o Final Cut Pro.";
+"This is a whole media library. Remove it inside its app instead." = "Esta es una biblioteca multimedia completa. Elimínala desde su app.";
+"Removing an attachment here leaves the message but shows the file as missing. To remove whole conversations, use Messages." = "Si quitas un adjunto aquí, el mensaje se queda, pero el archivo aparece como que falta. Para quitar conversaciones completas, usa Mensajes.";
+"This is the Messages database. Removing it deletes your conversations." = "Esta es la base de datos de Mensajes. Quitarla borra tus conversaciones.";
+"Messages keeps your conversations here. Remove them in Messages instead." = "Mensajes guarda tus conversaciones aquí. Quítalas desde Mensajes.";
+"WhatsApp keeps these files so chats can show their photos and videos. Removing one here leaves its message without the file. To remove whole chats, use WhatsApp." = "WhatsApp guarda estos archivos para que los chats muestren sus fotos y vídeos. Si quitas uno aquí, su mensaje se queda sin el archivo. Para quitar chats completos, usa WhatsApp.";
+"Telegram downloads media again when you open it." = "Telegram vuelve a descargar los archivos multimedia al abrirlos.";
+"Group %@" = "Grupo %@";
+"Chat %@" = "Chat %@";
+"Telegram media cache" = "Caché de multimedia de Telegram";

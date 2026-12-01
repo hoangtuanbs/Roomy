@@ -1138,3 +1138,17 @@
 "Docker is set up to use another computer, so its data is left alone here." = "Docker ist so eingerichtet, dass es einen anderen Computer nutzt. Seine Daten bleiben hier unberührt.";
 "selected" = "ausgewählt";
 "Smart Clean also offers package caches." = "Smart Clean bietet außerdem Paket-Caches an.";
+
+/* Chat attachments and media libraries */
+"This is in your Music library. Remove songs in the Music app instead." = "Das liegt in deiner Musikmediathek. Entferne Songs stattdessen in der App Musik.";
+"This is in your TV library. Remove shows in the TV app instead." = "Das liegt in deiner TV-Mediathek. Entferne Sendungen stattdessen in der App TV.";
+"Remove projects and render files in iMovie / Final Cut Pro instead." = "Entferne Projekte und Renderdateien stattdessen in iMovie oder Final Cut Pro.";
+"This is a whole media library. Remove it inside its app instead." = "Das ist eine ganze Mediathek. Entferne sie stattdessen in ihrer App.";
+"Removing an attachment here leaves the message but shows the file as missing. To remove whole conversations, use Messages." = "Wenn du hier einen Anhang entfernst, bleibt die Nachricht, aber die Datei wird als fehlend angezeigt. Ganze Unterhaltungen entfernst du in Nachrichten.";
+"This is the Messages database. Removing it deletes your conversations." = "Das ist die Datenbank von Nachrichten. Wenn du sie entfernst, werden deine Unterhaltungen gelöscht.";
+"Messages keeps your conversations here. Remove them in Messages instead." = "Nachrichten bewahrt deine Unterhaltungen hier auf. Entferne sie stattdessen in Nachrichten.";
+"WhatsApp keeps these files so chats can show their photos and videos. Removing one here leaves its message without the file. To remove whole chats, use WhatsApp." = "WhatsApp bewahrt diese Dateien auf, damit Chats Fotos und Videos zeigen können. Wenn du hier eine entfernst, bleibt ihre Nachricht ohne Datei. Ganze Chats entfernst du in WhatsApp.";
+"Telegram downloads media again when you open it." = "Telegram lädt Medien beim Öffnen erneut herunter.";
+"Group %@" = "Gruppe %@";
+"Chat %@" = "Chat %@";
+"Telegram media cache" = "Telegram-Medien-Cache";

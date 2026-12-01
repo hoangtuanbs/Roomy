@@ -1138,3 +1138,17 @@
 "Docker is set up to use another computer, so its data is left alone here." = "Docker は別のコンピュータを使うよう設定されているため、ここではそのデータに触れません。";
 "selected" = "選択中";
 "Smart Clean also offers package caches." = "Smart Clean にはパッケージのキャッシュもあります。";
+
+/* Chat attachments and media libraries */
+"This is in your Music library. Remove songs in the Music app instead." = "これは「ミュージック」のライブラリ内にあります。曲は代わりにミュージックAppで削除してください。";
+"This is in your TV library. Remove shows in the TV app instead." = "これは「TV」のライブラリ内にあります。番組は代わりにTV Appで削除してください。";
+"Remove projects and render files in iMovie / Final Cut Pro instead." = "プロジェクトとレンダリングファイルは、代わりに iMovie または Final Cut Pro で削除してください。";
+"This is a whole media library. Remove it inside its app instead." = "これはメディアライブラリ全体です。代わりにそのAppの中で削除してください。";
+"Removing an attachment here leaves the message but shows the file as missing. To remove whole conversations, use Messages." = "ここで添付ファイルを削除すると、メッセージは残りますがファイルは見つからない表示になります。会話全体を削除するには「メッセージ」を使ってください。";
+"This is the Messages database. Removing it deletes your conversations." = "これは「メッセージ」のデータベースです。削除すると会話がすべて消えます。";
+"Messages keeps your conversations here. Remove them in Messages instead." = "「メッセージ」の会話はここに保存されています。代わりに「メッセージ」で削除してください。";
+"WhatsApp keeps these files so chats can show their photos and videos. Removing one here leaves its message without the file. To remove whole chats, use WhatsApp." = "WhatsApp はチャットに写真や動画を表示するためにこれらのファイルを保存しています。ここで削除すると、そのメッセージにはファイルが残りません。チャット全体を削除するには WhatsApp を使ってください。";
+"Telegram downloads media again when you open it." = "Telegram は、開いたときにメディアを再びダウンロードします。";
+"Group %@" = "グループ %@";
+"Chat %@" = "チャット %@";
+"Telegram media cache" = "Telegram のメディアキャッシュ";
