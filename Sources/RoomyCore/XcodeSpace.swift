@@ -70,8 +70,13 @@ public struct XcodeSimulatorSpace: Sendable {
     public let home: String
     public let runner: any ToolRunning
     let exists: @Sendable (String) -> Bool
+    /// Where a symbolic link points, or nil when the path is not a link. Read from the disk unless a test or the flow
+    /// test passes its own.
+    let linkTarget: @Sendable (String) -> String?
 
     static let xcrunPath = "/usr/bin/xcrun"
+    /// The link that names the selected developer folder. When it exists, its target must exist too.
+    static let selectLinkPath = "/var/db/xcode_select_link"
     /// Folders that exist when developer tools are installed. Checked before `xcrun` is ever called, because on a
     /// Mac without developer tools `xcrun` offers to install them.
     static let developerFolders = [
@@ -80,20 +85,34 @@ public struct XcodeSimulatorSpace: Sendable {
     ]
 
     public init(home: String = NSHomeDirectory(), runner: any ToolRunning = SystemToolRunner(),
-                exists: @escaping @Sendable (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) {
+                exists: @escaping @Sendable (String) -> Bool = { FileManager.default.fileExists(atPath: $0) },
+                linkTarget: @escaping @Sendable (String) -> String? = {
+                    try? FileManager.default.destinationOfSymbolicLink(atPath: $0)
+                }) {
         self.home = home
         self.runner = runner
         self.exists = exists
+        self.linkTarget = linkTarget
     }
 
     /// The folder where simulator devices keep their data.
     public var devicesFolder: String { home + "/Library/Developer/CoreSimulator/Devices" }
 
     /// Whether developer tools are installed and `simctl` can be run. Runs `xcrun --find simctl` only when a
-    /// developer folder exists.
+    /// developer folder exists and the selected developer folder (if the select link is there) exists too.
     public func isAvailable() -> Bool {
-        guard exists(Self.xcrunPath), Self.developerFolders.contains(where: exists) else { return false }
+        guard exists(Self.xcrunPath), Self.developerFolders.contains(where: exists), selectedFolderExists() else {
+            return false
+        }
         return runner.run(Self.xcrunPath, ["--find", "simctl"], timeout: 15)?.status == 0
+    }
+
+    /// False when `/var/db/xcode_select_link` exists but points at a folder that is gone (a removed Xcode). Without
+    /// the link there is nothing to check.
+    func selectedFolderExists() -> Bool {
+        guard let target = linkTarget(Self.selectLinkPath) else { return true }
+        let absolute = target.hasPrefix("/") ? target : "/var/db/" + target
+        return exists(absolute)
     }
 
     /// Simulators Xcode reports as unavailable, largest first.
@@ -185,14 +204,21 @@ public struct XcodeSimulatorSpace: Sendable {
         return .succeeded
     }
 
-    /// Runtime identifiers that at least one device lists, or nil when the device list cannot be read.
+    /// Runtime identifiers that at least one device has booted on, or nil when the device list cannot be read.
+    /// Xcode makes a device for every runtime, and those that were never booted do not use the runtime.
     private func devicesByRuntime() -> Set<String>? {
         guard let output = runner.run(Self.xcrunPath, ["simctl", "list", "devices", "-j"], timeout: 60),
               output.status == 0, let root = Self.jsonObject(output.stdout),
               let groups = root["devices"] as? [String: Any] else { return nil }
         var used = Set<String>()
-        for (runtime, value) in groups where !((value as? [Any]) ?? []).isEmpty {
-            used.insert(runtime)
+        for (runtime, value) in groups {
+            let devices = (value as? [Any]) ?? []
+            let booted = devices.contains { device in
+                guard let entry = device as? [String: Any] else { return false }
+                let bootedBefore = !((entry["lastBootedAt"] as? String) ?? "").isEmpty
+                return bootedBefore || (entry["state"] as? String) == "Booted"
+            }
+            if booted { used.insert(runtime) }
         }
         return used
     }

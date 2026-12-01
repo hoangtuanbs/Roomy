@@ -20,7 +20,7 @@ final class XcodeSpaceTests: XCTestCase {
     /// A machine where developer tools and xcrun exist.
     private func installed(_ runner: FakeToolRunner) -> XcodeSimulatorSpace {
         let present: Set<String> = [xcrun, "/Library/Developer/CommandLineTools"]
-        return XcodeSimulatorSpace(home: home, runner: runner, exists: { present.contains($0) })
+        return XcodeSimulatorSpace(home: home, runner: runner, exists: { present.contains($0) }, linkTarget: { _ in nil })
     }
 
     private func simctlFound(_ extra: [String: Command.Output] = [:]) -> [String: Command.Output] {
@@ -90,7 +90,7 @@ final class XcodeSpaceTests: XCTestCase {
         {
           "devices" : {
             "com.apple.CoreSimulator.SimRuntime.iOS-18-0" : [
-              { "name" : "iPhone 16", "state" : "Shutdown", "udid" : "2B3C4D5E-0000-4000-8000-000000000002", "isAvailable" : true }
+              { "name" : "iPhone 16", "state" : "Booted", "lastBootedAt" : "2026-11-30T20:49:28Z", "udid" : "2B3C4D5E-0000-4000-8000-000000000002", "isAvailable" : true }
             ],
             "com.apple.CoreSimulator.SimRuntime.iOS-17-5" : []
           }
@@ -183,6 +183,58 @@ final class XcodeSpaceTests: XCTestCase {
 
         let ios164 = try XCTUnwrap(runtimes.first { $0.version == "16.4" })
         XCTAssertTrue(ios164.isOld)
+    }
+
+    /// Xcode makes a device for every runtime. One that was never booted does not use the runtime.
+    func testNeverBootedDeviceDoesNotUseRuntime() throws {
+        let neverBooted = """
+            {"devices": {"com.apple.CoreSimulator.SimRuntime.iOS-17-5": [
+              {"name": "iPhone 16", "state": "Shutdown", "udid": "3C4D5E6F-0000-4000-8000-000000000003", "isAvailable": true}
+            ]}}
+            """
+        let runner = FakeToolRunner(replies: simctlFound([
+            "xcrun simctl runtime list -j": FakeToolRunner.reply(runtimesJSON),
+            "xcrun simctl list devices -j": FakeToolRunner.reply(neverBooted),
+        ]))
+        guard case .ready(let runtimes) = installed(runner).runtimes() else { return XCTFail("expected ready") }
+        let ios175 = try XCTUnwrap(runtimes.first { $0.version == "17.5" })
+        XCTAssertFalse(ios175.isInUse)
+        XCTAssertTrue(ios175.canDelete)
+    }
+
+    /// A booted device does use its runtime, even when it is shut down now.
+    func testDeviceThatBootedBeforeUsesRuntimeEvenWhenShutDown() throws {
+        let booted = """
+            {"devices": {"com.apple.CoreSimulator.SimRuntime.iOS-17-5": [
+              {"name": "iPhone 15", "state": "Shutdown", "lastBootedAt": "2026-10-01T10:00:00Z", "udid": "4D5E6F70-0000-4000-8000-000000000004", "isAvailable": true}
+            ]}}
+            """
+        let runner = FakeToolRunner(replies: simctlFound([
+            "xcrun simctl runtime list -j": FakeToolRunner.reply(runtimesJSON),
+            "xcrun simctl list devices -j": FakeToolRunner.reply(booted),
+        ]))
+        guard case .ready(let runtimes) = installed(runner).runtimes() else { return XCTFail("expected ready") }
+        XCTAssertTrue(try XCTUnwrap(runtimes.first { $0.version == "17.5" }).isInUse)
+    }
+
+    /// `/var/db/xcode_select_link` points at a developer folder that was removed: Xcode is not usable, so `xcrun` is
+    /// never run (it would offer to install developer tools).
+    func testSelectLinkToMissingFolderIsNotAvailable() {
+        let runner = FakeToolRunner(replies: simctlFound())
+        let present: Set<String> = [xcrun, "/Library/Developer/CommandLineTools"]
+        let space = XcodeSimulatorSpace(home: home, runner: runner, exists: { present.contains($0) },
+                                        linkTarget: { _ in "/Applications/Removed.app/Contents/Developer" })
+        XCTAssertFalse(space.isAvailable())
+        XCTAssertEqual(space.unavailableDevices(), .notInstalled)
+        XCTAssertTrue(runner.calls.isEmpty, "no command may run through a missing developer folder")
+    }
+
+    func testSelectLinkToExistingFolderIsAvailable() {
+        let runner = FakeToolRunner(replies: simctlFound())
+        let present: Set<String> = [xcrun, "/Library/Developer/CommandLineTools"]
+        let space = XcodeSimulatorSpace(home: home, runner: runner, exists: { present.contains($0) },
+                                        linkTarget: { _ in "/Library/Developer/CommandLineTools" })
+        XCTAssertTrue(space.isAvailable())
     }
 
     func testNewestRuntimeIsNeverOldEvenWhenUnused() {
