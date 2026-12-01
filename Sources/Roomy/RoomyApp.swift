@@ -77,7 +77,7 @@ struct RoomyApp: App {
         }
         .windowResizability(.contentSize)
 
-        MenuBarExtra(isInserted: $showInMenuBar) {
+        MenuBarExtra(isInserted: AppEnvironment.isBackgroundCheck ? .constant(false) : $showInMenuBar) {
             MenuBarView()
                 .environment(model)
                 .environment(menuDisks)
@@ -113,7 +113,15 @@ struct HelpCommands: Commands {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        if AppEnvironment.isBackgroundCheck { MainActor.assumeIsolated { BackgroundCheckMode.prepare() } }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if AppEnvironment.isBackgroundCheck {
+            MainActor.assumeIsolated { BackgroundCheckMode.run() }
+            return
+        }
         NSApplication.shared.setActivationPolicy(.regular)
         NSApplication.shared.activate(ignoringOtherApps: true)
         MainActor.assumeIsolated { _ = AppUpdater.shared }

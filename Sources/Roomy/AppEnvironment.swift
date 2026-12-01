@@ -62,6 +62,8 @@ enum AppEnvironment {
     } ?? .standard
     /// The screen tour runs with the same fake tools as the flow test, so it never runs Docker, Xcode or Homebrew.
     static let isScreenTour = CommandLine.arguments.contains("--tour")
+    /// The background check the launch agent starts (`RoomyDisk --background-check`): no window, one check, then quit.
+    static let isBackgroundCheck = CommandLine.arguments.contains("--background-check")
     /// True in the flow test and the screen tour: the developer tools are fakes there.
     static let usesFakeTools = flowSandbox != nil || isScreenTour
     /// Runs Docker, Xcode and Homebrew for Developer Space. The flow test and the tour answer from a made-up setup

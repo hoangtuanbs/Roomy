@@ -212,6 +212,8 @@ final class AppModel {
             presentWhatsNewAtLaunch()
         }
 
+        // The background check (`--background-check`) runs its own check and never shows this window's state.
+        if AppEnvironment.isBackgroundCheck { return }
         installKeyMonitor()
         QuickLook.shared.onMove = { [weak self] delta in self?.moveSelection(by: delta) }
 
