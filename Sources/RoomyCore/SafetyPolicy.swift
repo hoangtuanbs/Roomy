@@ -177,9 +177,21 @@ public struct SafetyPolicy: Sendable {
     }
 
     /// True for a folder that holds a Photos library's database and its originals or masters, whatever it is named.
-    static func isPhotosLibraryFolder(_ path: String) -> Bool {
+    /// Finders use it to skip libraries renamed to plain folders, which the name checks above cannot see.
+    public static func isPhotosLibraryFolder(_ path: String) -> Bool {
         guard DirectoryReader.entry(atPath: path + "/database/Photos.sqlite")?.kind == .file else { return false }
         return DirectoryReader.entry(atPath: path + "/originals") != nil || DirectoryReader.entry(atPath: path + "/Masters") != nil
+    }
+
+    /// True for a path inside a renamed Photos library (see `isPhotosLibraryFolder`). This checks every folder above
+    /// the path, so it is for the few files a finder has chosen, not for every path.
+    public static func isInsideRenamedPhotosLibrary(_ path: String) -> Bool {
+        var folder = (path as NSString).deletingLastPathComponent
+        while folder.count > 1 {
+            if isPhotosLibraryFolder(folder) { return true }
+            folder = (folder as NSString).deletingLastPathComponent
+        }
+        return false
     }
 
     /// The TV app keeps the downloads its library points at. They are only removed inside the TV app, so nothing in
