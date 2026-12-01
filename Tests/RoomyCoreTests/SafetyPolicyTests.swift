@@ -251,11 +251,72 @@ final class SafetyPolicyTests: XCTestCase {
             (messages + "/chat.db-wal", .blocked),
             (messages + "/chat.db-shm", .blocked),
             (messages + "/Archive/old.db", .blocked),
-            (messages + "/Attachments", .caution),
-            (messages + "/Attachments/", .caution),
-            (messages + "/Attachments/ab/12/IMG_1.jpg", .caution),
-            (messages + "/attachments/ab/12/IMG_1.jpg", .caution),
             (fakeHome + "/Library/Messages2", .caution),
+        ])
+    }
+
+    /// Attachments are only ever removed one file at a time: the folder and its subfolders are blocked, and only a
+    /// plain file inside may be trashed (as a caution). The files must exist, so this uses a temporary home folder.
+    func testAttachmentsFolderAndItsSubfoldersAreBlockedButFilesAreCaution() throws {
+        let home = temp + "/home"
+        let attachments = home + "/Library/Messages/Attachments"
+        let file = attachments + "/ab/12/IMG_1.jpg"
+        try fm.createDirectory(atPath: (file as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+        try Data(repeating: 1, count: 10).write(to: URL(fileURLWithPath: file))
+        let policy = SafetyPolicy(homePath: home)
+        check(policy, [
+            (attachments, .blocked),
+            (attachments + "/", .blocked),
+            (attachments + "/ab", .blocked),
+            (attachments + "/ab/12", .blocked),
+            (attachments + "/ab/12/IMG_1.jpg", .caution),
+            (attachments + "/ab/12/missing.jpg", .blocked),
+        ])
+        let link = attachments + "/ab/linked.jpg"
+        try fm.createSymbolicLink(atPath: link, withDestinationPath: file)
+        check(policy, [(link, .blocked)])
+    }
+
+    // MARK: Other photo, music and project libraries
+
+    func testOtherPhotoMusicAndProjectLibrariesAreProtected() {
+        let pictures = fakeHome + "/Pictures"
+        check(SafetyPolicy(homePath: fakeHome), [
+            (pictures + "/Old.photolibrary", .caution),
+            (pictures + "/Old.photolibrary/Masters/IMG_1.jpg", .blocked),
+            (pictures + "/Aperture.aplibrary", .caution),
+            (pictures + "/Aperture.aplibrary/Masters/a.jpg", .blocked),
+            (pictures + "/Lightroom.lrlibrary/lrdata/cat.db", .blocked),
+            (pictures + "/Lightroom.lrdata/previews/p.jpg", .blocked),
+            (pictures + "/Lightroom.lrdata", .caution),
+            (fakeHome + "/Music/Logic/Song.logicx", .caution),
+            (fakeHome + "/Music/Logic/Song.logicx/Alternatives/take.wav", .blocked),
+            (fakeHome + "/Music/GarageBand/Riff.band/Media/loop.caf", .blocked),
+            (fakeHome + "/Music/GarageBand/Riff.BAND", .caution),
+            (pictures + "/Photo Booth Library", .caution),
+            (pictures + "/Photo Booth Library/Pictures/1.jpg", .blocked),
+            (pictures + "/Photo Booth Library Notes.txt", .allowed),
+            (pictures + "/holiday.jpg", .allowed),
+        ])
+    }
+
+    // MARK: TV app downloads and Music folders
+
+    func testTVAppDownloadsAreBlockedInTheMainTree() {
+        check(SafetyPolicy(homePath: fakeHome), [
+            (fakeHome + "/Movies/TV/Media", .blocked),
+            (fakeHome + "/Movies/TV/Media/Movies/film.m4v", .blocked),
+            (fakeHome + "/Movies/TV/Media.localized/Movies/film.m4v", .blocked),
+            (fakeHome + "/Movies/TV/Other/notes.txt", .allowed),
+            (fakeHome + "/Movies/My Clip.mov", .allowed),
+        ])
+    }
+
+    /// Documents the gap: a Music media folder moved to another disk is not one of the folders checked.
+    func testAMusicMediaFolderOnAnotherDiskIsNotDetected() {
+        check(SafetyPolicy(homePath: fakeHome), [
+            ("/Volumes/External/Music/Media.localized/Artist/song.m4a", .allowed),
+            (fakeHome + "/Music/Music/Media.localized/Artist/song.m4a", .blocked),
         ])
     }
 
