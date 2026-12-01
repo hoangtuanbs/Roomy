@@ -90,6 +90,8 @@ struct FreedSpaceCelebration<Extra: View>: View {
         }
         .onAppear {
             guard !shown else { return }
+            // VoiceOver users hear the result, since the number and the check mark are only seen.
+            AccessibilityNotification.Announcement("\(bytes.bytes)\(suffix). \(message)").post()
             if reduceMotion {
                 shown = true
             } else {

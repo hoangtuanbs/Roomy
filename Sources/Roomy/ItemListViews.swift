@@ -149,10 +149,12 @@ struct ItemRow: View {
             let flags = tree.flags(node)
 
             HStack(spacing: 10) {
-                Toggle("Select", isOn: Binding(
+                Toggle(isOn: Binding(
                     get: { model.isInBasket(node) },
                     set: { _ in model.toggleBasket(node) }
-                ))
+                )) {
+                    Text(String(format: String(localized: "Select %@"), tree.name(node)))
+                }
                 .toggleStyle(.checkbox)
                 .labelsHidden()
                 .disabled(verdict.isBlocked)
@@ -169,6 +171,7 @@ struct ItemRow: View {
                 }
                 .frame(width: 32, height: 32)
                 .scaleEffect(hovering && !reduceMotion ? 1.06 : 1)
+                .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -240,6 +243,8 @@ struct ItemRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(rowLabel(tree))
 
                 if kind == .directory {
                     Button {
@@ -254,6 +259,7 @@ struct ItemRow: View {
                     }
                     .buttonStyle(.plain)
                     .help("Open Folder")
+                    .accessibilityLabel(String(localized: "Open Folder"))
                 } else {
                     Color.clear.frame(width: 22, height: 22)
                 }
@@ -273,6 +279,28 @@ struct ItemRow: View {
             .motion(Motion.quick, value: model.rescanningNode == node)
             .entrance(index: index, offset: 10, scale: 0.98)
         }
+    }
+
+    /// What VoiceOver reads for the row's text: the name, size, share of its basis, and the detail line and flags.
+    private func rowLabel(_ tree: ScanTree) -> String {
+        let flags = tree.flags(node)
+        let shareText = share.formatted(.percent.precision(.fractionLength(share < 0.1 && share > 0 ? 1 : 0)))
+        let basis = showsPath ? String(localized: "%@ of the whole scan") : String(localized: "%@ of this folder")
+        var parts = [tree.name(node), tree.size(node).bytes, String(format: basis, shareText)]
+        if showsPath, let parent = tree.parent(node) {
+            parts.append(tree.path(of: parent))
+        } else if tree.kind(node).isContainer {
+            parts.append(String(format: String(localized: "%@ files"), Int(tree.fileCount(node)).formatted()))
+        } else {
+            parts.append(tree.modifiedDate(node).formatted(.dateTime.year().month(.abbreviated).day()))
+        }
+        if flags.contains(.inaccessible) { parts.append(String(localized: "Not accessible. Grant Full Disk Access to measure it.")) }
+        if flags.contains(.otherVolume) { parts.append(String(localized: "other disk")) }
+        if flags.contains(.unavailable) { parts.append(CloudGuard.unavailableNote(for: tree.path(of: node))) }
+        if flags.contains(.dataless) { parts.append(SpaceNotes.cloudOnly(node, in: tree)) }
+        if flags.contains(.clone) { parts.append(SpaceNotes.clone(node, in: tree)) }
+        if model.rescanningNode == node { parts.append(String(localized: "Scanning this folder again")) }
+        return parts.joined(separator: ", ")
     }
 
     private func sizeColor(_ size: Int64) -> Color {

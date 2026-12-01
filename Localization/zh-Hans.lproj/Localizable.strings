@@ -1040,3 +1040,21 @@
 "See which apps start when you log in, and turn off the ones you do not need." = "查看登录时打开的 App，并关闭你不需要的那些。";
 "Shortcuts actions" = "快捷指令操作";
 "Scan a folder, check free space, or find and clean junk from the Shortcuts app." = "扫描文件夹、检查可用空间，或在「快捷指令」App 中查找并清理垃圾文件。";
+
+/* Accessibility: VoiceOver labels for the map, rings, lists and Smart Clean */
+"%@ of this folder" = "占此文件夹的 %@";
+"%@ of the whole scan" = "占整个扫描的 %@";
+"Clear search" = "清除搜索";
+"Keep %@" = "保留 %@";
+"Hunt progress" = "搜寻进度";
+"Still looking" = "仍在查找";
+"all files" = "所有文件";
+"Select %@" = "选择%@";
+"Selected" = "已选择";
+"Partly selected" = "部分选择";
+"Not selected" = "未选择";
+"%@, %@, %@ of this folder" = "%1$@，%2$@，占此文件夹的%3$@";
+"%@, %@" = "%1$@，%2$@";
+"Goes to the enclosing folder" = "前往上一级文件夹";
+"%@ can be freed" = "可释放 %@";
+"Scan finished. %@ can be freed." = "扫描完成，可释放 %@。";

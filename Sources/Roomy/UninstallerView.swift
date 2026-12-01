@@ -89,6 +89,7 @@ private struct UninstallerHeader: View {
                     .font(.system(size: 21, weight: .semibold))
                     .foregroundStyle(.white)
                     .symbolEffect(.pulse, isActive: un.isBusy && !reduceMotion)
+                    .accessibilityHidden(true)
         } accessory: {
             if un.phase == .ready && !un.apps.isEmpty {
                 VStack(alignment: .trailing, spacing: 2) {
@@ -118,6 +119,7 @@ private struct UninstallerLoading: View {
                     .font(.system(size: 30, weight: .medium))
                     .foregroundStyle(LinearGradient.uninstaller)
                     .offset(y: bobbing ? -3 : 3)
+                    .accessibilityHidden(true)
             }
             Text("Reading your apps…").font(.title3.weight(.medium))
             Text("Nothing is moved yet.").font(.callout).foregroundStyle(.tertiary)
@@ -212,6 +214,7 @@ private struct AppGrid: View {
             HStack(spacing: 10) {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
                     TextField("Search apps", text: $un.searchText)
                         .textFieldStyle(.plain)
                     if !un.searchText.isEmpty {
@@ -221,6 +224,7 @@ private struct AppGrid: View {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
                         }
                         .buttonStyle(.borderless)
+                        .accessibilityLabel(String(localized: "Clear search"))
                         .transition(.scale.combined(with: .opacity))
                     }
                 }
@@ -389,6 +393,7 @@ private struct OrphansTile: View {
                         .font(.system(size: 26))
                         .foregroundStyle(LinearGradient.uninstaller)
                         .symbolEffect(.bounce, value: hovering)
+                        .accessibilityHidden(true)
                 }
                 .frame(width: 54, height: 54)
                 Text("Leftovers of removed apps")
@@ -472,12 +477,14 @@ private struct AppDetail: View {
                 }
                 .buttonStyle(.borderless)
                 .help("Close")
+                .accessibilityLabel(String(localized: "Close"))
             }
             .padding(16)
 
             if let blocked {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        .accessibilityHidden(true)
                     Text(blocked).font(.callout)
                     Spacer()
                     if un.runningPaths.contains(app.path) {
@@ -608,6 +615,7 @@ private struct LanguagesSection: View {
         } else {
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: "globe").foregroundStyle(Self.color).frame(width: 18)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack {
                         Text("Unused languages").font(.headline)
@@ -660,7 +668,7 @@ private struct LeftoverSection: View {
 
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                SelectionBox(state: state, color: color) {
+                SelectionBox(state: state, color: color, name: title) {
                     withAnimation(Motion.quick.unless(reduceMotion)) {
                         let paths = rows.map(\.path)
                         if state == .all { un.ticked.subtract(paths) } else { un.ticked.formUnion(paths) }
@@ -668,12 +676,14 @@ private struct LeftoverSection: View {
                 }
                 .disabled(disabled)
                 Image(systemName: symbol).foregroundStyle(color).frame(width: 18)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title).font(.headline)
                     if let subtitle {
                         Text(subtitle).font(.caption2).foregroundStyle(.tertiary)
                     }
                 }
+                .accessibilityElement(children: .combine)
                 Spacer()
                 CountingBytes(total)
                     .font(.callout.weight(.semibold))
@@ -681,7 +691,7 @@ private struct LeftoverSection: View {
             }
             ForEach(rows, id: \.path) { row in
                 HStack(spacing: 8) {
-                    SelectionBox(state: un.ticked.contains(row.path) ? .all : .none, color: color) {
+                    SelectionBox(state: un.ticked.contains(row.path) ? .all : .none, color: color, name: row.name) {
                         withAnimation(Motion.quick.unless(reduceMotion)) { un.toggle(row.path) }
                     }
                     .disabled(disabled)
@@ -709,6 +719,7 @@ private struct LeftoverSection: View {
                     }
                     .buttonStyle(.borderless)
                     .help("Show in Finder")
+                    .accessibilityLabel(String(localized: "Show in Finder"))
                 }
                 .padding(.leading, 26)
                 .font(.callout)
@@ -842,7 +853,7 @@ private struct OrphanCard: View {
 
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                SelectionBox(state: state, color: Self.color) {
+                SelectionBox(state: state, color: Self.color, name: group.appName ?? group.bundleID) {
                     withAnimation(Motion.quick.unless(reduceMotion)) {
                         un.setAllOrphans(group, ticked: state != .all)
                     }
@@ -863,12 +874,19 @@ private struct OrphanCard: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
+                .accessibilityElement(children: .combine)
                 Spacer(minLength: 6)
                 Text(group.bytes.bytes).font(.callout.weight(.semibold)).monospacedDigit()
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.tertiary)
-                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                Button {
+                    toggleExpanded()
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isExpanded ? String(localized: "Hide the items") : String(localized: "Show the items"))
             }
             .padding(10)
             .contentShape(Rectangle())
@@ -878,13 +896,14 @@ private struct OrphanCard: View {
                 VStack(alignment: .leading, spacing: 3) {
                     ForEach(group.items) { item in
                         HStack(spacing: 8) {
-                            SelectionBox(state: un.orphanTicked.contains(item.path) ? .all : .none, color: Self.color) {
+                            SelectionBox(state: un.orphanTicked.contains(item.path) ? .all : .none, color: Self.color, name: item.name) {
                                 withAnimation(Motion.quick.unless(reduceMotion)) { un.toggleOrphan(item.path) }
                             }
                             VStack(alignment: .leading, spacing: 0) {
                                 Text(item.name).lineLimit(1).truncationMode(.middle)
                                 Text("~/Library/" + item.kind.folder).font(.caption2).foregroundStyle(.tertiary)
                             }
+                            .accessibilityElement(children: .combine)
                             if let confidence = item.confidence, confidence != group.confidence {
                                 ConfidenceBadge(confidence: confidence)
                             }
@@ -897,6 +916,7 @@ private struct OrphanCard: View {
                             }
                             .buttonStyle(.borderless)
                             .help("Show in Finder")
+                            .accessibilityLabel(String(localized: "Show in Finder"))
                         }
                         .font(.callout)
                     }
@@ -959,6 +979,7 @@ private struct UninstallerRemoving: View {
                         .contentTransition(.symbolEffect(.replace))
                         .symbolEffect(.bounce, value: flown)
                         .offset(x: 90, y: 14)
+                        .accessibilityHidden(true)
                     FileThumbnail(path: app.path, size: 84)
                         .scaleEffect(flown ? 0.18 : 1)
                         .rotationEffect(.degrees(flown ? 24 : 0))

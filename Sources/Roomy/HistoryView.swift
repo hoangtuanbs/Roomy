@@ -74,6 +74,7 @@ private struct HistoryHeader: View {
         ToolSheetHeader(title: "Space Freed", subtitle: Text("Everything RoomyDisk moved to the Trash for you."),
                         gradient: .history) {
             Image(systemName: "clock.arrow.circlepath")
+                .accessibilityHidden(true)
         } accessory: {
             if model.history.loaded {
                 ToolSheetTotal(value: Text(history.freedBytes.bytes),
@@ -175,6 +176,7 @@ private struct HistoryByTool: View {
                     } label: {
                         HStack(spacing: 12) {
                             IconTile(symbol: total.tool.symbol, gradient: total.tool.gradient, size: 34)
+                                .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 5) {
                                 HStack {
                                     Text(total.tool.title).font(.headline)
@@ -192,6 +194,7 @@ private struct HistoryByTool: View {
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.secondary)
                                 .rotationEffect(.degrees(history.expanded.contains(id) ? 90 : 0))
+                                .accessibilityHidden(true)
                         }
                         .contentShape(Rectangle())
                     }
@@ -232,6 +235,7 @@ private struct HistoryEntryCard: View {
                 HStack(spacing: 12) {
                     if showsTool {
                         IconTile(symbol: entry.tool.symbol, gradient: entry.tool.gradient, size: 28)
+                            .accessibilityHidden(true)
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(showsTool ? entry.tool.title : entry.date.formatted(date: .abbreviated, time: .omitted))
@@ -248,6 +252,7 @@ private struct HistoryEntryCard: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .rotationEffect(.degrees(open ? 90 : 0))
+                        .accessibilityHidden(true)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 9)
@@ -285,6 +290,7 @@ private struct HistoryItemRow: View {
             Image(systemName: "doc")
                 .foregroundStyle(.secondary)
                 .frame(width: 18)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text((item.path as NSString).lastPathComponent)
                     .lineLimit(1)
@@ -295,6 +301,7 @@ private struct HistoryItemRow: View {
                     .lineLimit(1)
                     .truncationMode(.head)
             }
+            .accessibilityElement(children: .combine)
             Spacer(minLength: 8)
             Text(item.bytes.bytes)
                 .font(.callout)

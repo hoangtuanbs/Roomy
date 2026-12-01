@@ -17,7 +17,7 @@ struct HunterCard: View {
 
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 12) {
-                SelectionBox(state: state, color: hunter.color) {
+                SelectionBox(state: state, color: hunter.color, name: hunter.title) {
                     withAnimation(Motion.quick.unless(reduceMotion)) {
                         hunters.setAll(hunter, selected: state != .all)
                     }
@@ -33,6 +33,7 @@ struct HunterCard: View {
                         .foregroundStyle(.white)
                 }
                 .frame(width: 34, height: 34)
+                .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
@@ -50,6 +51,7 @@ struct HunterCard: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                .accessibilityElement(children: .combine)
                 Spacer(minLength: 12)
 
                 VStack(alignment: .trailing, spacing: 3) {
@@ -61,12 +63,21 @@ struct HunterCard: View {
                         .contentTransition(.numericText())
                 }
                 .animation(Motion.quick.unless(reduceMotion), value: hunters.selectedBytes(hunter))
+                .accessibilityElement(children: .combine)
 
-                Image(systemName: isEmpty ? "checkmark.circle" : "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.tertiary)
-                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                    .padding(.top, 8)
+                Button {
+                    guard !isEmpty else { return }
+                    withAnimation(Motion.spring.unless(reduceMotion)) { hunters.toggleExpanded(hunter) }
+                } label: {
+                    Image(systemName: isEmpty ? "checkmark.circle" : "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .padding(.top, 8)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isExpanded ? String(localized: "Hide the items") : String(localized: "Show the items"))
+                .accessibilityHidden(isEmpty)
             }
             .padding(isEmpty ? 10 : 14)
             .contentShape(Rectangle())
@@ -139,7 +150,7 @@ private struct HunterRow<Icon: View, Badges: View>: View {
         let ticked = hunters.selected.contains(path)
         HStack(spacing: 10) {
             if tickable {
-                SelectionBox(state: ticked ? .all : .none, color: color) {
+                SelectionBox(state: ticked ? .all : .none, color: color, name: title) {
                     withAnimation(Motion.quick.unless(reduceMotion)) { hunters.toggle(path) }
                 }
             }
@@ -155,6 +166,7 @@ private struct HunterRow<Icon: View, Badges: View>: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
+            .accessibilityElement(children: .combine)
             Spacer(minLength: 8)
             Text(bytes.bytes)
                 .monospacedDigit()
@@ -163,10 +175,12 @@ private struct HunterRow<Icon: View, Badges: View>: View {
                 Button { hunters.quickLook(path) } label: { Image(systemName: "eye") }
                     .buttonStyle(.borderless)
                     .help("Quick Look")
+                    .accessibilityLabel(String(localized: "Quick Look"))
             }
             Button { hunters.reveal(path) } label: { Image(systemName: "magnifyingglass") }
                 .buttonStyle(.borderless)
                 .help("Show in Finder")
+                .accessibilityLabel(String(localized: "Show in Finder"))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 5)
@@ -213,6 +227,7 @@ private struct BackupsList: View {
                             .font(.system(size: 18))
                             .foregroundStyle(SpaceHuntersModel.Hunter.backups.color)
                             .frame(width: 28)
+                            .accessibilityHidden(true)
                     } badges: {
                         if newest.contains(backup.path) {
                             Badge(text: "Latest", color: .green)
@@ -248,6 +263,7 @@ private struct AccessPrompt: View {
             Image(systemName: "lock.trianglebadge.exclamationmark")
                 .font(.system(size: 22))
                 .foregroundStyle(.orange)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 8) {
                 Text("RoomyDisk needs Full Disk Access to see device backups")
                     .font(.callout.weight(.semibold))
@@ -302,6 +318,7 @@ private struct MailList: View {
                     .font(.system(size: 18))
                     .foregroundStyle(SpaceHuntersModel.Hunter.mail.color)
                     .frame(width: 28)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         Text("Attachments in Mail")
@@ -413,7 +430,7 @@ private struct PhotoTile: View {
                     )
                     .opacity(ticked ? 0.6 : 1)
                     .scaleEffect(hovering && !reduceMotion ? 1.03 : 1)
-                SelectionBox(state: ticked ? .all : .none, color: .red) {
+                SelectionBox(state: ticked ? .all : .none, color: .red, name: photo.name) {
                     withAnimation(Motion.quick.unless(reduceMotion)) { hunters.toggle(photo.path) }
                 }
                 .padding(4)

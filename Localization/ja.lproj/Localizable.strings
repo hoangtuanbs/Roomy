@@ -1040,3 +1040,21 @@
 "See which apps start when you log in, and turn off the ones you do not need." = "ログイン時に起動するアプリを確認し、不要なものはオフにできます。";
 "Shortcuts actions" = "ショートカットのアクション";
 "Scan a folder, check free space, or find and clean junk from the Shortcuts app." = "フォルダをスキャンしたり、空き容量を確認したり、ショートカット App からジャンクを探して削除したりできます。";
+
+/* Accessibility: VoiceOver labels for the map, rings, lists and Smart Clean */
+"%@ of this folder" = "このフォルダの %@";
+"%@ of the whole scan" = "スキャン全体の %@";
+"Clear search" = "検索をクリア";
+"Keep %@" = "%@ を残す";
+"Hunt progress" = "検索の進み具合";
+"Still looking" = "まだ検索中";
+"all files" = "すべてのファイル";
+"Select %@" = "%@を選択";
+"Selected" = "選択済み";
+"Partly selected" = "一部を選択";
+"Not selected" = "未選択";
+"%@, %@, %@ of this folder" = "%1$@、%2$@、このフォルダの%3$@";
+"%@, %@" = "%1$@、%2$@";
+"Goes to the enclosing folder" = "上のフォルダへ移動";
+"%@ can be freed" = "%@ を解放できます";
+"Scan finished. %@ can be freed." = "スキャン完了。%@ を解放できます。";

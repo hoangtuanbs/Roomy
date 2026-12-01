@@ -36,6 +36,12 @@ struct SmartCleanView: View {
         }
         .frame(minWidth: 720, idealWidth: 780, minHeight: 560, idealHeight: 680)
         .interactiveDismissDisabled(clean.isBusy)
+        .onChange(of: clean.phase) { _, phase in
+            // The results appear as cards, so VoiceOver users are told when the check has finished.
+            guard phase == .ready, !model.smartClean.findings.isEmpty else { return }
+            let text = String(format: String(localized: "Scan finished. %@ can be freed."), model.smartClean.selectedBytes.bytes)
+            AccessibilityNotification.Announcement(text).post()
+        }
     }
 
     @ViewBuilder
@@ -196,7 +202,7 @@ private struct FindingCard: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 12) {
                 if !finding.isPermanent {
-                    SelectionBox(state: state, color: color) {
+                    SelectionBox(state: state, color: color, name: finding.title) {
                         withAnimation(Motion.quick.unless(reduceMotion)) {
                             clean.selection.setAll(finding, selected: state != .all)
                         }
@@ -242,11 +248,18 @@ private struct FindingCard: View {
                     }
                 }
 
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.tertiary)
-                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                    .padding(.top, 8)
+                // A real button, so the items can also be opened from the keyboard and VoiceOver.
+                Button {
+                    withAnimation(Motion.spring.unless(reduceMotion)) { clean.toggleExpanded(finding) }
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                }
+                .buttonStyle(.borderless)
+                .padding(.top, 8)
+                .accessibilityLabel(isExpanded ? String(localized: "Hide the items") : String(localized: "Show the items"))
             }
             .padding(14)
             .contentShape(Rectangle())
@@ -315,7 +328,8 @@ private struct JunkItemRow: View {
         let clean = model.smartClean
         HStack(spacing: 10) {
             if !finding.isPermanent {
-                SelectionBox(state: clean.selection.contains(item) ? .all : .none, color: finding.category.color) {
+                SelectionBox(state: clean.selection.contains(item) ? .all : .none, color: finding.category.color,
+                             name: item.name) {
                     withAnimation(Motion.quick.unless(reduceMotion)) {
                         clean.selection.toggle(item, in: finding)
                     }
@@ -329,6 +343,7 @@ private struct JunkItemRow: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
+            .accessibilityElement(children: .combine)
             Spacer(minLength: 8)
             Text(item.bytes.bytes)
                 .monospacedDigit()
@@ -340,6 +355,7 @@ private struct JunkItemRow: View {
             }
             .buttonStyle(.borderless)
             .help("Show in Finder")
+            .accessibilityLabel("Show in Finder")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 5)
@@ -349,6 +365,8 @@ private struct JunkItemRow: View {
 struct SelectionBox: View {
     let state: JunkSelection.State
     let color: Color
+    /// The name of what the box selects, read by VoiceOver as "Select <name>".
+    var name: String = ""
     let action: () -> Void
 
     var body: some View {
@@ -360,6 +378,16 @@ struct SelectionBox: View {
         }
         .buttonStyle(.borderless)
         .help(state == .all ? "Untick" : "Tick")
+        .accessibilityLabel(name.isEmpty ? String(localized: "Select") : String(format: String(localized: "Select %@"), name))
+        .accessibilityValue(accessibilityState)
+    }
+
+    private var accessibilityState: String {
+        switch state {
+        case .all: return String(localized: "Selected")
+        case .some: return String(localized: "Partly selected")
+        case .none: return String(localized: "Not selected")
+        }
     }
 
     private var symbol: String {

@@ -27,6 +27,13 @@ enum TreemapBuilder {
         return tiles
     }
 
+    /// The top tiles, biggest first. The keyboard and VoiceOver go through them in this order.
+    static func ordered(_ tiles: [TreemapTile], tree: ScanTree) -> [ScanTree.Index] {
+        tiles.filter { $0.depth == 0 }
+            .compactMap(\.node)
+            .sorted { tree.size($0) > tree.size($1) }
+    }
+
     private static func level(tree: ScanTree, folder: ScanTree.Index, limit: Int, in rect: CGRect, depth: Int) -> [TreemapTile] {
         let kids = tree.children(folder).filter { tree.size($0) > 0 }
         let shown = Array(kids.prefix(limit))
@@ -71,6 +78,57 @@ enum MapZoom {
     }
 }
 
+/// Invisible accessibility elements over the top tiles, so VoiceOver can read and act on each one. Only the biggest
+/// tiles get one, to keep the accessibility tree small.
+private struct TreemapElements: View {
+    @Environment(AppModel.self) private var model
+    let tree: ScanTree
+    let tiles: [TreemapTile]
+    let folderSize: Int64
+
+    private static let limit = 50
+
+    var body: some View {
+        let order = TreemapBuilder.ordered(tiles, tree: tree).prefix(Self.limit)
+        let rects = Dictionary(tiles.filter { $0.depth == 0 }.compactMap { tile in tile.node.map { ($0, tile.rect) } },
+                               uniquingKeysWith: { a, _ in a })
+        ZStack {
+            ForEach(Array(order), id: \.self) { node in
+                if let rect = rects[node] {
+                    Color.clear
+                        .frame(width: rect.width, height: rect.height)
+                        .position(x: rect.midX, y: rect.midY)
+                        .allowsHitTesting(false)
+                        .accessibilityElement()
+                        .accessibilityLabel(label(for: node))
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAddTraits(model.selection == node ? .isSelected : [])
+                        .accessibilityAction {
+                            if tree.kind(node) == .directory { model.open(node) } else { model.reveal(node) }
+                        }
+                        .accessibilityAction(named: Text("Reveal in Finder")) { model.reveal(node) }
+                        .accessibilityAction(named: Text("Add to Tray")) { _ = model.addToTray(node) }
+                        .accessibilitySortPriority(Double(tree.size(node)))
+                }
+            }
+        }
+    }
+
+    private func label(for node: ScanTree.Index) -> String {
+        TileAccessibility.label(name: tree.name(node), size: tree.size(node), share: Double(tree.size(node)) / Double(max(1, folderSize)))
+    }
+}
+
+/// The words VoiceOver reads for a tile in the treemap or the rings.
+enum TileAccessibility {
+    /// "Movies, 2 GB, 34% of this folder".
+    static func label(name: String, size: Int64, share: Double) -> String {
+        let fractionDigits = share < 0.1 && share > 0 ? 1 : 0
+        let percent = share.formatted(.percent.precision(.fractionLength(fractionDigits)))
+        return String(format: String(localized: "%@, %@, %@ of this folder"), name, size.bytes, percent)
+    }
+}
+
 /// The tiles drawn last time, so a new layout can grow out of the old one. It is a plain object, so writing to
 /// it while drawing does not redraw anything.
 private final class TileMemory {
@@ -103,6 +161,7 @@ private struct TreemapCanvas: View {
     @State private var appear: Double = 0
     /// Follows the tree version with an animation, so tiles slide to their new places after items are removed.
     @State private var shownVersion: Double = -1
+    @FocusState private var focused: Bool
 
     var body: some View {
         GeometryReader { geo in
@@ -144,6 +203,28 @@ private struct TreemapCanvas: View {
                 .contextMenu {
                     if let node = model.hovered { NodeMenu(node: node) }
                 }
+                .focusable()
+                .focused($focused)
+                .onKeyPress(keys: [.leftArrow, .upArrow]) { _ in
+                    moveSelection(by: -1, in: tree, tiles: tiles)
+                    return .handled
+                }
+                .onKeyPress(keys: [.rightArrow, .downArrow]) { _ in
+                    moveSelection(by: 1, in: tree, tiles: tiles)
+                    return .handled
+                }
+                .onKeyPress(.return) {
+                    guard let node = model.selection else { return .ignored }
+                    activate(node, in: tree)
+                    return .handled
+                }
+                .onKeyPress(.delete) {
+                    model.goUp()
+                    return .handled
+                }
+                .overlay {
+                    TreemapElements(tree: tree, tiles: tiles, folderSize: tree.size(folder))
+                }
             }
         }
         .onAppear {
@@ -157,6 +238,25 @@ private struct TreemapCanvas: View {
         .onChange(of: model.treeVersion) { _, version in
             withAnimation(Motion.spring.unless(reduceMotion)) { shownVersion = Double(version) }
         }
+    }
+
+    /// Moves the selection to the next or previous top tile, biggest first. Going from a tile that is not in the
+    /// order (such as an inner tile) starts from the first or last tile.
+    private func moveSelection(by delta: Int, in tree: ScanTree, tiles: [TreemapTile]) {
+        let order = TreemapBuilder.ordered(tiles, tree: tree)
+        guard !order.isEmpty else { return }
+        let next: Int
+        if let current = model.selection, let i = order.firstIndex(of: current) {
+            next = min(max(0, i + delta), order.count - 1)
+        } else {
+            next = delta > 0 ? 0 : order.count - 1
+        }
+        model.selection = order[next]
+    }
+
+    /// Opens a folder, or reveals a file in Finder, as a double-click does.
+    private func activate(_ node: ScanTree.Index, in tree: ScanTree) {
+        if tree.kind(node) == .directory { model.open(node) } else { model.reveal(node) }
     }
 
     private func hit(_ tiles: [TreemapTile], at point: CGPoint, preferInner: Bool) -> ScanTree.Index? {

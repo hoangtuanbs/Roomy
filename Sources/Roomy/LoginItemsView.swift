@@ -66,6 +66,7 @@ private struct LoginSection: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: symbol).foregroundStyle(LinearGradient.uninstaller)
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(title).font(.headline)
                         Text(subtitle).font(.caption).foregroundStyle(.secondary)
@@ -108,6 +109,7 @@ private struct LoginItemRow: View {
                 }
             }
             .scaleEffect(hovering && !reduceMotion ? 1.06 : 1)
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(item.title).font(.callout.weight(.medium)).lineLimit(1)
@@ -125,6 +127,7 @@ private struct LoginItemRow: View {
                         .textSelection(.enabled)
                 }
             }
+            .accessibilityElement(children: .combine)
             Spacer(minLength: 8)
             if let plist = item.plistPath {
                 Button {
@@ -134,6 +137,7 @@ private struct LoginItemRow: View {
                 }
                 .buttonStyle(.borderless)
                 .help("Show in Finder")
+                .accessibilityLabel(String(localized: "Show in Finder"))
             }
             if item.domain == .userAgent {
                 if busy {
@@ -182,6 +186,7 @@ private struct TurnOffBanner: View {
             Image(systemName: result.succeeded ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                 .foregroundStyle(result.succeeded ? .green : .orange)
                 .symbolEffect(.bounce, value: result.path)
+                .accessibilityHidden(true)
             if result.succeeded {
                 Text("\(title) is off. Its file is in the Trash.")
             } else {
@@ -194,6 +199,7 @@ private struct TurnOffBanner: View {
                 Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
             }
             .buttonStyle(.borderless)
+            .accessibilityLabel(String(localized: "Close"))
         }
         .font(.callout)
         .padding(10)

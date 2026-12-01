@@ -1040,3 +1040,21 @@
 "See which apps start when you log in, and turn off the ones you do not need." = "Xem những ứng dụng nào khởi động khi bạn đăng nhập, và tắt những ứng dụng bạn không cần.";
 "Shortcuts actions" = "Các hành động Phím tắt";
 "Scan a folder, check free space, or find and clean junk from the Shortcuts app." = "Quét một thư mục, kiểm tra dung lượng trống, hoặc tìm và dọn rác từ ứng dụng Phím tắt.";
+
+/* Accessibility: VoiceOver labels for the map, rings, lists and Smart Clean */
+"%@ of this folder" = "%@ của thư mục này";
+"%@ of the whole scan" = "%@ của toàn bộ lần quét";
+"Clear search" = "Xóa tìm kiếm";
+"Keep %@" = "Giữ %@";
+"Hunt progress" = "Tiến trình tìm kiếm";
+"Still looking" = "Đang tìm";
+"all files" = "tất cả tệp";
+"Select %@" = "Chọn %@";
+"Selected" = "Đã chọn";
+"Partly selected" = "Chọn một phần";
+"Not selected" = "Chưa chọn";
+"%@, %@, %@ of this folder" = "%1$@, %2$@, %3$@ trong thư mục này";
+"%@, %@" = "%1$@, %2$@";
+"Goes to the enclosing folder" = "Mở thư mục chứa nó";
+"%@ can be freed" = "%@ có thể giải phóng";
+"Scan finished. %@ can be freed." = "Quét xong. Có thể giải phóng %@.";

@@ -97,11 +97,12 @@ private struct ReceiptCard: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 if !finding.leftovers.isEmpty {
-                    SelectionBox(state: state, color: Self.color) {
+                    SelectionBox(state: state, color: Self.color, name: finding.appName) {
                         withAnimation(Motion.quick.unless(reduceMotion)) { receipts.setAll(finding, ticked: state != .all) }
                     }
                 }
                 IconTile(symbol: "shippingbox.fill", gradient: .tile(Self.color), size: 28)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
                         Text(finding.appName).font(.callout.weight(.medium)).lineLimit(1)
@@ -115,6 +116,7 @@ private struct ReceiptCard: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
+                .accessibilityElement(children: .combine)
                 Spacer(minLength: 6)
                 CountingBytes(finding.bytes)
                     .font(.callout.weight(.semibold))
@@ -122,7 +124,8 @@ private struct ReceiptCard: View {
             }
             ForEach(finding.leftovers) { item in
                 HStack(spacing: 8) {
-                    SelectionBox(state: receipts.ticked.contains(item.path) ? .all : .none, color: Self.color) {
+                    SelectionBox(state: receipts.ticked.contains(item.path) ? .all : .none, color: Self.color,
+                                 name: (item.path as NSString).lastPathComponent) {
                         withAnimation(Motion.quick.unless(reduceMotion)) { receipts.toggle(item.path) }
                     }
                     Text(item.path)
@@ -138,6 +141,7 @@ private struct ReceiptCard: View {
                     }
                     .buttonStyle(.borderless)
                     .help("Show in Finder")
+                    .accessibilityLabel(String(localized: "Show in Finder"))
                 }
                 .font(.callout)
                 .padding(.leading, 26)

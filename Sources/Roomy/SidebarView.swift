@@ -195,6 +195,8 @@ private struct SmartCleanRow: View {
         }
         .buttonStyle(.plain)
         .help("Find caches, logs and leftovers that are safe to remove")
+        .accessibilityLabel(String(localized: "Smart Clean"))
+        .accessibilityValue(freeable > 0 ? String(format: String(localized: "%@ can be freed"), ByteFormat.short(freeable)) : "")
         .onHover { inside in
             withAnimation(Motion.hover.unless(reduceMotion)) { hovering = inside }
         }

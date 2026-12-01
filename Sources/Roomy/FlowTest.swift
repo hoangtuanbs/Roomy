@@ -67,6 +67,7 @@ final class FlowTest {
         NSApplication.shared.activate(ignoringOtherApps: true)
 
         await run("scan") { try await self.scanScenario() }
+        await run("accessibility") { try await self.accessibilityScenario() }
         await run("stuck-cloud-drive") { try await self.stuckCloudScenario() }
         await run("scan-cache") { try await self.scanCacheScenario() }
         await run("clones") { try await self.clonesScenario() }
@@ -465,6 +466,37 @@ final class FlowTest {
         let folders = Set(model.visibleChildren.map { tree.name($0) })
         try expect(folders.isSuperset(of: ["Movies", "Downloads", "Projects", "Pictures", "Library", "Applications"]),
                    "the folder list is \(folders.sorted())")
+    }
+
+    /// VoiceOver can use the main window: the big top folders of the treemap are elements with their name and size,
+    /// and Smart Clean is findable by its title.
+    private func accessibilityScenario() async throws {
+        guard let window = mainWindow else { throw Failure("no main window") }
+        try await waitUntil("the treemap to expose its folders", limit: 20) {
+            Self.accessibilityLabels(in: window).contains { $0.hasPrefix("Movies") }
+        }
+        let movies = Self.accessibilityLabels(in: window).first { $0.hasPrefix("Movies") } ?? ""
+        try expect(movies.contains("Movies") && movies.contains(where: \.isNumber),
+                   "the treemap element for Movies reads \"\(movies)\"")
+        let smartClean = String(localized: "Smart Clean")
+        try expect(Self.findElement(role: .button, title: smartClean, in: window) != nil,
+                   "no \"\(smartClean)\" button is findable by its title")
+    }
+
+    /// Every accessibility label in a window's tree, breadth first, up to a fixed number of elements.
+    private static func accessibilityLabels(in window: NSWindow, limit: Int = 8_000) -> [String] {
+        var queue: [Any] = [window]
+        var labels: [String] = []
+        var seen = 0
+        var next = 0
+        while next < queue.count && seen < limit {
+            let element = queue[next] as AnyObject
+            next += 1
+            seen += 1
+            if let label = (element.accessibilityLabel?() ?? nil), !label.isEmpty { labels.append(label) }
+            queue.append(contentsOf: (element.accessibilityChildren?() ?? nil) ?? [])
+        }
+        return labels
     }
 
     /// A cloud drive whose app does not answer is shown as not available, and neither a scan nor Cloud Space waits

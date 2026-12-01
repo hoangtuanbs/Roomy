@@ -1040,3 +1040,21 @@
 "See which apps start when you log in, and turn off the ones you do not need." = "Sieh dir an, welche Apps beim Anmelden starten, und schalte die aus, die du nicht brauchst.";
 "Shortcuts actions" = "Kurzbefehle-Aktionen";
 "Scan a folder, check free space, or find and clean junk from the Shortcuts app." = "Scanne einen Ordner, prüfe den freien Speicher oder finde und bereinige Datenmüll aus der App Kurzbefehle.";
+
+/* Accessibility: VoiceOver labels for the map, rings, lists and Smart Clean */
+"%@ of this folder" = "%@ dieses Ordners";
+"%@ of the whole scan" = "%@ des gesamten Scans";
+"Clear search" = "Suche löschen";
+"Keep %@" = "%@ behalten";
+"Hunt progress" = "Suchfortschritt";
+"Still looking" = "Suche läuft noch";
+"all files" = "alle Dateien";
+"Select %@" = "%@ auswählen";
+"Selected" = "Ausgewählt";
+"Partly selected" = "Teilweise ausgewählt";
+"Not selected" = "Nicht ausgewählt";
+"%@, %@, %@ of this folder" = "%1$@, %2$@, %3$@ dieses Ordners";
+"%@, %@" = "%1$@, %2$@";
+"Goes to the enclosing folder" = "Geht zum übergeordneten Ordner";
+"%@ can be freed" = "%@ können freigegeben werden";
+"Scan finished. %@ can be freed." = "Suche abgeschlossen. %@ können freigegeben werden.";
