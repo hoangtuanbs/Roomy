@@ -158,21 +158,33 @@ jobs:
           echo "Published https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Update the Homebrew tap
-        if: steps.existing.outputs.skip != 'true'
+        # Runs on every run, also when the version was already published, so a failed tap update can be retried.
+        shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           TAP_REPO: ${{ vars.HOMEBREW_TAP_REPO || 'danaexperts-org/homebrew-tap' }}
+          RELEASE_REPO: hoangtuanbs/Roomy # where scripts/release.sh publishes
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           if [[ -z "$HOMEBREW_TAP_TOKEN" ]]; then
-            echo "::notice::The Homebrew cask was not updated. To enable it, add the HOMEBREW_TAP_TOKEN secret (a token with write access to the tap repository, default danaexperts-org/homebrew-tap; change it with the HOMEBREW_TAP_REPO variable). See the top of deploy-prod.yml."
+            echo "::warning::The Homebrew cask was not updated, so brew install --cask roomydisk does not get this version. To enable it, add the HOMEBREW_TAP_TOKEN secret (a token with write access to the tap repository, default danaexperts-org/homebrew-tap; change it with the HOMEBREW_TAP_REPO variable). See the top of deploy-prod.yml."
             exit 0
           fi
-          SHA256="$(awk '{print $1}' "build/RoomyDisk-$VERSION.zip.sha256")"
+          SHA_FILE="build/RoomyDisk-$VERSION.zip.sha256"
+          if [[ ! -f "$SHA_FILE" ]]; then
+            # The release was published by an earlier run: take its checksum from the release.
+            SHA_FILE="$RUNNER_TEMP/RoomyDisk-$VERSION.zip.sha256"
+            gh release download "v$VERSION" --repo "$RELEASE_REPO" --pattern '*.sha256' --output "$SHA_FILE" --clobber
+          fi
+          SHA256="$(awk '{print $1}' "$SHA_FILE")"
           TAP="$RUNNER_TEMP/homebrew-tap"
-          # Git prints the clone URL on failure, so the token is masked in that output.
-          git clone --quiet "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/${TAP_REPO}.git" "$TAP" 2>&1 \
-            | sed "s/${HOMEBREW_TAP_TOKEN}/***/g"
+          trap 'rm -rf "$TAP"' EXIT
+          # The token goes to git in the environment, not on a command line or into the clone's .git/config.
+          AUTH="$(printf '%s' "x-access-token:$HOMEBREW_TAP_TOKEN" | base64 | tr -d '\n')"
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+                 GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $AUTH"
+          git clone --quiet "https://github.com/${TAP_REPO}.git" "$TAP"
           mkdir -p "$TAP/Casks"
           ./scripts/update-homebrew-cask.sh "$VERSION" "$SHA256" "$TAP/Casks/roomydisk.rb"
           git -C "$TAP" add Casks/roomydisk.rb
