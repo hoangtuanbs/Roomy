@@ -1319,6 +1319,8 @@ final class FlowTest {
 
         model.scan(path: home, useCache: false)
         try await waitUntil("the first scan", limit: 60) { if case .ready = model.state { return !model.isRefreshing }; return false }
+        // The record is written off the main thread, so wait for it.
+        try await waitUntil("the saved size record", limit: 20) { !store.records(for: home).isEmpty }
         guard let first = store.records(for: home).first else { throw Failure("the scan saved no size record") }
         try expect(first.bytes(at: movies) != nil, "the saved record has no size for Movies")
 
@@ -1328,6 +1330,10 @@ final class FlowTest {
         try write("Movies/space change.bin", bytes: 30_000_000, fill: 31)
         model.scan(path: home, useCache: false)
         try await waitUntil("the second scan", limit: 60) { if case .ready = model.state { return !model.isRefreshing }; return false }
+        let movedOnDisk = first.bytes(at: movies).map { $0 + 30_000_000 } ?? .max
+        try await waitUntil("the second size record", limit: 20) {
+            (store.records(for: home).first?.bytes(at: movies) ?? 0) >= movedOnDisk
+        }
         let records = store.records(for: home)
         try expect(records.count == 2, "\(records.count) records were saved, expected 2 (today's and the one from eight days ago)")
 
