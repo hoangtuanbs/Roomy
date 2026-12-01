@@ -1260,3 +1260,21 @@
 "Watched Folders" = "監視フォルダ";
 "Stop Watching This Folder" = "このフォルダの監視をやめる";
 "Watch This Folder" = "このフォルダを監視";
+
+/* Background checks: a launch agent that checks folders while RoomyDisk is closed */
+"Check in the background" = "バックグラウンドで確認";
+"Checks the last folder you scanned now and then, with low priority, and sends the alerts you set." = "最後にスキャンしたフォルダを時々、優先度を低くして確認し、設定した通知を送ります。";
+"Every day" = "毎日";
+"Every week" = "毎週";
+"How often" = "頻度";
+"Open Login Items…" = "ログイン項目を開く…";
+"The background check is on. It is listed under Login Items in System Settings." = "バックグラウンド確認はオンです。システム設定のログイン項目に表示されます。";
+"Allow the background check under Login Items in System Settings to finish turning it on." = "システム設定のログイン項目で、バックグラウンド確認を許可するとオンになります。";
+"This copy of RoomyDisk has no background check to turn on. Install RoomyDisk again and try once more." = "このバージョンの RoomyDisk にはバックグラウンド確認がありません。RoomyDisk を入れ直してからもう一度お試しください。";
+"The background check is off." = "バックグラウンド確認はオフです。";
+"Last background check" = "前回のバックグラウンド確認";
+"Not yet" = "まだありません";
+"RoomyDisk could not change background checks: %@" = "RoomyDisk はバックグラウンド確認を変更できませんでした: %@";
+"History kept" = "保存している履歴";
+"Background checks" = "バックグラウンド確認";
+"RoomyDisk can check the last folder you scanned while you are away, so growth alerts arrive without opening the app. It runs with low priority and removes nothing. You can also turn it off in System Settings, under General, then Login Items." = "離れている間に、最後にスキャンしたフォルダを RoomyDisk が確認するので、アプリを開かなくても増加の通知が届きます。優先度を低くして動き、何も削除しません。システム設定の「一般」→「ログイン項目」からオフにすることもできます。";

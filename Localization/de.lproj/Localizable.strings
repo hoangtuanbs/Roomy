@@ -1260,3 +1260,21 @@
 "Watched Folders" = "Überwachte Ordner";
 "Stop Watching This Folder" = "Diesen Ordner nicht mehr überwachen";
 "Watch This Folder" = "Diesen Ordner überwachen";
+
+/* Background checks: a launch agent that checks folders while RoomyDisk is closed */
+"Check in the background" = "Im Hintergrund prüfen";
+"Checks the last folder you scanned now and then, with low priority, and sends the alerts you set." = "Prüft ab und zu den zuletzt gescannten Ordner mit niedriger Priorität und sendet die eingestellten Warnungen.";
+"Every day" = "Jeden Tag";
+"Every week" = "Jede Woche";
+"How often" = "Häufigkeit";
+"Open Login Items…" = "Anmeldeobjekte öffnen…";
+"The background check is on. It is listed under Login Items in System Settings." = "Die Hintergrundprüfung ist an. Sie steht in den Anmeldeobjekten der Systemeinstellungen.";
+"Allow the background check under Login Items in System Settings to finish turning it on." = "Erlaube die Hintergrundprüfung unter Anmeldeobjekte in den Systemeinstellungen, um sie einzuschalten.";
+"This copy of RoomyDisk has no background check to turn on. Install RoomyDisk again and try once more." = "Diese Version von RoomyDisk hat keine Hintergrundprüfung zum Einschalten. Installiere RoomyDisk neu und versuche es noch einmal.";
+"The background check is off." = "Die Hintergrundprüfung ist aus.";
+"Last background check" = "Letzte Hintergrundprüfung";
+"Not yet" = "Noch nicht";
+"RoomyDisk could not change background checks: %@" = "RoomyDisk konnte die Hintergrundprüfung nicht ändern: %@";
+"History kept" = "Gespeicherter Verlauf";
+"Background checks" = "Hintergrundprüfungen";
+"RoomyDisk can check the last folder you scanned while you are away, so growth alerts arrive without opening the app. It runs with low priority and removes nothing. You can also turn it off in System Settings, under General, then Login Items." = "RoomyDisk kann den zuletzt gescannten Ordner prüfen, während du weg bist, damit Wachstumswarnungen ankommen, ohne dass du die App öffnest. Es läuft mit niedriger Priorität und entfernt nichts. Du kannst es auch in den Systemeinstellungen unter Allgemein und dann Anmeldeobjekte ausschalten.";

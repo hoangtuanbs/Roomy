@@ -33,6 +33,7 @@ struct WatchSettings: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            BackgroundCheckSection()
         }
         .formStyle(.grouped)
     }

@@ -1260,3 +1260,21 @@
 "Watched Folders" = "Carpetas vigiladas";
 "Stop Watching This Folder" = "Dejar de vigilar esta carpeta";
 "Watch This Folder" = "Vigilar esta carpeta";
+
+/* Background checks: a launch agent that checks folders while RoomyDisk is closed */
+"Check in the background" = "Revisar en segundo plano";
+"Checks the last folder you scanned now and then, with low priority, and sends the alerts you set." = "Revisa de vez en cuando la última carpeta que analizaste, con baja prioridad, y envía los avisos que configuraste.";
+"Every day" = "Todos los días";
+"Every week" = "Cada semana";
+"How often" = "Frecuencia";
+"Open Login Items…" = "Abrir Elementos de inicio…";
+"The background check is on. It is listed under Login Items in System Settings." = "La revisión en segundo plano está activada. Aparece en Elementos de inicio de Ajustes del Sistema.";
+"Allow the background check under Login Items in System Settings to finish turning it on." = "Permite la revisión en segundo plano en Elementos de inicio de Ajustes del Sistema para terminar de activarla.";
+"This copy of RoomyDisk has no background check to turn on. Install RoomyDisk again and try once more." = "Esta copia de RoomyDisk no incluye la revisión en segundo plano. Vuelve a instalar RoomyDisk e inténtalo de nuevo.";
+"The background check is off." = "La revisión en segundo plano está desactivada.";
+"Last background check" = "Última revisión en segundo plano";
+"Not yet" = "Todavía no";
+"RoomyDisk could not change background checks: %@" = "RoomyDisk no pudo cambiar las revisiones en segundo plano: %@";
+"History kept" = "Historial guardado";
+"Background checks" = "Revisiones en segundo plano";
+"RoomyDisk can check the last folder you scanned while you are away, so growth alerts arrive without opening the app. It runs with low priority and removes nothing. You can also turn it off in System Settings, under General, then Login Items." = "RoomyDisk puede revisar la última carpeta que analizaste mientras no estás, para que los avisos de crecimiento lleguen sin abrir la app. Funciona con baja prioridad y no elimina nada. También puedes desactivarlo en Ajustes del Sistema, en General, y luego Elementos de inicio.";

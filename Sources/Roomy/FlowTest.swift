@@ -93,6 +93,7 @@ final class FlowTest {
         await run("space-changes") { try await self.spaceChangesScenario() }
         await run("drives") { try await self.drivesScenario() }
         await run("growth-alerts") { try await self.growthAlertsScenario() }
+        await run("background-check") { try await self.backgroundCheckScenario() }
         await run("developer-space") { try await self.developerSpaceScenario() }
         await run("automatic-check") { try await self.automaticCheckScenario() }
         await run("quick-clean") { try await self.quickCleanScenario() }
@@ -1446,6 +1447,41 @@ final class FlowTest {
         try await expectSheet("Space Changes")
         try expect(model.spaceChanges.focus == movies, "Space Changes shows \(model.spaceChanges.focus ?? "nothing") instead of Movies")
         await closeSheets()
+    }
+
+    /// The background check, run in this process the way the launch agent would run it: it quick-rescans the last
+    /// scanned folder, records the sizes and the time, and never registers the launch agent (the flow test only logs).
+    private func backgroundCheckScenario() async throws {
+        let defaults = AppEnvironment.defaults
+        let store = AppEnvironment.scanHistory
+        let projects = home + "/Projects"
+        let before = store.records(for: home).first?.bytes(at: projects) ?? 0
+        defaults.removeObject(forKey: BackgroundCheckSettings.lastCheckKey)
+        // A file added since the last scan, so the check has something to find.
+        try write("Projects/background.bin", bytes: 1_500_000, fill: 26)
+        defer { try? FileManager.default.removeItem(atPath: projects + "/background.bin") }
+        // FSEvents writes its history a moment after the change.
+        try? await Task.sleep(for: .seconds(1.5))
+
+        let start = Date()
+        let result = await BackgroundChecker.run(root: home, now: start, timeLimit: 120)
+        guard case .checked(let quick, _) = result else { throw Failure("the background check gave \(result)") }
+        try expect(quick, "the background check scanned everything again although the saved scan was there")
+
+        let newest = store.records(for: home).first
+        try expect((newest?.date ?? .distantPast) >= start.addingTimeInterval(-1), "no size record from the check was saved")
+        let grown = (newest?.bytes(at: projects) ?? 0) - before
+        try expect(grown > 1_000_000, "the record shows Projects grew by \(grown) bytes, expected about 1.5 MB")
+        let stamp = defaults.double(forKey: BackgroundCheckSettings.lastCheckKey)
+        try expect(abs(stamp - start.timeIntervalSince1970) < 60, "the time of the check was not recorded")
+        try expect(BackgroundCheckSettings.lastCheck != nil, "the last check is not read back")
+
+        // A weekly check that ran a moment ago is not due again; turning the launch agent on only logs in the flow test.
+        try expect(!BackgroundCheckPolicy.isDue(.weekly, lastCheck: BackgroundCheckSettings.lastCheck, now: Date()),
+                   "a weekly check is due again the same day")
+        try BackgroundCheckAgent.setEnabled(true)
+        try expect(BackgroundCheckAgent.status == .notRegistered, "the flow test registered the launch agent")
+        say("flow: note background-check: quick \(quick), Projects grew by \(grown) bytes")
     }
 
     private func cloudBackupScenario() async throws {

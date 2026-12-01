@@ -1260,3 +1260,21 @@
 "Watched Folders" = "Thư mục theo dõi";
 "Stop Watching This Folder" = "Ngừng theo dõi thư mục này";
 "Watch This Folder" = "Theo dõi thư mục này";
+
+/* Background checks: a launch agent that checks folders while RoomyDisk is closed */
+"Check in the background" = "Kiểm tra ở chế độ nền";
+"Checks the last folder you scanned now and then, with low priority, and sends the alerts you set." = "Thỉnh thoảng kiểm tra thư mục bạn quét gần nhất, với độ ưu tiên thấp, và gửi các cảnh báo bạn đã đặt.";
+"Every day" = "Mỗi ngày";
+"Every week" = "Mỗi tuần";
+"How often" = "Tần suất";
+"Open Login Items…" = "Mở Mục đăng nhập…";
+"The background check is on. It is listed under Login Items in System Settings." = "Kiểm tra nền đang bật. Mục này có trong Mục đăng nhập của Cài đặt Hệ thống.";
+"Allow the background check under Login Items in System Settings to finish turning it on." = "Hãy cho phép kiểm tra nền trong Mục đăng nhập của Cài đặt Hệ thống để hoàn tất việc bật.";
+"This copy of RoomyDisk has no background check to turn on. Install RoomyDisk again and try once more." = "Bản RoomyDisk này không có kiểm tra nền để bật. Hãy cài lại RoomyDisk rồi thử lại.";
+"The background check is off." = "Kiểm tra nền đang tắt.";
+"Last background check" = "Lần kiểm tra nền gần nhất";
+"Not yet" = "Chưa có";
+"RoomyDisk could not change background checks: %@" = "RoomyDisk không thể thay đổi kiểm tra nền: %@";
+"History kept" = "Lịch sử đang giữ";
+"Background checks" = "Kiểm tra nền";
+"RoomyDisk can check the last folder you scanned while you are away, so growth alerts arrive without opening the app. It runs with low priority and removes nothing. You can also turn it off in System Settings, under General, then Login Items." = "RoomyDisk có thể kiểm tra thư mục bạn quét gần nhất khi bạn đi vắng, để cảnh báo tăng trưởng đến mà không cần mở ứng dụng. Ứng dụng chạy với độ ưu tiên thấp và không xóa gì. Bạn cũng có thể tắt trong Cài đặt Hệ thống, mục Chung, rồi Mục đăng nhập.";

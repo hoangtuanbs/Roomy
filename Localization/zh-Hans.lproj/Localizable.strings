@@ -1260,3 +1260,21 @@
 "Watched Folders" = "监视的文件夹";
 "Stop Watching This Folder" = "停止监视此文件夹";
 "Watch This Folder" = "监视此文件夹";
+
+/* Background checks: a launch agent that checks folders while RoomyDisk is closed */
+"Check in the background" = "在后台检查";
+"Checks the last folder you scanned now and then, with low priority, and sends the alerts you set." = "以低优先级定期检查你最近扫描的文件夹，并发送你设置的提醒。";
+"Every day" = "每天";
+"Every week" = "每周";
+"How often" = "频率";
+"Open Login Items…" = "打开登录项…";
+"The background check is on. It is listed under Login Items in System Settings." = "后台检查已开启。它列在“系统设置”的“登录项”中。";
+"Allow the background check under Login Items in System Settings to finish turning it on." = "请在“系统设置”的“登录项”中允许后台检查，以完成开启。";
+"This copy of RoomyDisk has no background check to turn on. Install RoomyDisk again and try once more." = "这个版本的 RoomyDisk 没有可开启的后台检查。请重新安装 RoomyDisk 后再试一次。";
+"The background check is off." = "后台检查已关闭。";
+"Last background check" = "上次后台检查";
+"Not yet" = "尚未进行";
+"RoomyDisk could not change background checks: %@" = "RoomyDisk 无法更改后台检查：%@";
+"History kept" = "已保存的历史记录";
+"Background checks" = "后台检查";
+"RoomyDisk can check the last folder you scanned while you are away, so growth alerts arrive without opening the app. It runs with low priority and removes nothing. You can also turn it off in System Settings, under General, then Login Items." = "你离开时，RoomyDisk 可以检查你最近扫描的文件夹，这样不打开应用也能收到增长提醒。它以低优先级运行，且不会删除任何内容。你也可以在“系统设置”的“通用”→“登录项”中关闭它。";
