@@ -99,6 +99,8 @@ public struct DiskScanner: Sendable {
         let journalID = ChangeJournal.currentEventID()
         let volumeKey = VolumeInfo.mountKey(forPath: root)
         guard let probe = await Self.probeRoot(root, volumeKey: volumeKey, options: options) else {
+            // Nil also means the task was cancelled before the look began: that is a cancellation, not a stalled disk.
+            try Task.checkCancellation()
             throw ScanError.notResponding(root)
         }
         guard let rootEntry = probe.entry else { throw ScanError.notFound(root) }

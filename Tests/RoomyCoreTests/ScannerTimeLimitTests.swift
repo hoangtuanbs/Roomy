@@ -154,6 +154,17 @@ final class ScannerTimeLimitTests: XCTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(start), 5, "The root's look is given up on at its deadline")
     }
 
+    func testACancelledScanReportsCancellationNotAStalledDisk() async {
+        let task = Task { try await DiskScanner(options: options(reader(rootStalls: true))).scan(root: root) }
+        task.cancel()
+        do {
+            _ = try await task.value
+            XCTFail("A cancelled scan should not finish")
+        } catch {
+            XCTAssertTrue(error is CancellationError, "\(error)")
+        }
+    }
+
     func testAVolumeWithAStuckReadGivesUpAtOnce() async throws {
         // The first scan leaves the stalled folder's read running. A second scan of the same volume must not start
         // any read there: it reports that the volume is not answering straight away.
