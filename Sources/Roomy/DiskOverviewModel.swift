@@ -181,9 +181,9 @@ final class RehearsalReleaser: PurgeableSpaceReleaser, @unchecked Sendable {
     }
 
     func release(mountPoint: String, bytes: Int64) async throws {
-        lock.lock()
-        requests += 1
-        freed = amount
-        lock.unlock()
+        lock.withLock {
+            requests += 1
+            freed = amount
+        }
     }
 }
