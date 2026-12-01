@@ -45,6 +45,15 @@ public struct CloneInfo: Sendable, Equatable {
     }
 }
 
+/// How a scan ended.
+public enum ScanCompletion: Sendable, Equatable {
+    /// Every folder was read.
+    case complete
+    /// The volume stopped answering (several folders in a row did not respond in time), so the scan stopped early.
+    /// What was read before is kept; the rest of the volume is not in the tree.
+    case volumeNotResponding
+}
+
 /// Scan result as parallel arrays. Node 0 is the root; a child always has a larger index than its parent.
 public final class ScanTree: @unchecked Sendable {
     public typealias Index = Int32
@@ -67,8 +76,18 @@ public final class ScanTree: @unchecked Sendable {
     public internal(set) var journalID: UInt64 = 0
     /// The disk the scan was made on.
     public internal(set) var volumeID = ""
+    /// How the scan ended. `.volumeNotResponding` when a network volume stopped answering and the scan stopped early.
+    public internal(set) var completion: ScanCompletion = .complete
+    /// Folders whose read did not answer in time (a slow or offline network share). They count 0 bytes and their
+    /// contents are not in the tree. Not kept when a scan is saved to the cache, so a restored scan shows them as empty.
+    public private(set) var unansweredFolders: Set<Index> = []
 
     public var count: Int { names.count }
+
+    /// True when the folder `i` did not answer in time, so it was not read.
+    public func isUnanswered(_ i: Index) -> Bool {
+        unansweredFolders.contains(i) && !flags[Int(i)].contains(.removed)
+    }
 
     init(rootPath: String, size: Int64, modified: Int64) {
         self.rootPath = rootPath
@@ -88,6 +107,10 @@ public final class ScanTree: @unchecked Sendable {
         children.append([])
         if parent >= 0 { children[Int(parent)].append(index) }
         return index
+    }
+
+    func markUnanswered(_ index: Index) {
+        unansweredFolders.insert(index)
     }
 
     func insertFlags(_ newFlags: NodeFlags, at index: Index) {
