@@ -87,6 +87,16 @@ enum ScreenTour {
             backup.minimumBytesOverride = nil
             backup.now = { Date() }
 
+            // Developer Space on the same sample folder. The tools this runner may not have show as calm rows, and
+            // nothing is ticked or removed.
+            try? await Task.sleep(for: .seconds(1))
+            model.openDeveloperSpace()
+            await waitWhile({ model.developerSpace.isBusy }, limit: 60)
+            print("tour: developer space found \(model.developerSpace.projects.count) old projects")
+            await shot("24-developer-space", wait: 2.5)
+            model.showDeveloperSpace = false
+            model.developerSpace.scanTree = nil
+
             try? await Task.sleep(for: .seconds(1))
             model.openDiskHealth()
             await waitWhile({ model.diskHealth.isBusy }, limit: 40)

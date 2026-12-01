@@ -135,6 +135,8 @@ final class AppModel {
     var showCloudSpace = false
     let cloudBackup = CloudBackupModel()
     var showCloudBackup = false
+    let developerSpace = DeveloperSpaceModel()
+    var showDeveloperSpace = false
     /// What each disk reports about its own health, shown in Disk Health and as dots in the menu bar.
     let diskHealth = DiskHealthModel()
     var showDiskHealth = false
@@ -712,7 +714,7 @@ final class AppModel {
 
     private var anySheetOpen: Bool {
         showReview || showCompress || showSmartClean || showDuplicates || showUninstaller || showSpaceHunters
-            || showCloudSpace || showCloudBackup || showDiskHealth || showHistory || showExplain || showOnboarding
+            || showCloudSpace || showCloudBackup || showDeveloperSpace || showDiskHealth || showHistory || showExplain || showOnboarding
             || showWhatsNew
     }
 
@@ -946,6 +948,14 @@ final class AppModel {
     func openCloudBackup() {
         showCloudBackup = true
         if !cloudBackup.isBusy { cloudBackup.find() }
+    }
+
+    /// Opens Developer Space and looks at every section again, unless a look or a clean is running. The projects are
+    /// searched in the current scan when there is one.
+    func openDeveloperSpace() {
+        showDeveloperSpace = true
+        developerSpace.scanTree = tree
+        if !developerSpace.isBusy { developerSpace.find() }
     }
 
     /// Opens Disk Health and reads the disks again, unless a read is already running.

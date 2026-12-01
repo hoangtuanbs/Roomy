@@ -134,6 +134,14 @@ extension LinearGradient {
     )
 }
 
+/// The plum-to-rose gradient used for Developer Space.
+extension LinearGradient {
+    static let developerSpace = LinearGradient(
+        colors: [Color(red: 0.70, green: 0.36, blue: 0.86), Color(red: 0.94, green: 0.45, blue: 0.60)],
+        startPoint: .topLeading, endPoint: .bottomTrailing
+    )
+}
+
 /// A byte count that counts up or down to its new value when it changes inside an animation.
 struct CountingBytes: View, Animatable {
     var value: Double

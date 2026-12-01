@@ -30,6 +30,41 @@ enum AppEnvironment {
     static let cloudBackupManifest: BackupManifest = flowSandbox.map {
         BackupManifest(fileURL: URL(fileURLWithPath: $0 + "/state/cloud-backup.json"))
     } ?? .standard
+    /// Runs Docker, Xcode and Homebrew for Developer Space. The flow test answers from a made-up setup (see
+    /// `flowToolRunner`), so no real tool runs there.
+    static let toolRunner: any ToolRunning = flowToolRunner ?? SystemToolRunner()
+    /// The fake tools of the flow test, with the replies it expects. Nil in normal use.
+    static let flowToolRunner: FakeToolRunner? = flowSandbox == nil ? nil : FakeToolRunner(replies: [
+        "docker system df --format {{json .}}": FakeToolRunner.reply("""
+            {"Type":"Images","TotalCount":"5","Active":"2","Size":"3.2GB","Reclaimable":"2.1GB (65%)"}
+            {"Type":"Containers","TotalCount":"3","Active":"1","Size":"120MB","Reclaimable":"80MB (66%)"}
+            {"Type":"Local Volumes","TotalCount":"4","Active":"2","Size":"900MB","Reclaimable":"450MB (50%)"}
+            {"Type":"Build Cache","TotalCount":"22","Active":"0","Size":"1.4GB","Reclaimable":"1.4GB"}
+            """),
+        "docker image prune -a -f": FakeToolRunner.reply("Deleted Images:\n\nTotal reclaimed space: 2.1GB\n"),
+        "xcrun --find simctl": FakeToolRunner.reply("/Applications/Xcode.app/Contents/Developer/usr/bin/simctl\n"),
+        "xcrun simctl list devices unavailable -j": FakeToolRunner.reply("""
+            {"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-17-0":[{"name":"iPhone 14","udid":"0F1E2D3C-FLOW-0001","isAvailable":false}]}}
+            """),
+        "xcrun simctl runtime list -j": FakeToolRunner.reply("{}"),
+        "brew cleanup --prune=all --dry-run": FakeToolRunner.reply("""
+            Would remove: /Users/flow/Library/Caches/Homebrew/downloads/old-tool--1.2.tar.gz (1 files, 46.5MB)
+            ==> This operation would free approximately 46.5MB of disk space.
+            """),
+    ])
+    /// Checks for the tools' installed files in the flow test: only the fake tools' paths exist there.
+    static let flowToolPaths: Set<String> = [
+        "/usr/bin/xcrun", "/Library/Developer/CommandLineTools", "/usr/local/bin/docker", "/opt/homebrew/bin/brew",
+    ]
+    /// Whether a command-line tool is installed; the flow test reports only its fake tools as installed.
+    static let toolExists: @Sendable (String) -> Bool = { path in
+        flowSandbox == nil ? ToolLocator.defaultExists(path) : flowToolPaths.contains(path)
+    }
+    /// Whether a file or folder exists, for the developer tools' folders. The flow test knows only its fake ones.
+    static let pathExists: @Sendable (String) -> Bool = { path in
+        flowSandbox == nil ? FileManager.default.fileExists(atPath: path) : flowToolPaths.contains(path)
+    }
+
     /// Where the Uninstaller looks for apps; nil for the usual app folders.
     static let appFolders: [String]? = flowSandbox.map { _ in [home + "/Applications"] }
 

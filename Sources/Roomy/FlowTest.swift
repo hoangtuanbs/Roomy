@@ -90,6 +90,7 @@ final class FlowTest {
         await run("cloud-space") { try await self.cloudSpaceScenario() }
         await run("google-drive") { try await self.googleDriveScenario() }
         await run("cloud-backup") { try await self.cloudBackupScenario() }
+        await run("developer-space") { try await self.developerSpaceScenario() }
         await run("automatic-check") { try await self.automaticCheckScenario() }
         await run("quick-clean") { try await self.quickCleanScenario() }
         await run("shortcuts") { try await self.shortcutsScenario() }
@@ -358,6 +359,7 @@ final class FlowTest {
         model.showSpaceHunters = false
         model.showCloudSpace = false
         model.showCloudBackup = false
+        model.showDeveloperSpace = false
         model.showDiskHealth = false
         model.showHistory = false
         model.showExplain = false
@@ -1258,6 +1260,91 @@ final class FlowTest {
         backup.tab = .review
         backup.minimumSize = .standard
         backup.cancel()
+    }
+
+    /// Developer Space: the old project's build folder is ticked and the recent project is not listed; the virtual machine
+    /// is listed but not ticked. Docker, Xcode and Homebrew answer from the fake tools, so no real tool runs. Cleaning
+    /// moves the ticked build folder to the Trash and asks Docker for its unused images, and nothing else.
+    private func developerSpaceScenario() async throws {
+        let space = model.developerSpace
+        let runner = AppEnvironment.flowToolRunner
+        let oldProject = home + "/Projects/oldsite"
+        let recentProject = home + "/Projects/recent"
+        let machine = home + "/Parallels/Test.pvm"
+        try write("Projects/oldsite/package.json", bytes: 300, fill: 21)
+        try write("Projects/oldsite/node_modules/left-pad/index.js", bytes: 3_000_000, fill: 22)
+        try write("Projects/oldsite/node_modules/left-pad/readme.md", bytes: 4_000, fill: 23)
+        try age(oldProject, days: 200)
+        try write("Projects/recent/package.json", bytes: 300, fill: 24)
+        try write("Projects/recent/node_modules/left-pad/index.js", bytes: 2_000_000, fill: 25)
+        try write("Parallels/Test.pvm/disk.hdd", bytes: 1_500_000, fill: 26)
+        try age(machine, days: 240)
+        defer {
+            // The recent project is the test's own; it is removed so the sandbox stays small.
+            try? FileManager.default.removeItem(atPath: recentProject)
+            space.rootsOverride = nil
+        }
+        try expect(runner != nil, "the flow test has no fake tools")
+
+        space.rootsOverride = [home + "/Projects"]
+        model.openDeveloperSpace()
+        try await expectSheet("Developer Space")
+        try await waitUntil("the sections to load", limit: 60) { space.loading.isEmpty }
+        try expect(space.projects.map(\.path) == [oldProject], "the projects are \(space.projects.map(\.path))")
+        guard let project = space.projects.first, let modules = project.outputs.first(where: { $0.kind == .nodeModules }) else {
+            throw Failure("node_modules is not listed")
+        }
+        try expect(project.markers == [.node], "the markers are \(project.markers)")
+        try expect(space.selectedOutputs == [modules.path], "ticked: \(space.selectedOutputs)")
+
+        guard case .ready(let usage)? = space.docker else { throw Failure("Docker is \(String(describing: space.docker))") }
+        try expect(usage.row(.images)?.reclaimable == 2_100_000_000 && usage.row(.buildCache)?.totalCount == 22,
+                   "Docker rows are \(usage.rows)")
+        try expect(space.selectedDocker == [.unusedImages, .stoppedContainers, .buildCache], "ticked Docker: \(space.selectedDocker)")
+        guard case .ready(let devices)? = space.unavailable, devices.count == 1 else {
+            throw Failure("simulators are \(String(describing: space.unavailable))")
+        }
+        try expect(!space.removeUnavailable, "the unavailable simulators are ticked")
+        guard case .ready(let brew)? = space.homebrew, brew.items.count == 1 else {
+            throw Failure("Homebrew is \(String(describing: space.homebrew))")
+        }
+        try expect(space.machines.map(\.path) == [machine], "the machines are \(space.machines.map(\.path))")
+        try expect(space.selectedMachines.isEmpty, "a virtual machine is ticked")
+
+        // The choices for the run: the build folder and Docker's unused images only.
+        space.selectedDocker = [.unusedImages]
+        try expect(space.selectedCount == 2, "\(space.selectedCount) items are ticked")
+        space.askToClean()
+        try expect(space.isConfirming, "the confirmation did not open")
+        space.clean()
+        try await waitUntil("the clean", limit: 60) { space.cleanPhase == .done }
+        guard let report = space.trashReport else { throw Failure("the clean left no report") }
+        try expect(report.results.map(\.path) == [modules.path], "the Trash got \(report.results.map(\.path))")
+        try checkTrashed(report.results)
+        try expect(space.freedBytes >= 2_100_000_000, "freed \(space.freedBytes)")
+        try expect(space.failures.isEmpty, "the clean said \(space.failures)")
+        try expect(exists(recentProject + "/node_modules") && exists(machine), "something else was moved")
+
+        let calls = runner?.calls.map(\.key) ?? []
+        try expect(calls.contains("docker image prune -a -f"), "the Docker images were not pruned: \(calls)")
+        let others = calls.filter { call in
+            call.hasPrefix("docker ") && !call.hasPrefix("docker system df") && call != "docker image prune -a -f"
+                || call.hasPrefix("xcrun simctl delete") || call.hasPrefix("xcrun simctl runtime delete")
+                || call.hasPrefix("brew cleanup --prune=all") && !call.hasSuffix("--dry-run")
+        }
+        try expect(others.isEmpty, "other commands ran: \(others)")
+        space.showList()
+        try await waitUntil("the sections to load again", limit: 60) { space.loading.isEmpty }
+        try expect(space.projects.isEmpty, "the cleaned project is still listed")
+    }
+
+    /// Sets the files and folders under `path` to be `days` old, so they count as untouched.
+    private func age(_ path: String, days: Double) throws {
+        let date = Date().addingTimeInterval(-days * 86_400)
+        let fm = FileManager.default
+        for item in [path] + (fm.subpaths(atPath: path) ?? []).map({ path + "/" + $0 }) {
+            try fm.setAttributes([.modificationDate: date], ofItemAtPath: item)
+        }
     }
 
     /// The background check measures the junk and keeps its summary in the test's settings.
