@@ -157,9 +157,10 @@ final class JunkFinderTests: XCTestCase {
         let found = byID(await finder().find())
 
         let packages = try XCTUnwrap(found["packageCaches"])
-        XCTAssertEqual(packages.items.count, 8)
-        XCTAssertEqual(Set(packages.items.map(\.name)), ["Go build", "Go modules", "Bun", "Composer", "Deno", "Cargo git", "conda"])
-        XCTAssertEqual(packages.items.filter { $0.name == "conda" }.count, 2)
+        // Conda's pkgs folders are linked into environments, so they are never offered here.
+        XCTAssertEqual(packages.items.count, 6)
+        XCTAssertEqual(Set(packages.items.map(\.name)), ["Go build", "Go modules", "Bun", "Composer", "Deno", "Cargo git"])
+        XCTAssertFalse(packages.items.contains { $0.path.contains("/pkgs/") }, "conda pkgs must not be offered")
         XCTAssertTrue(packages.explanation.contains("package managers"))
 
         // The Go, Composer and Deno caches live in Library/Caches, but belong with the package managers.

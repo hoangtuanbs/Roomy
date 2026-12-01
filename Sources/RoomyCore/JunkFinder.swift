@@ -73,6 +73,7 @@ public struct JunkFinder: Sendable {
     ]
 
     /// Package manager downloads, by the folder they live in under home. Each is only listed when it exists.
+    /// Conda's `pkgs` folders are left out: environments are hard or soft links into them, so only `conda clean` is safe.
     static let packageCaches: [(path: String, name: String)] = [
         (".npm/_cacache", "npm"),
         ("Library/Caches/Yarn", "Yarn"),
@@ -88,10 +89,6 @@ public struct JunkFinder: Sendable {
         (".bun/install/cache", "Bun"),
         ("Library/Caches/composer", "Composer"),
         ("Library/Caches/deno", "Deno"),
-        ("miniconda3/pkgs", "conda"),
-        ("anaconda3/pkgs", "conda"),
-        ("miniforge3/pkgs", "conda"),
-        (".conda/pkgs", "conda"),
     ]
 
     static let installerExtensions: Set<String> = ["dmg", "pkg", "mpkg"]
