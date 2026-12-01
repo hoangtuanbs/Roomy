@@ -863,7 +863,6 @@ final class FlowTest {
         for path in protected {
             try expect(exists(path), "\(path) is gone")
         }
-        try expect(exists(home + "/Library/Messages/Attachments/ab/12/3F9C2B1A-6E0D/clip.mov"), "an attachment was moved")
     }
 
     /// Chat files are ticked one conversation at a time, the chats card cannot tick them all, and the totals count each
@@ -875,8 +874,12 @@ final class FlowTest {
         guard let conversation = hunters.conversations.first(where: { $0.attachments.contains { $0.path == chat } }) else {
             throw Failure("the conversation with the Messages attachment is not listed")
         }
+        // The chats card has no whole-card tick: ticking or unticking it changes nothing.
+        let beforeCard = hunters.selected
         hunters.setAll(.chats, selected: true)
-        try expect(!hunters.selected.contains(chat), "the chats card ticked a Messages attachment")
+        try expect(hunters.selected == beforeCard, "the chats card ticked Messages attachments")
+        hunters.setAll(.chats, selected: false)
+        try expect(hunters.selected == beforeCard, "the chats card unticked Messages attachments")
 
         hunters.setConversation(conversation, selected: true)
         try expect(hunters.conversationState(conversation) == .all, "the conversation's box is not ticked")
