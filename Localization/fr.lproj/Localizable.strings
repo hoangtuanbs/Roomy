@@ -482,7 +482,7 @@
 "Device support files" = "Fichiers de prise en charge des appareils";
 "Disk images and installer packages in Downloads that are more than 30 days old. Once an app is installed, you rarely need its installer again." = "Images disque et paquets d’installation dans Téléchargements, datant de plus de 30 jours. Une fois une app installée, son programme d’installation sert rarement.";
 "Double-click to preview" = "Double-cliquer pour prévisualiser";
-"Downloads that npm, Yarn, pnpm, pip, Homebrew, CocoaPods, Gradle and Cargo keep so they can install packages again without downloading them. They download what they need on the next install." = "Téléchargements que npm, Yarn, pnpm, pip, Homebrew, CocoaPods, Gradle et Cargo conservent pour réinstaller des paquets sans les retélécharger. Ils téléchargent ce dont ils ont besoin lors de la prochaine installation.";
+"Downloads that package managers such as npm, pip, Homebrew, Cargo and Go keep so they can install packages again without downloading them. They download what they need on the next install." = "Téléchargements que des gestionnaires de paquets comme npm, pip, Homebrew, Cargo et Go conservent pour réinstaller des paquets sans les télécharger à nouveau. Ils téléchargent ce dont ils ont besoin à la prochaine installation.";
 "Every 6 hours" = "Toutes les 6 heures";
 "Every hour" = "Toutes les heures";
 "Everything in Downloads was used in the last 90 days." = "Tout ce qui se trouve dans Téléchargements a été utilisé ces 90 derniers jours.";
@@ -1062,3 +1062,6 @@
 /* Duplicates: the labels VoiceOver reads for each group and its selection */
 "%@, %lld copies, %@ each" = "%@, %lld copies, %@ chacune";
 "%@ of %@ can be freed" = "%@ sur %@ peuvent être libérés";
+
+/* Developer Space: old projects and virtual machines */
+"Docker Desktop keeps its disk here. Shrink or reset it in Docker Desktop instead of removing it here." = "Docker Desktop garde ici son disque. Réduisez-le ou réinitialisez-le dans Docker Desktop plutôt que de le supprimer ici.";

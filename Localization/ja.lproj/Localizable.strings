@@ -482,7 +482,7 @@
 "Device support files" = "デバイスサポートファイル";
 "Disk images and installer packages in Downloads that are more than 30 days old. Once an app is installed, you rarely need its installer again." = "ダウンロードフォルダにある 30 日より古いディスクイメージとインストーラパッケージ。App をインストールした後は、インストーラを使うことはほとんどありません。";
 "Double-click to preview" = "ダブルクリックしてプレビュー";
-"Downloads that npm, Yarn, pnpm, pip, Homebrew, CocoaPods, Gradle and Cargo keep so they can install packages again without downloading them. They download what they need on the next install." = "npm、Yarn、pnpm、pip、Homebrew、CocoaPods、Gradle、Cargo が、パッケージを再ダウンロードせずに再インストールできるよう保存しているダウンロード。次回のインストール時に必要なものを取得します。";
+"Downloads that package managers such as npm, pip, Homebrew, Cargo and Go keep so they can install packages again without downloading them. They download what they need on the next install." = "npm、pip、Homebrew、Cargo、Go などのパッケージマネージャが、ダウンロードせずにパッケージを再インストールできるように保存しているダウンロードです。次回のインストール時に必要なものをダウンロードし直します。";
 "Every 6 hours" = "6 時間ごと";
 "Every hour" = "1 時間ごと";
 "Everything in Downloads was used in the last 90 days." = "ダウンロードフォルダの中身はすべて、過去 90 日以内に使用されています。";
@@ -1062,3 +1062,6 @@
 /* Duplicates: the labels VoiceOver reads for each group and its selection */
 "%@, %lld copies, %@ each" = "%@、コピー %lld 件、それぞれ %@";
 "%@ of %@ can be freed" = "%@（全 %@ のうち）を解放できます";
+
+/* Developer Space: old projects and virtual machines */
+"Docker Desktop keeps its disk here. Shrink or reset it in Docker Desktop instead of removing it here." = "Docker Desktop のディスクはここにあります。ここで削除せず、Docker Desktop で縮小またはリセットしてください。";

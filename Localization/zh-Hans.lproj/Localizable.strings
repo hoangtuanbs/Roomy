@@ -482,7 +482,7 @@
 "Device support files" = "设备支持文件";
 "Disk images and installer packages in Downloads that are more than 30 days old. Once an app is installed, you rarely need its installer again." = "下载项中超过 30 天的磁盘映像和安装包。App 安装后，你很少需要再用其安装程序。";
 "Double-click to preview" = "双击以预览";
-"Downloads that npm, Yarn, pnpm, pip, Homebrew, CocoaPods, Gradle and Cargo keep so they can install packages again without downloading them. They download what they need on the next install." = "npm、Yarn、pnpm、pip、Homebrew、CocoaPods、Gradle 和 Cargo 保存的下载项，以便无需重新下载即可再次安装软件包。下次安装时它们会下载所需内容。";
+"Downloads that package managers such as npm, pip, Homebrew, Cargo and Go keep so they can install packages again without downloading them. They download what they need on the next install." = "npm、pip、Homebrew、Cargo 和 Go 等包管理器保存的下载内容，使其无需重新下载即可再次安装软件包。下次安装时，它们会按需下载。";
 "Every 6 hours" = "每 6 小时";
 "Every hour" = "每小时";
 "Everything in Downloads was used in the last 90 days." = "下载文件夹中的所有内容都在过去 90 天内使用过。";
@@ -1062,3 +1062,6 @@
 /* Duplicates: the labels VoiceOver reads for each group and its selection */
 "%@, %lld copies, %@ each" = "%@，%lld 份副本，每份 %@";
 "%@ of %@ can be freed" = "可释放 %@（共 %@）";
+
+/* Developer Space: old projects and virtual machines */
+"Docker Desktop keeps its disk here. Shrink or reset it in Docker Desktop instead of removing it here." = "Docker Desktop 将其磁盘保存在这里。请在 Docker Desktop 中缩小或重置，而不是在这里删除。";

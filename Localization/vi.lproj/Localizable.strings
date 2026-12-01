@@ -482,7 +482,7 @@
 "Device support files" = "Tệp hỗ trợ thiết bị";
 "Disk images and installer packages in Downloads that are more than 30 days old. Once an app is installed, you rarely need its installer again." = "Ảnh đĩa và gói cài đặt trong Tải xuống đã hơn 30 ngày. Sau khi ứng dụng đã được cài, bạn hiếm khi cần lại gói cài đặt.";
 "Double-click to preview" = "Nhấp đúp để xem trước";
-"Downloads that npm, Yarn, pnpm, pip, Homebrew, CocoaPods, Gradle and Cargo keep so they can install packages again without downloading them. They download what they need on the next install." = "Các bản tải xuống mà npm, Yarn, pnpm, pip, Homebrew, CocoaPods, Gradle và Cargo giữ lại để cài gói mà không cần tải lại. Chúng sẽ tải những gì cần khi cài lần sau.";
+"Downloads that package managers such as npm, pip, Homebrew, Cargo and Go keep so they can install packages again without downloading them. They download what they need on the next install." = "Các tệp tải về mà trình quản lý gói như npm, pip, Homebrew, Cargo và Go giữ lại để cài lại gói mà không cần tải lại. Lần cài sau, chúng sẽ tải những gì cần.";
 "Every 6 hours" = "Mỗi 6 giờ";
 "Every hour" = "Mỗi giờ";
 "Everything in Downloads was used in the last 90 days." = "Mọi thứ trong Tải xuống đều đã được dùng trong 90 ngày qua.";
@@ -1062,3 +1062,6 @@
 /* Duplicates: the labels VoiceOver reads for each group and its selection */
 "%@, %lld copies, %@ each" = "%@, %lld bản sao, mỗi bản %@";
 "%@ of %@ can be freed" = "%@ trên %@ có thể được giải phóng";
+
+/* Developer Space: old projects and virtual machines */
+"Docker Desktop keeps its disk here. Shrink or reset it in Docker Desktop instead of removing it here." = "Docker Desktop lưu đĩa của nó ở đây. Hãy thu nhỏ hoặc đặt lại trong Docker Desktop thay vì xóa tại đây.";
