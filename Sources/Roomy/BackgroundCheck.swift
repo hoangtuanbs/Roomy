@@ -71,7 +71,7 @@ enum BackgroundChecker {
         let alerts = await GrowthAlertChecker.record(FolderSizes(tree: tree, date: now), in: history)
         try? cache.save(tree.snapshot(scannedAt: now))
         if let free = DiskSpace.read(forPath: "/", scanned: 0)?.availableForImportantUsage {
-            await MainActor.run { LowSpaceNotifier.checkStartupDisk(free: free) }
+            await LowSpaceNotifier.checkStartupDisk(free: free)
         }
         AppEnvironment.defaults.set(now.timeIntervalSince1970, forKey: BackgroundCheckSettings.lastCheckKey)
         return .checked(quick: outcome.quick, alerts: alerts)

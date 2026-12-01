@@ -13,7 +13,9 @@ enum LowSpaceNotifier {
     /// Clicking this one opens Smart Clean.
     nonisolated static let reclaimableIdentifier = "reclaimable"
 
-    static func checkStartupDisk(free: Int64) {
+    /// Posts the low-space notice when the startup disk is below the threshold and none was posted today. Returns once
+    /// the notice is handed to the system, so a process that exits right after (the background check) still sends it.
+    static func checkStartupDisk(free: Int64) async {
         let defaults = AppEnvironment.defaults
         guard defaults.object(forKey: enabledKey) as? Bool ?? true else { return }
         let gigabytes = defaults.object(forKey: thresholdKey) as? Int ?? 10
@@ -21,7 +23,7 @@ enum LowSpaceNotifier {
         let now = Date()
         guard LowSpaceAlert.shouldAlert(free: free, threshold: Int64(gigabytes) * 1_000_000_000,
                                         lastAlert: last, now: now) else { return }
-        Task { await LowSpaceNotifier.post(free: free, at: now) }
+        await post(free: free, at: now)
     }
 
     /// Asks for permission to send notifications when it has not been asked yet.

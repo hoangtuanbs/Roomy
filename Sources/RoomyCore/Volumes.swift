@@ -119,10 +119,14 @@ public struct VolumeLister: Sendable {
     /// How long a network volume may take to answer before it is shown as not responding.
     public var responseTimeout: TimeInterval
     public var source: any VolumeSource
+    /// Reads that passed their deadline, per volume. A volume with one still running is not asked again until it returns.
+    public var stuckReads: StuckReads
 
-    public init(source: any VolumeSource = SystemVolumeSource(), responseTimeout: TimeInterval = 3) {
+    public init(source: any VolumeSource = SystemVolumeSource(), responseTimeout: TimeInterval = 3,
+                stuckReads: StuckReads = .shared) {
         self.source = source
         self.responseTimeout = responseTimeout
+        self.stuckReads = stuckReads
     }
 
     /// The volumes, startup disk first. Runs the blocking work on a background queue.
@@ -147,7 +151,9 @@ public struct VolumeLister: Sendable {
             } else {
                 // A read from a share that is offline can take minutes, so it gets a deadline of its own.
                 let source = self.source, path = record.path
-                let read = TimeLimit.run(seconds: responseTimeout) { Reading(properties: source.properties(ofVolumeAt: path)) }
+                let read = TimeLimit.run(seconds: responseTimeout, stuck: stuckReads, volume: record.path) {
+                    Reading(properties: source.properties(ofVolumeAt: path))
+                }
                 properties = read?.properties
                 responding = read != nil
             }

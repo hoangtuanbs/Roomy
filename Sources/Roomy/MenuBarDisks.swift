@@ -32,36 +32,28 @@ final class MenuBarDiskModel {
         }
     }
 
-    /// Reads the disks again off the main thread, so a share that does not answer cannot stall the menu bar.
-    /// Bars move with a spring unless Reduce Motion is on.
+    /// Reads the disks again, so a share that does not answer cannot stall the menu bar. Bars move with a spring
+    /// unless Reduce Motion is on.
     func refresh() {
         Task {
-            let fresh = await Task.detached(priority: .utility) { Self.readDisks() }.value
+            let fresh = await Self.readDisks()
             withAnimation(Motion.spring.unless(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)) { disks = fresh }
             if let startup = fresh.first(where: \.isStartup) {
-                LowSpaceNotifier.checkStartupDisk(free: startup.space.availableForImportantUsage)
+                await LowSpaceNotifier.checkStartupDisk(free: startup.space.availableForImportantUsage)
             }
         }
     }
 
-    /// The startup disk first, then the external disks mounted under /Volumes.
-    nonisolated static func readDisks() -> [MenuBarDisk] {
-        var result: [MenuBarDisk] = []
-        if let space = DiskSpace.read(forPath: "/", scanned: 0) {
-            result.append(MenuBarDisk(path: "/", name: volumeName(URL(fileURLWithPath: "/")) ?? String(localized: "Startup disk"),
-                                      isStartup: true, space: space))
-        }
-        let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: [.volumeNameKey],
-                                                         options: [.skipHiddenVolumes]) ?? []
-        for url in urls where url.path.hasPrefix("/Volumes/") {
-            guard let space = DiskSpace.read(forPath: url.path, scanned: 0) else { continue }
-            result.append(MenuBarDisk(path: url.path, name: volumeName(url) ?? url.lastPathComponent,
-                                      isStartup: false, space: space))
-        }
-        return result
-    }
-
-    private nonisolated static func volumeName(_ url: URL) -> String? {
-        try? url.resourceValues(forKeys: [.volumeNameKey]).volumeName
+    /// The startup disk first, then the drives mounted under /Volumes that answer. Reads them through the same lister
+    /// as the sidebar, so the flow test sees the made-up drives and a share that does not answer is left out.
+    nonisolated static func readDisks() async -> [MenuBarDisk] {
+        let volumes = await AppEnvironment.volumeLister.list()
+        return volumes
+            .filter { $0.isResponding && ($0.kind == .startup || $0.path.hasPrefix("/Volumes/")) }
+            .map { volume in
+                MenuBarDisk(path: volume.path, name: volume.name, isStartup: volume.kind == .startup,
+                            space: DiskSpace(total: volume.totalBytes, available: volume.freeBytes,
+                                             availableForImportantUsage: volume.freeBytes, scanned: 0))
+            }
     }
 }

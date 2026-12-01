@@ -131,3 +131,54 @@ final class VolumesTests: XCTestCase {
         XCTAssertGreaterThan(volumes.first?.totalBytes ?? 0, 0)
     }
 }
+
+/// A volume source that counts the reads of a drive's details. The first read takes `stall` seconds; later ones are quick.
+private final class SlowCountingSource: VolumeSource, @unchecked Sendable {
+    let records: [MountRecord]
+    let stall: TimeInterval
+    private let lock = NSLock()
+    private var reads = 0
+
+    init(records: [MountRecord], stall: TimeInterval) {
+        self.records = records
+        self.stall = stall
+    }
+
+    var count: Int { lock.lock(); defer { lock.unlock() }; return reads }
+
+    func mounts() -> [MountRecord] { records }
+
+    func properties(ofVolumeAt path: String) -> VolumeProperties? {
+        lock.lock()
+        reads += 1
+        let first = reads == 1
+        lock.unlock()
+        if first { Thread.sleep(forTimeInterval: stall) }
+        return VolumeProperties(name: "Share")
+    }
+}
+
+extension VolumesTests {
+    func testAShareWithAStuckReadIsNotAskedAgainUntilItReturns() {
+        let source = SlowCountingSource(records: [MountRecord(path: "/Volumes/Share", fileSystem: "smbfs", isLocal: false)],
+                                        stall: 0.8)
+        let stuck = StuckReads()
+        let lister = VolumeLister(source: source, responseTimeout: 0.2, stuckReads: stuck)
+
+        XCTAssertEqual(lister.listNow().first?.isResponding, false)
+        XCTAssertEqual(source.count, 1)
+        XCTAssertEqual(stuck.count("/Volumes/Share"), 1, "The read that did not answer is still running")
+
+        // While it runs, the share is shown as not responding straight away, without another read.
+        let start = Date()
+        XCTAssertEqual(lister.listNow().first?.isResponding, false)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 0.5)
+        XCTAssertEqual(source.count, 1, "No new read was started on the share")
+
+        // Once the stuck read returns, the share is asked again and answers.
+        let end = Date().addingTimeInterval(3)
+        while stuck.count("/Volumes/Share") > 0 && Date() < end { Thread.sleep(forTimeInterval: 0.02) }
+        XCTAssertEqual(lister.listNow().first?.isResponding, true)
+        XCTAssertEqual(source.count, 2)
+    }
+}

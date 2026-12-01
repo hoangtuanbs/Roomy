@@ -48,7 +48,9 @@ final class DiskOverviewModel {
         generation += 1
         let current = generation
         Task {
-            let reading = await Task.detached(priority: .userInitiated) { () -> DiskReading in
+            // Read with a time limit: a share that does not answer must not hold the read, or the window's refresh.
+            let reading = await TimeLimit.run(seconds: 5, stuck: StuckReads.shared,
+                                              volume: VolumeInfo.mountKey(forPath: scanRoot)) { () -> DiskReading in
                 let volume = DiskSpace.volumePath(forPath: scanRoot)
                 let url = URL(fileURLWithPath: volume ?? scanRoot)
                 return DiskReading(
@@ -57,13 +59,14 @@ final class DiskOverviewModel {
                     space: DiskSpace.read(forPath: scanRoot, scanned: scanned),
                     volumeName: (try? url.resourceValues(forKeys: [.volumeNameKey]).volumeName) ?? url.lastPathComponent
                 )
-            }.value
+            }
             guard current == generation else { return }
-            let changed = reading.volume != volumePath
-            volumePath = reading.volume
-            isWholeDisk = reading.isWholeDisk
-            space = reading.space
-            volumeName = reading.volumeName
+            // No answer: the disk is shown as unknown rather than with the last numbers.
+            let changed = reading?.volume != volumePath
+            volumePath = reading?.volume
+            isWholeDisk = reading?.isWholeDisk ?? false
+            space = reading?.space
+            volumeName = reading?.volumeName ?? (scanRoot as NSString).lastPathComponent
             if changed || snapshotState == .idle { loadSnapshots() }
         }
     }
