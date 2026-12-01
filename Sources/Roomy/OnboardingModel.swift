@@ -24,6 +24,9 @@ final class OnboardingModel {
     static let welcomeSeenKey = "welcomeSeen"
     /// Set once the Full Disk Access page has been closed, so later launches do not show it again while access is off.
     static let dismissedKey = "onboardingDismissed"
+    /// Set once the welcome has reached its Full Disk Access page, so a relaunch that Full Disk Access causes
+    /// brings the welcome back on that page.
+    static let reachedAccessKey = "welcomeReachedAccess"
 
     static var pageCount: Int { Page.allCases.count }
 
@@ -66,5 +69,6 @@ final class OnboardingModel {
     private func move(to target: Page) {
         movingForward = target.rawValue > page.rawValue
         page = target
+        if target == .access, mode == .firstRun { AppEnvironment.defaults.set(true, forKey: Self.reachedAccessKey) }
     }
 }

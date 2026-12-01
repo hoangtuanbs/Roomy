@@ -29,7 +29,10 @@ struct OnboardingView: View {
         }
         .padding(.horizontal, Space.xxl)
         .padding(.vertical, Space.xl)
-        .frame(width: 520, height: 500)
+        // At least 500 points tall, and taller when a translation needs the room, so no page is cut off.
+        .frame(width: 520)
+        .frame(minHeight: 500)
+        .fixedSize(horizontal: false, vertical: true)
         .motion(Motion.spring, value: onboarding.page)
         .onChange(of: onboarding.page) { _, page in
             AccessibilityNotification.Announcement(page.title).post()

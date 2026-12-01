@@ -18,8 +18,24 @@ final class ReleaseNotesTests: XCTestCase {
         XCTAssertEqual(entry, ReleaseNotes.entry(for: "0.2.0"))
     }
 
-    func testNoEntryForTheCurrentVersionShowsNothing() {
-        XCTAssertNil(ReleaseNotes.toShow(current: "9.9.9", lastSeen: "0.1.2"))
+    func testNoNewerEntryThanCurrentShowsNothing() {
+        // 0.2.0 is the newest entry, so a launch at 0.1.3 (from 0.1.2) has no notes to show.
+        XCTAssertNil(ReleaseNotes.toShow(current: "0.1.3", lastSeen: "0.1.2"))
+    }
+
+    func testDowngradeShowsNothing() {
+        XCTAssertNil(ReleaseNotes.toShow(current: "0.1.0", lastSeen: "0.2.0"))
+    }
+
+    func testVersionAfterTheNewestEntryShowsTheNewestEntry() {
+        XCTAssertEqual(ReleaseNotes.toShow(current: "0.2.1", lastSeen: "0.1.2")?.version, "0.2.0")
+    }
+
+    func testInferredLastSeenForEarlierInstalls() {
+        XCTAssertEqual(ReleaseNotes.inferredLastSeen(hasEarlierSettings: true), "0.1.0")
+        XCTAssertNil(ReleaseNotes.inferredLastSeen(hasEarlierSettings: false))
+        // An upgrade from 0.1.x with the inferred version gets the notes.
+        XCTAssertEqual(ReleaseNotes.toShow(current: "0.2.0", lastSeen: ReleaseNotes.inferredLastSeen(hasEarlierSettings: true))?.version, "0.2.0")
     }
 
     func testVersionsCompareByNumberNotText() {

@@ -168,10 +168,18 @@ final class AppModel {
     /// The "What's new" sheet: the version's notes it shows, and whether it is open; see `presentWhatsNewAtLaunch`.
     var whatsNewEntry: ReleaseNotes.Entry?
     var showWhatsNew = false
+    /// True while the screen tour shows the welcome as a preview; closing it then saves no setting.
+    var welcomeIsPreview = false
     /// Notes due after the welcome closes, so the two sheets never open together.
     private var whatsNewWaitingForWelcome: ReleaseNotes.Entry?
     /// The version the app last started at, so "What's new" opens once after an update.
     static let lastSeenVersionKey = "lastSeenVersion"
+    /// The launch sheets (welcome and What's new) are left out in the flow test and in the developer options that
+    /// take a folder or save screenshots, so they never change the saved settings.
+    static var presentsLaunchSheets: Bool {
+        let developerOptions = ["--scan", "--tour", "--snapshot"]
+        return !AppEnvironment.isFlowTest && !developerOptions.contains { CommandLine.arguments.contains($0) }
+    }
 
     let policy = AppEnvironment.policy
     let home = AppEnvironment.home
@@ -190,7 +198,8 @@ final class AppModel {
         spaceHunters.onRemoved = { [weak self] paths in self?.applyRemoved(paths) }
         spaceHunters.onShowAccessHelp = { [weak self] in self?.showAccessHelpFromHunters() }
         autoCheck.onRemoved = { [weak self] paths in self?.applyRemoved(paths) }
-        if !AppEnvironment.isFlowTest {
+        if Self.presentsLaunchSheets {
+            migrateEarlierInstall()
             presentOnboardingAtLaunch()
             presentWhatsNewAtLaunch()
         }
@@ -1089,8 +1098,22 @@ final class AppModel {
             showOnboarding = !hasFullDiskAccess && !defaults.bool(forKey: OnboardingModel.dismissedKey)
         } else {
             onboarding.open(.firstRun)
+            // Granting Full Disk Access often relaunches the app, so the welcome comes back on the page it was on.
+            if defaults.bool(forKey: OnboardingModel.reachedAccessKey) { onboarding.go(to: .access) }
             showOnboarding = true
         }
+    }
+
+    /// Someone who used a version from before "What's New" has no record of the version they last saw, and has
+    /// seen the old Full Disk Access sheet, not the welcome. Their record is set to the inferred version and the
+    /// welcome is marked seen, so the update shows its notes and no first-run welcome.
+    func migrateEarlierInstall() {
+        let defaults = AppEnvironment.defaults
+        guard defaults.string(forKey: Self.lastSeenVersionKey) == nil else { return }
+        let hasEarlierSettings = ReleaseNotes.earlierInstallKeys.contains { defaults.object(forKey: $0) != nil }
+        guard let inferred = ReleaseNotes.inferredLastSeen(hasEarlierSettings: hasEarlierSettings) else { return }
+        defaults.set(inferred, forKey: Self.lastSeenVersionKey)
+        defaults.set(true, forKey: OnboardingModel.welcomeSeenKey)
     }
 
     /// Opens the Full Disk Access page on its own, from the sidebar, the disk overview or Space Hunters.
@@ -1101,6 +1124,12 @@ final class AppModel {
 
     /// Closes the welcome sheet by any route, and remembers that it has been seen, so it is not shown again.
     func dismissOnboarding() {
+        // The tour's preview of the welcome closes without saving anything.
+        if welcomeIsPreview {
+            welcomeIsPreview = false
+            showOnboarding = false
+            return
+        }
         AppEnvironment.defaults.set(true, forKey: OnboardingModel.dismissedKey)
         AppEnvironment.defaults.set(true, forKey: OnboardingModel.welcomeSeenKey)
         showOnboarding = false
@@ -1118,9 +1147,8 @@ final class AppModel {
     /// Decides whether "What's new" opens at launch, and records the running version as seen. After an update it
     /// opens once, with the notes of the new version; a fresh install, a later launch or a version without notes
     /// shows nothing. While the welcome is open, the notes wait until it closes.
-    func presentWhatsNewAtLaunch() {
+    func presentWhatsNewAtLaunch(current: String = AppEnvironment.appVersion) {
         let defaults = AppEnvironment.defaults
-        let current = AppEnvironment.appVersion
         let lastSeen = defaults.string(forKey: Self.lastSeenVersionKey)
         defaults.set(current, forKey: Self.lastSeenVersionKey)
         guard let entry = ReleaseNotes.toShow(current: current, lastSeen: lastSeen) else { return }
@@ -1135,7 +1163,8 @@ final class AppModel {
     /// Opens "What's New in RoomyDisk" from the Help menu: this version's notes, or the newest notes when this
     /// version has none. It does not change the version recorded as seen.
     func openWhatsNew() {
-        guard let entry = ReleaseNotes.entry(for: AppEnvironment.appVersion) ?? ReleaseNotes.newest else { return }
+        // Only one sheet at a time: the notes wait until the open one is closed.
+        guard !anySheetOpen, let entry = ReleaseNotes.entry(for: AppEnvironment.appVersion) ?? ReleaseNotes.newest else { return }
         whatsNewEntry = entry
         showWhatsNew = true
     }

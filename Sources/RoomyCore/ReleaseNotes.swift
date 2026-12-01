@@ -64,11 +64,25 @@ public enum ReleaseNotes {
     }
 
     /// The entry to show after the app has started at `current`, or nil when there is nothing to show.
-    /// Nothing is shown on a fresh install (`lastSeen` nil: the welcome covers that), when `lastSeen` is already
-    /// `current`, or when there are no notes for `current`.
+    /// Nothing is shown on a fresh install (`lastSeen` nil: the welcome covers that). Otherwise this is the newest
+    /// entry with a version after `lastSeen` and no later than `current`, so someone who jumps from 0.1.x to 0.2.1
+    /// still sees 0.2.0's notes. Nil when no version falls in that range.
     public static func toShow(current: String, lastSeen: String?) -> Entry? {
-        guard let lastSeen, compare(lastSeen, current) != .orderedSame else { return nil }
-        return entry(for: current)
+        guard let lastSeen else { return nil }
+        return entries
+            .filter { compare($0.version, lastSeen) == .orderedDescending && compare($0.version, current) != .orderedDescending }
+            .max { compare($0.version, $1.version) == .orderedAscending }
+    }
+
+    /// Settings that versions before 0.2.0 left behind. Any one of them means RoomyDisk has run before, so an
+    /// upgrade from those versions gets the notes and not the first-run welcome. Sparkle's "SUHasLaunchedBefore" is
+    /// left out on purpose: Sparkle writes it on the very first launch, so it would mark a fresh install as an upgrade.
+    public static let earlierInstallKeys = ["onboardingDismissed", "lastScanPath", "pinnedFolders", "mapStyle"]
+
+    /// The version to treat as seen when the app has no record of one. Versions before "What's New" existed are
+    /// recorded as 0.1.0, so the update to the current version shows its notes. Nil on a fresh install.
+    public static func inferredLastSeen(hasEarlierSettings: Bool) -> String? {
+        hasEarlierSettings ? "0.1.0" : nil
     }
 
     /// Compares two dotted version numbers part by part as numbers. Missing parts count as zero, and a part that is
