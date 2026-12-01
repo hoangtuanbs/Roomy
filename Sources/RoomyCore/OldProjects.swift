@@ -136,8 +136,8 @@ public struct OldProjectFinder: Sendable {
     public var minimumAge: TimeInterval
     /// How many folder levels below each root are searched for projects.
     public var maxDepth = 6
-    /// The most files and folders read to work out when one project was last touched. Past this, the newest date
-    /// seen so far is used.
+    /// The most files and folders read to work out when one project was last touched. Past this, the project counts
+    /// as recently touched and is skipped, because a folder that big is most likely in use.
     public var maxEntriesPerProject = 20_000
     let policy: SafetyPolicy
 
@@ -167,9 +167,12 @@ public struct OldProjectFinder: Sendable {
         }
     }
 
-    /// Searches a scan that is already in memory, starting at its root. Sizes come from the scan.
+    /// Searches a scan that is already in memory, starting at its root. The scan only lists folders and sizes; the
+    /// "last touched" dates are read from the disk again, because a scan can be older than the files. A scan whose
+    /// root is not the home folder is not used: the default roots are searched instead.
     public func find(in tree: ScanTree) -> [OldProject] {
-        search(TreeProjectSource(tree: tree), roots: [(tree.rootPath, ScanTree.root)])
+        guard DiskScanner.standardize(tree.rootPath) == homePath else { return find(roots: nil) }
+        return search(TreeProjectSource(tree: tree), roots: [(tree.rootPath, ScanTree.root)])
     }
 
     /// Searches folders on disk, `roots` or the default roots under home. Symbolic links are never followed.
@@ -180,11 +183,12 @@ public struct OldProjectFinder: Sendable {
 
     // MARK: Search
 
-    /// A folder waiting to be searched.
+    /// A folder waiting to be searched. `inRecentProject` is true below a project that was touched recently.
     private struct Visit<Node> {
         let path: String
         let node: Node
         let depth: Int
+        let inRecentProject: Bool
     }
 
     private func search<Source: ProjectTreeSource>(_ source: Source, roots: [(path: String, node: Source.Node)]) -> [OldProject] {
@@ -192,7 +196,7 @@ public struct OldProjectFinder: Sendable {
         let library = (homePath + "/Library").lowercased()
         var found: [OldProject] = []
         var seen = Set<String>()
-        var stack = roots.map { Visit(path: $0.path, node: $0.node, depth: 0) }
+        var stack = roots.map { Visit(path: $0.path, node: $0.node, depth: 0, inRecentProject: false) }
 
         while let visit = stack.popLast() {
             if Task.isCancelled { break }
@@ -200,49 +204,82 @@ public struct OldProjectFinder: Sendable {
             let children = source.children(of: visit.node)
             let markers = Self.markers(in: children)
             let outputKinds = Self.outputKinds(in: children, markers: markers)
+            let outputNames = Set(outputKinds.map(\.child.name))
+            // A project nested in a project that was touched recently (a package in an active monorepo) is not listed.
+            var insideRecent = visit.inRecentProject
 
-            if !markers.isEmpty, seen.insert(visit.path).inserted {
-                let touched = lastTouched(source, children: children, outputNames: Set(outputKinds.map(\.child.name)))
-                if touched < cutoff,
-                   let project = project(source, path: visit.path, markers: markers, outputs: outputKinds, touched: touched) {
+            if !visit.inRecentProject, !markers.isEmpty, seen.insert(visit.path).inserted {
+                let touched = lastTouched(atPath: visit.path, outputNames: outputNames)
+                if touched >= cutoff {
+                    insideRecent = true
+                } else if let project = project(source, path: visit.path, markers: markers, outputs: outputKinds, touched: touched) {
                     found.append(project)
                 }
             }
 
             guard visit.depth < maxDepth else { continue }
-            let outputNames = Set(outputKinds.map(\.child.name))
             for child in children where child.kind == .directory && Self.isSearchable(child.name) {
                 // Outputs and node_modules hold other projects' files, not projects of their own.
                 if child.name == "node_modules" || outputNames.contains(child.name) { continue }
-                stack.append(Visit(path: DiskScanner.join(visit.path, child.name), node: child.node, depth: visit.depth + 1))
+                stack.append(Visit(path: DiskScanner.join(visit.path, child.name), node: child.node, depth: visit.depth + 1,
+                                   inRecentProject: insideRecent))
             }
         }
 
         return found.sorted { $0.totalBytes != $1.totalBytes ? $0.totalBytes > $1.totalBytes : $0.path < $1.path }
     }
 
-    /// The newest modification date in the project, skipping its outputs (at the top, and any `node_modules`
-    /// further down), Git's files and anything past the entry cap. A project with nothing left counts as old.
-    private struct Entry<Node> {
-        let child: ProjectChild<Node>
+    /// One entry read while working out when a project was last touched.
+    private struct Entry {
+        let child: ProjectChild<String>
         let depth: Int
     }
 
-    private func lastTouched<Source: ProjectTreeSource>(_ source: Source, children: [ProjectChild<Source.Node>],
-                                                        outputNames: Set<String>) -> Date {
+    /// The newest modification date in the project, read from the disk. It counts the project's files, its folders'
+    /// own dates, and the Git files that change with work (`.git/HEAD`, `index`, `FETCH_HEAD`, `logs/HEAD`). It does
+    /// not walk into the top-level output folders or `node_modules` further down. A project with nothing left counts
+    /// as old. Hitting the entry cap, or being cancelled, counts as recently touched (`distantFuture`), so a huge
+    /// project that cannot be read to the end is never listed.
+    private func lastTouched(atPath path: String, outputNames: Set<String>) -> Date {
+        let disk = DiskProjectSource()
         var newest = Date.distantPast
-        var stack = children.map { Entry(child: $0, depth: 0) }
+        var stack = disk.children(of: path).map { Entry(child: $0, depth: 0) }
         var examined = 0
         while let entry = stack.popLast() {
-            if examined >= maxEntriesPerProject || Task.isCancelled { break }
+            if Task.isCancelled || examined >= maxEntriesPerProject { return .distantFuture }
             examined += 1
             let child = entry.child
-            if child.name == ".git" || child.name == "node_modules" { continue }
-            if entry.depth == 0 && outputNames.contains(child.name) { continue }
+            if entry.depth == 0 {
+                if child.name == ".git" {
+                    newest = max(newest, gitActivity(atPath: child.node))
+                    continue
+                }
+                if outputNames.contains(child.name) {
+                    newest = max(newest, child.modified)
+                    continue
+                }
+            }
+            if child.name == "node_modules" { continue }
             newest = max(newest, child.modified)
             guard child.kind == .directory else { continue }
-            for grandchild in source.children(of: child.node) {
+            for grandchild in disk.children(of: child.node) {
                 stack.append(Entry(child: grandchild, depth: entry.depth + 1))
+            }
+        }
+        return newest
+    }
+
+    /// The newest date of the Git files that change when work happens: HEAD, index, FETCH_HEAD and logs/HEAD.
+    private func gitActivity(atPath gitPath: String) -> Date {
+        let disk = DiskProjectSource()
+        var newest = Date.distantPast
+        for child in disk.children(of: gitPath) {
+            if ["HEAD", "index", "FETCH_HEAD"].contains(child.name) {
+                newest = max(newest, child.modified)
+            } else if child.name == "logs", child.kind == .directory {
+                for log in disk.children(of: child.node) where log.name == "HEAD" {
+                    newest = max(newest, log.modified)
+                }
             }
         }
         return newest

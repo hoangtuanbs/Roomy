@@ -88,15 +88,17 @@ final class OldProjectsTests: XCTestCase {
         XCTAssertTrue(finder().find(roots: [home + "/Developer"]).isEmpty)
     }
 
-    func testGitHistoryDoesNotCountAsTouched() throws {
+    /// Git's object store is left out of the last-touched date, but the index (changed by every `git add`) is not.
+    func testGitObjectsDoNotCountButTheIndexDoes() throws {
         try file("Developer/repo/package.json")
         try file("Developer/repo/node_modules/left-pad/index.js")
         try file("Developer/repo/.git/objects/ab")
         try age("Developer/repo", days: 200)
-        // Git's own files are changed by fetches and commits, so they are left out of the last-touched date.
-        try file("Developer/repo/.git/index", bytes: 40)
-
+        try file("Developer/repo/.git/objects/cd")
         XCTAssertEqual(names(finder().find(roots: [home + "/Developer"])), ["repo"])
+
+        try file("Developer/repo/.git/index", bytes: 40)
+        XCTAssertEqual(names(finder().find(roots: [home + "/Developer"])), [])
     }
 
     func testTargetNeedsRustOrMavenMarker() throws {
@@ -236,5 +238,95 @@ final class OldProjectsTests: XCTestCase {
                 XCTAssertFalse(policy.verdict(for: output.path).isBlocked, output.path)
             }
         }
+    }
+
+    /// A package inside a monorepo that was touched recently is not listed, even when the package itself is old.
+    func testNestedProjectInsideRecentProjectIsSkipped() throws {
+        try file("Developer/mono/package.json")
+        try file("Developer/mono/node_modules/root-dep/index.js")
+        try file("Developer/mono/packages/web/package.json")
+        try file("Developer/mono/packages/web/node_modules/left-pad/index.js")
+        try age("Developer/mono/packages/web", days: 200)
+        // Only the root is fresh: its own package.json was just written.
+        try file("Developer/mono/package.json", bytes: 200)
+
+        XCTAssertEqual(names(finder().find(roots: [home + "/Developer"])), [])
+    }
+
+    /// The same nested package is listed once nothing above it changed recently.
+    func testNestedOldProjectInsideOldProjectIsListed() throws {
+        try file("Developer/mono/package.json")
+        try file("Developer/mono/node_modules/root-dep/index.js")
+        try file("Developer/mono/packages/web/package.json")
+        try file("Developer/mono/packages/web/node_modules/left-pad/index.js")
+        try age("Developer/mono", days: 200)
+
+        XCTAssertEqual(names(finder().find(roots: [home + "/Developer"])), ["mono", "web"])
+    }
+
+    /// Git's own files count: a fresh `.git/HEAD` or index means the repository was used recently.
+    func testRecentGitHeadMakesTheProjectRecent() throws {
+        try file("Developer/repo/Cargo.toml")
+        try file("Developer/repo/target/debug/app", bytes: 100_000)
+        try age("Developer/repo", days: 200)
+        try file("Developer/repo/.git/HEAD", bytes: 30)
+
+        XCTAssertEqual(names(finder().find(roots: [home + "/Developer"])), [])
+    }
+
+    /// An output folder's own date counts (a fresh install), but what is inside it is not read.
+    func testOutputFolderOwnDateCountsButContentsDoNot() throws {
+        try file("Developer/install/package.json")
+        try file("Developer/install/node_modules/old/index.js")
+        try age("Developer/install", days: 200)
+        // A new file inside node_modules changes its own date, so the project is recent.
+        try file("Developer/install/node_modules/new.js", bytes: 10)
+        XCTAssertEqual(names(finder().find(roots: [home + "/Developer"])), [])
+
+        // A new file inside an output folder whose own date is old does not make the project recent.
+        try file("Developer/quiet/package.json")
+        try file("Developer/quiet/node_modules/old/index.js")
+        try age("Developer/quiet", days: 200)
+        try file("Developer/quiet/node_modules/fresh.js", bytes: 10)
+        try fm.setAttributes([.modificationDate: now.addingTimeInterval(-200 * 86_400)],
+                             ofItemAtPath: home + "/Developer/quiet/node_modules")
+        XCTAssertEqual(names(finder().find(roots: [home + "/Developer"])), ["quiet"])
+    }
+
+    /// A project too large to read to the end is treated as recently touched and skipped, not listed by a partial date.
+    func testProjectPastTheEntryCapIsSkipped() throws {
+        try file("Developer/big/package.json")
+        try file("Developer/big/node_modules/left-pad/index.js")
+        for index in 0..<6 { try file("Developer/big/src/file\(index).js", bytes: 10) }
+        try age("Developer/big", days: 200)
+
+        XCTAssertEqual(names(finder().find(roots: [home + "/Developer"])), ["big"], "listed when it fits")
+        var capped = finder()
+        capped.maxEntriesPerProject = 3
+        XCTAssertEqual(names(capped.find(roots: [home + "/Developer"])), [], "skipped past the cap")
+    }
+
+    /// A scan can be older than the files. The project is listed from the disk's dates, so a file written since the
+    /// scan makes it recent.
+    func testScanDoesNotHideRecentChangesOnDisk() async throws {
+        try file("Developer/old-app/package.json")
+        try file("Developer/old-app/node_modules/left-pad/index.js")
+        try age("Developer/old-app", days: 200)
+        let tree = try await DiskScanner().scan(root: home)
+        XCTAssertEqual(names(finder().find(in: tree)), ["old-app"])
+
+        try file("Developer/old-app/src/changed.js")
+        XCTAssertEqual(names(finder().find(in: tree)), [], "the disk says it changed")
+    }
+
+    /// A scan of a folder other than home is not used: the default roots are searched instead.
+    func testScanOfAnotherFolderFallsBackToTheDefaultRoots() async throws {
+        try file("Developer/old-app/package.json")
+        try file("Developer/old-app/node_modules/left-pad/index.js")
+        try age("Developer/old-app", days: 200)
+        let tree = try await DiskScanner().scan(root: home + "/Developer")
+
+        XCTAssertEqual(names(finder().find(in: tree)), names(finder().find(roots: nil)))
+        XCTAssertEqual(names(finder().find(in: tree)), ["old-app"])
     }
 }
