@@ -40,8 +40,10 @@ final class VirtualMachinesTests: XCTestCase {
         }
     }
 
-    private func finder() -> VirtualMachineFinder {
-        VirtualMachineFinder(homePath: home)
+    /// A finder that runs no real `ps`: no process is running unless a test gives its command lines.
+    private func finder(processes: String? = nil) -> VirtualMachineFinder {
+        let runner = FakeToolRunner(replies: processes.map { ["ps -axo args=": FakeToolRunner.reply($0)] } ?? [:])
+        return VirtualMachineFinder(homePath: home, runner: runner)
     }
 
     func testFindsEachApp() throws {
@@ -127,5 +129,58 @@ final class VirtualMachinesTests: XCTestCase {
 
     func testEmptyHomeFindsNothing() {
         XCTAssertTrue(finder().find().isEmpty)
+    }
+
+    /// A running Parallels machine keeps a memory file in its bundle, so it cannot be chosen.
+    func testRunningParallelsMachineCannotBeTrashed() throws {
+        try file("Parallels/Run.pvm/disk.hdd")
+        try file("Parallels/Run.pvm/Run.mem")
+        try file("Parallels/Off.pvm/disk.hdd")
+
+        let found = finder().find()
+        let running = try XCTUnwrap(found.first { $0.name == "Run" })
+        XCTAssertFalse(running.canTrash)
+        XCTAssertNotNil(running.note)
+        XCTAssertTrue(try XCTUnwrap(found.first { $0.name == "Off" }).canTrash)
+    }
+
+    /// VMware keeps `.lck` folders inside a running machine's bundle.
+    func testVMwareLockFolderMeansInUse() throws {
+        try file("Virtual Machines/Busy.vmwarevm/disk.vmdk")
+        try file("Virtual Machines/Busy.vmwarevm/Busy.lck/vmx.lck")
+        let found = finder().find()
+        XCTAssertFalse(try XCTUnwrap(found.first).canTrash)
+    }
+
+    /// The Android emulator keeps `.lock` files inside a running emulator's folder.
+    func testAndroidLockFileMeansInUse() throws {
+        try file(".android/avd/Busy.avd/config.ini")
+        try file(".android/avd/Busy.avd/multiinstance.lock", bytes: 1)
+        let found = finder().find()
+        XCTAssertFalse(try XCTUnwrap(found.first).canTrash)
+    }
+
+    /// A machine whose program is running with its path on the command line is in use, and others are not.
+    func testRunningProgramWithItsPathMeansInUse() throws {
+        let utm = home + "/Library/Containers/com.utmapp.UTM/Data/Documents/Windows 11.utm"
+        try file("Library/Containers/com.utmapp.UTM/Data/Documents/Windows 11.utm/config.plist")
+        try file("Parallels/Mac.pvm/disk.hdd")
+        let processes = """
+            /Applications/UTM.app/Contents/XPCServices/QEMULauncher.xpc/QEMULauncher -f \(utm)/config.plist
+            /usr/bin/grep Parallels/Mac.pvm
+            """
+        let found = finder(processes: processes).find()
+        XCTAssertFalse(try XCTUnwrap(found.first { $0.name == "Windows 11" }).canTrash)
+        XCTAssertTrue(try XCTUnwrap(found.first { $0.name == "Mac" }).canTrash, "a grep of the path is not the machine running")
+    }
+
+    /// The Android emulator's `.ini` file next to its `.avd` folder goes to the Trash with it.
+    func testAndroidIniIsACompanionOfItsAvd() throws {
+        try file(".android/avd/Pixel.avd/config.ini")
+        try file(".android/avd/Pixel.ini", bytes: 100)
+        let found = finder().find()
+        let pixel = try XCTUnwrap(found.first)
+        XCTAssertEqual(pixel.companionPaths, [home + "/.android/avd/Pixel.ini"])
+        XCTAssertTrue(pixel.canTrash)
     }
 }

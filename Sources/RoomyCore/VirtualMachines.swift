@@ -32,9 +32,12 @@ public struct VirtualMachine: Sendable, Identifiable, Hashable {
     public let canTrash: Bool
     /// A short note to show with the item, such as why it cannot be trashed. Nil when there is nothing to say.
     public let note: String?
+    /// Other files that go with the image and are trashed with it, such as the Android emulator's `.ini` file next to
+    /// its `.avd` folder. Empty for most apps.
+    public let companionPaths: [String]
 
     public init(path: String, name: String, app: VirtualMachineApp, bytes: Int64, lastUsed: Date?,
-                canTrash: Bool, note: String? = nil) {
+                canTrash: Bool, note: String? = nil, companionPaths: [String] = []) {
         self.path = path
         self.name = name
         self.app = app
@@ -42,16 +45,25 @@ public struct VirtualMachine: Sendable, Identifiable, Hashable {
         self.lastUsed = lastUsed
         self.canTrash = canTrash
         self.note = note
+        self.companionPaths = companionPaths
     }
 }
 
 /// Finds virtual machine images from UTM, Parallels, VMware Fusion, VirtualBox, the Android emulator and Docker
-/// Desktop. It only looks. Virtual machines are never preselected for removal: the user always chooses them.
+/// Desktop. It only looks. Virtual machines are never preselected for removal: the user always chooses them, and an
+/// image that is running (or locked by its app) cannot be chosen at all.
 public struct VirtualMachineFinder: Sendable {
     public let homePath: String
     /// The most files read inside one image to find its last-used date. Past this, the newest date seen is used.
     public var maxEntriesPerImage = 20_000
     let policy: SafetyPolicy
+    let runner: any ToolRunning
+
+    /// The process names of the programs that run virtual machines. A process whose command line holds an image's
+    /// path is that image running.
+    static let vmProcessNames = ["qemu-system", "QEMULauncher", "prl_vm_app", "vmware-vmx", "VirtualBoxVM"]
+    /// The command that lists every process with its arguments.
+    static let processListCommand = "/bin/ps"
 
     /// Where an app keeps its images: a folder, and the bundle extension its images end with (nil for any folder).
     struct Location: Sendable {
@@ -60,21 +72,23 @@ public struct VirtualMachineFinder: Sendable {
         let extensionName: String?
     }
 
-    public init(homePath: String = NSHomeDirectory()) {
+    public init(homePath: String = NSHomeDirectory(), runner: any ToolRunning = SystemToolRunner()) {
         self.homePath = DiskScanner.standardize(homePath)
         self.policy = SafetyPolicy(homePath: homePath)
+        self.runner = runner
     }
 
     /// The images found, largest first. Blocking: call it off the main thread.
     public func find() -> [VirtualMachine] {
         var found: [VirtualMachine] = []
         var seen = Set<String>()
+        let running = runningCommandLines()
         for location in locations() {
             for entry in DirectoryReader.list(path: location.folder) ?? [] {
                 guard entry.kind == .directory, !entry.name.hasPrefix(".") else { continue }
                 let path = DiskScanner.join(location.folder, entry.name)
                 guard seen.insert(path).inserted else { continue }
-                if let image = image(atPath: path, entryName: entry.name, location: location) {
+                if let image = image(atPath: path, entryName: entry.name, location: location, running: running) {
                     found.append(image)
                 }
             }
@@ -105,7 +119,7 @@ public struct VirtualMachineFinder: Sendable {
         homePath + "/Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw"
     }
 
-    private func image(atPath path: String, entryName: String, location: Location) -> VirtualMachine? {
+    private func image(atPath path: String, entryName: String, location: Location, running: [String]) -> VirtualMachine? {
         let name: String
         if let ext = location.extensionName {
             guard (entryName as NSString).pathExtension.lowercased() == ext else { return nil }
@@ -114,9 +128,47 @@ public struct VirtualMachineFinder: Sendable {
             name = entryName
         }
         guard !policy.verdict(for: path).isBlocked else { return nil }
-        let bytes = DiskUsage.allocatedSize(atPath: path)
+        var bytes = DiskUsage.allocatedSize(atPath: path)
+        let companions = companionFiles(for: location.app, path: path, name: name)
+        bytes += companions.reduce(0) { $0 + DiskUsage.allocatedSize(atPath: $1) }
+        let inUse = isInUse(path: path, app: location.app, running: running)
         return VirtualMachine(path: path, name: name, app: location.app, bytes: bytes,
-                              lastUsed: lastUsed(atPath: path), canTrash: true)
+                              lastUsed: lastUsed(atPath: path), canTrash: !inUse,
+                              note: inUse ? String(localized: "Running now. Shut it down before removing it.") : nil,
+                              companionPaths: companions)
+    }
+
+    /// The files outside the image that go with it. The Android emulator keeps `<name>.ini` beside `<name>.avd`.
+    func companionFiles(for app: VirtualMachineApp, path: String, name: String) -> [String] {
+        guard app == .androidEmulator else { return [] }
+        let ini = DiskScanner.join((path as NSString).deletingLastPathComponent, name + ".ini")
+        return DirectoryReader.entry(atPath: ini)?.kind == .file ? [ini] : []
+    }
+
+    /// Whether the image is running or locked by its app: a lock file inside the image, or one of the virtual machine
+    /// programs running with the image's path on its command line.
+    func isInUse(path: String, app: VirtualMachineApp, running: [String]) -> Bool {
+        let names = (DirectoryReader.list(path: path) ?? []).map(\.name)
+        switch app {
+        case .parallels where names.contains(where: { $0.hasSuffix(".mem") }):
+            return true
+        case .vmware where names.contains(where: { $0.hasSuffix(".lck") }):
+            return true
+        case .androidEmulator where names.contains(where: { $0.hasSuffix(".lock") }):
+            return true
+        default:
+            break
+        }
+        return running.contains { line in
+            line.contains(path) && Self.vmProcessNames.contains { line.contains($0) }
+        }
+    }
+
+    /// The command lines of every running process, one per line. Empty when `ps` cannot be run.
+    func runningCommandLines() -> [String] {
+        guard let output = runner.run(Self.processListCommand, ["-axo", "args="], timeout: 15, environment: nil),
+              output.status == 0 else { return [] }
+        return output.text.split(whereSeparator: \.isNewline).map(String.init)
     }
 
     private func dockerDisk() -> VirtualMachine? {
