@@ -50,6 +50,12 @@ jobs:
           plutil -lint build/RoomyDisk.app/Contents/Info.plist
           test -f build/RoomyDisk.app/Contents/Resources/AppIcon.icns
 
+      - name: Check the Homebrew cask
+        run: |
+          out="$RUNNER_TEMP/roomydisk.rb"
+          scripts/update-homebrew-cask.sh 0.0.1 "$(printf '%064d' 0)" "$out"
+          ruby -c "$out"
+
       - name: Check the translations
         run: |
           shopt -s nullglob

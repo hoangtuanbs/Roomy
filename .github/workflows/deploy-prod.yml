@@ -13,7 +13,11 @@ name: Deploy app (production)
 #   APPLE_ID                     the Apple ID email of the developer account
 #   APPLE_APP_PASSWORD           an app-specific password for it (account.apple.com > Sign-In and Security)
 #   SPARKLE_PRIVATE_KEY          the update key: the contents of the file from Sparkle's generate_keys -x
-# Optional variables: APPLE_TEAM_ID (default C57S55A2P7), SPARKLE_PUBLIC_KEY (default below).
+#   HOMEBREW_TAP_TOKEN           optional: a token with write access to the Homebrew tap repository. Without it the
+#                                cask is not updated (the run says so). Enables "brew install --cask" for everyone.
+# Optional variables: APPLE_TEAM_ID (default C57S55A2P7), SPARKLE_PUBLIC_KEY (default below),
+#   HOMEBREW_TAP_REPO            the tap repository, owner/name (default danaexperts-org/homebrew-tap).
+#                                The step writes Casks/roomydisk.rb there after each release.
 on:
   push:
     tags: ['v*.*.*']
@@ -152,6 +156,35 @@ jobs:
         run: |
           SPARKLE_PRIVATE_KEY_FILE="$RUNNER_TEMP/sparkle-private-key" ./scripts/release.sh "$VERSION" --publish
           echo "Published https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Update the Homebrew tap
+        if: steps.existing.outputs.skip != 'true'
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAP_REPO: ${{ vars.HOMEBREW_TAP_REPO || 'danaexperts-org/homebrew-tap' }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [[ -z "$HOMEBREW_TAP_TOKEN" ]]; then
+            echo "::notice::The Homebrew cask was not updated. To enable it, add the HOMEBREW_TAP_TOKEN secret (a token with write access to the tap repository, default danaexperts-org/homebrew-tap; change it with the HOMEBREW_TAP_REPO variable). See the top of deploy-prod.yml."
+            exit 0
+          fi
+          SHA256="$(awk '{print $1}' "build/RoomyDisk-$VERSION.zip.sha256")"
+          TAP="$RUNNER_TEMP/homebrew-tap"
+          # Git prints the clone URL on failure, so the token is masked in that output.
+          git clone --quiet "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/${TAP_REPO}.git" "$TAP" 2>&1 \
+            | sed "s/${HOMEBREW_TAP_TOKEN}/***/g"
+          mkdir -p "$TAP/Casks"
+          ./scripts/update-homebrew-cask.sh "$VERSION" "$SHA256" "$TAP/Casks/roomydisk.rb"
+          git -C "$TAP" add Casks/roomydisk.rb
+          if git -C "$TAP" diff --cached --quiet; then
+            echo "The tap already has RoomyDisk $VERSION."
+            exit 0
+          fi
+          git -C "$TAP" -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet -m "RoomyDisk $VERSION"
+          git -C "$TAP" push --quiet origin HEAD
+          echo "Updated $TAP_REPO to RoomyDisk $VERSION" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove the signing certificate and update key
         if: always()

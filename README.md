@@ -203,6 +203,18 @@ A macOS app that shows what is using space on your disk and helps you free it up
 - **Safety rules** (`Sources/RoomyCore/SafetyPolicy.swift`) block system folders, your home folder, Keychains, iCloud Drive, cloud drives, Photos libraries, Mail's own folder and parts of device backups, and warn about Library, Git repositories and running apps.
 - **Motion**: lists, the treemap, the rings and every clean move with short spring animations. Treemap tiles slide into place when items are removed, the scan shows a turning ring with a live file count, and each clean ends with the same "space freed" moment. Turn on Reduce Motion in System Settings > Accessibility > Display to keep everything still.
 
+## Install
+
+### Install with Homebrew
+
+```sh
+brew install --cask danaexperts-org/tap/roomydisk
+```
+
+The tap is updated on every release, so `brew upgrade --cask roomydisk` gets the newest version. Installed copies also update themselves.
+
+Or download **RoomyDisk-X.Y.Z.zip** from the [latest release](https://github.com/hoangtuanbs/Roomy/releases/latest), unzip it and move **RoomyDisk.app** to Applications.
+
 ## Requirements
 
 macOS 14 or later, and Swift 5.10 or later (Xcode or the Command Line Tools).
