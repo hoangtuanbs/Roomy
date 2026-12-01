@@ -796,6 +796,9 @@ final class FlowTest {
         try write("Desktop/Screen Recording 2025-01-01 at 10.00.00.mov", bytes: 3_000_000, fill: 33)
         try write("Pictures/Photos Library.photoslibrary/originals/A/IMG_1.heic", bytes: 1_500_000, fill: 34)
         try write("Music/Music/Media.localized/x.m4a", bytes: 1_000_000, fill: 35)
+        // Messages' database. It is not a real database here, so the finder falls back to the folder, and it is small
+        // enough not to be listed as an attachment.
+        try write("Library/Messages/chat.db", bytes: 200_000, fill: 38)
         try write("Applications/GarageBand.app/Contents/Info.plist", bytes: 1_000, fill: 36)
         let loops = AppEnvironment.sharedLibrary + "/Application Support/GarageBand/Drum Kit.pkg"
         try FileManager.default.createDirectory(atPath: (loops as NSString).deletingLastPathComponent,
@@ -829,6 +832,7 @@ final class FlowTest {
         hunters.toggle(musicFile)
         hunters.toggle(chat)
         try expect(hunters.selectedCount == 2, "ticked items: \(hunters.selectedCount)")
+        try conversationTicksAndTotalsAreRight(chat: chat)
         hunters.clean()
         try await waitUntil("the clean", limit: 30) { hunters.phase == .done }
         guard let report = hunters.report else { throw Failure("no report") }
@@ -836,6 +840,60 @@ final class FlowTest {
         try checkTrashed(report.results)
         try expect(exists(photoFile) && exists(musicFile), "a library or Music file was moved")
         try expect(exists(whatsApp), "an unticked WhatsApp file was moved")
+        try protectedFilesAreRefused(photoFile: photoFile, musicFile: musicFile)
+    }
+
+    /// Protected files are refused by the cleanup service itself, even when they are sent to it directly: a file in a
+    /// Photos library, a Music file, the Messages attachments folder and database, a Photos library behind a link, and
+    /// a library whose name has other letter case.
+    private func protectedFilesAreRefused(photoFile: String, musicFile: String) throws {
+        let link = home + "/Desktop/link"
+        try FileManager.default.createSymbolicLink(atPath: try sandboxed(link),
+                                                   withDestinationPath: home + "/Pictures/Photos Library.photoslibrary/originals/A")
+        let upper = home + "/Pictures/Upper.PhotosLibrary/originals/B/IMG_2.heic"
+        try write("Pictures/Upper.PhotosLibrary/originals/B/IMG_2.heic", bytes: 1_000_000, fill: 39)
+        let protected = [
+            photoFile, musicFile, home + "/Library/Messages/Attachments", home + "/Library/Messages/chat.db",
+            link + "/IMG_1.heic", upper,
+        ]
+        let service = AppEnvironment.cleanupService(.spaceHunters)
+        let report = service.execute(service.plan(paths: protected, sizeOf: { _ in 1 }))
+        try expect(report.results.count == protected.count, "the clean has \(report.results.count) results")
+        try expect(report.succeeded.isEmpty, "protected files were moved: \(report.succeeded.map(\.path))")
+        for path in protected {
+            try expect(exists(path), "\(path) is gone")
+        }
+        try expect(exists(home + "/Library/Messages/Attachments/ab/12/3F9C2B1A-6E0D/clip.mov"), "an attachment was moved")
+    }
+
+    /// Chat files are ticked one conversation at a time, the chats card cannot tick them all, and the totals count each
+    /// file once and leave the libraries out.
+    private func conversationTicksAndTotalsAreRight(chat: String) throws {
+        let hunters = model.spaceHunters
+        let ticked = hunters.selected
+        defer { hunters.selected = ticked }
+        guard let conversation = hunters.conversations.first(where: { $0.attachments.contains { $0.path == chat } }) else {
+            throw Failure("the conversation with the Messages attachment is not listed")
+        }
+        hunters.setAll(.chats, selected: true)
+        try expect(!hunters.selected.contains(chat), "the chats card ticked a Messages attachment")
+
+        hunters.setConversation(conversation, selected: true)
+        try expect(hunters.conversationState(conversation) == .all, "the conversation's box is not ticked")
+        try expect(conversation.attachments.allSatisfy { hunters.selected.contains($0.path) }, "not every file was ticked")
+        hunters.setConversation(conversation, selected: false)
+        try expect(hunters.conversationState(conversation) == .none, "the conversation's box is still ticked")
+
+        let total = SpaceHuntersModel.Hunter.allCases.filter { $0 != .libraries }.reduce(Int64(0)) { $0 + hunters.foundBytes($1) }
+        try expect(hunters.foundBytes == total, "the total includes the libraries")
+        try expect(hunters.foundBytes(.videos) == hunters.freeableBytes(.videos), "the videos headline is not what the Trash frees")
+        // Each ticked file counts once across the hunters.
+        var sizes: [String: Int64] = [:]
+        for hunter in SpaceHuntersModel.Hunter.allCases {
+            for item in hunters.removable(hunter) where hunters.selected.contains(item.path) { sizes[item.path] = item.bytes }
+        }
+        try expect(hunters.selectedBytes == sizes.values.reduce(0, +), "the ticked total counts a file twice")
+        try expect(hunters.selectedCount == sizes.count, "the ticked count counts a file twice")
     }
 
     /// Duplicates finds the two copies of the film, keeps one and moves the other.
