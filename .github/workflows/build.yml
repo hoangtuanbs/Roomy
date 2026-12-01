@@ -146,7 +146,9 @@ jobs:
             sips -s format jpeg -Z 1600 "$picture" --out "$sample/Photos/beach small.jpg" > /dev/null || true
           fi
           out="$RUNNER_TEMP/screenshots"
-          build/RoomyDisk.app/Contents/MacOS/RoomyDisk --scan "$sample" --tour "$out" &
+          # A fake home: on a self-hosted Mac the runner's real home (cloud drives, Mail, Messages) can stall the tour.
+          mkdir -p "$RUNNER_TEMP/tour-home"
+          CFFIXED_USER_HOME="$RUNNER_TEMP/tour-home" build/RoomyDisk.app/Contents/MacOS/RoomyDisk --scan "$sample" --tour "$out" &
           pid=$!
           for i in $(seq 1 180); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
           if kill -0 "$pid" 2>/dev/null; then
@@ -167,7 +169,8 @@ jobs:
         run: |
           sample="$RUNNER_TEMP/sample"
           out="$RUNNER_TEMP/screenshots-vi"
-          build/RoomyDisk.app/Contents/MacOS/RoomyDisk -AppleLanguages '(vi)' --scan "$sample" --tour "$out" &
+          mkdir -p "$RUNNER_TEMP/tour-home"
+          CFFIXED_USER_HOME="$RUNNER_TEMP/tour-home" build/RoomyDisk.app/Contents/MacOS/RoomyDisk -AppleLanguages '(vi)' --scan "$sample" --tour "$out" &
           pid=$!
           for i in $(seq 1 180); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
           if kill -0 "$pid" 2>/dev/null; then
