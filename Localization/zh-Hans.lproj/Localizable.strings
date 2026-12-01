@@ -1026,3 +1026,17 @@
 "Pages" = "页面";
 "Page %lld of %lld" = "第 %lld 页，共 %lld 页";
 "Full Disk Access is on, so RoomyDisk can see the whole disk." = "“完全磁盘访问权限”已开启，因此 RoomyDisk 可以查看整个磁盘。";
+
+/* What's new after an update, and the Help menu item */
+"What's New in RoomyDisk" = "RoomyDisk 新功能";
+"What's new in RoomyDisk %@" = "RoomyDisk %@ 新功能";
+"Back up old files to the cloud" = "把旧文件备份到云端";
+"Find big files you have not used in a while, move them to a cloud folder, and bring them back any time." = "找出你一段时间没用过的大文件，把它们移到云端文件夹，随时可以取回。";
+"Cloud Space for every cloud drive" = "适用于所有云盘的云空间";
+"See the space that iCloud, Dropbox, OneDrive and Google Drive keep on your Mac." = "查看 iCloud、Dropbox、OneDrive 和 Google Drive 在你的 Mac 上占用的空间。";
+"Space Freed history" = "已释放空间记录";
+"See how much space you have freed over time, by month and by tool." = "按月份和工具查看你随时间释放了多少空间。";
+"Ask about any item to see what it is and whether it is safe to remove." = "询问任意项目，了解它是什么以及删除是否安全。";
+"See which apps start when you log in, and turn off the ones you do not need." = "查看登录时打开的 App，并关闭你不需要的那些。";
+"Shortcuts actions" = "快捷指令操作";
+"Scan a folder, check free space, or find and clean junk from the Shortcuts app." = "扫描文件夹、检查可用空间，或在「快捷指令」App 中查找并清理垃圾文件。";

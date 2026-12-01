@@ -1026,3 +1026,17 @@
 "Pages" = "Các trang";
 "Page %lld of %lld" = "Trang %lld trên %lld";
 "Full Disk Access is on, so RoomyDisk can see the whole disk." = "Quyền Truy cập toàn bộ ổ đĩa đang bật, nên RoomyDisk có thể xem toàn bộ ổ đĩa.";
+
+/* What's new after an update, and the Help menu item */
+"What's New in RoomyDisk" = "Có gì mới trong RoomyDisk";
+"What's new in RoomyDisk %@" = "Có gì mới trong RoomyDisk %@";
+"Back up old files to the cloud" = "Sao lưu tệp cũ lên đám mây";
+"Find big files you have not used in a while, move them to a cloud folder, and bring them back any time." = "Tìm các tệp lớn lâu rồi chưa dùng, chuyển chúng vào thư mục đám mây, và đưa lại bất cứ lúc nào.";
+"Cloud Space for every cloud drive" = "Dung lượng đám mây cho mọi ổ đám mây";
+"See the space that iCloud, Dropbox, OneDrive and Google Drive keep on your Mac." = "Xem dung lượng mà iCloud, Dropbox, OneDrive và Google Drive giữ trên Mac của bạn.";
+"Space Freed history" = "Lịch sử dung lượng đã giải phóng";
+"See how much space you have freed over time, by month and by tool." = "Xem bạn đã giải phóng bao nhiêu dung lượng theo thời gian, theo tháng và theo công cụ.";
+"Ask about any item to see what it is and whether it is safe to remove." = "Hỏi về bất kỳ mục nào để xem nó là gì và có an toàn để xóa không.";
+"See which apps start when you log in, and turn off the ones you do not need." = "Xem những ứng dụng nào khởi động khi bạn đăng nhập, và tắt những ứng dụng bạn không cần.";
+"Shortcuts actions" = "Các hành động Phím tắt";
+"Scan a folder, check free space, or find and clean junk from the Shortcuts app." = "Quét một thư mục, kiểm tra dung lượng trống, hoặc tìm và dọn rác từ ứng dụng Phím tắt.";

@@ -1026,3 +1026,17 @@
 "Pages" = "Seiten";
 "Page %lld of %lld" = "Seite %lld von %lld";
 "Full Disk Access is on, so RoomyDisk can see the whole disk." = "Der volle Festplattenzugriff ist an, damit RoomyDisk die gesamte Festplatte sehen kann.";
+
+/* What's new after an update, and the Help menu item */
+"What's New in RoomyDisk" = "Neuigkeiten in RoomyDisk";
+"What's new in RoomyDisk %@" = "Neuigkeiten in RoomyDisk %@";
+"Back up old files to the cloud" = "Alte Dateien in die Cloud sichern";
+"Find big files you have not used in a while, move them to a cloud folder, and bring them back any time." = "Finde große Dateien, die du seit einiger Zeit nicht benutzt hast, verschiebe sie in einen Cloud-Ordner und hole sie jederzeit zurück.";
+"Cloud Space for every cloud drive" = "Cloud-Speicher für alle Cloud-Laufwerke";
+"See the space that iCloud, Dropbox, OneDrive and Google Drive keep on your Mac." = "Sieh dir an, wie viel Platz iCloud, Dropbox, OneDrive und Google Drive auf deinem Mac belegen.";
+"Space Freed history" = "Verlauf des freigegebenen Speichers";
+"See how much space you have freed over time, by month and by tool." = "Sieh dir an, wie viel Speicher du im Laufe der Zeit freigegeben hast, nach Monat und nach Werkzeug.";
+"Ask about any item to see what it is and whether it is safe to remove." = "Frag nach einem beliebigen Objekt, um zu sehen, was es ist und ob es sicher entfernt werden kann.";
+"See which apps start when you log in, and turn off the ones you do not need." = "Sieh dir an, welche Apps beim Anmelden starten, und schalte die aus, die du nicht brauchst.";
+"Shortcuts actions" = "Kurzbefehle-Aktionen";
+"Scan a folder, check free space, or find and clean junk from the Shortcuts app." = "Scanne einen Ordner, prüfe den freien Speicher oder finde und bereinige Datenmüll aus der App Kurzbefehle.";

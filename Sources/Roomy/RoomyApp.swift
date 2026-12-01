@@ -21,7 +21,7 @@ struct RoomyApp: App {
                 Button("About RoomyDisk") { About.show() }
                 CheckForUpdatesButton()
             }
-            HelpCommands()
+            HelpCommands(model: model)
             CommandGroup(after: .newItem) {
                 Button("Choose Folder…") { model.chooseFolder() }
                     .keyboardShortcut("o")
@@ -91,12 +91,15 @@ struct RoomyApp: App {
 }
 
 struct HelpCommands: Commands {
+    let model: AppModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
         // Lets a notification click open the main window when no window or menu bar icon is around.
         let _ = MainWindow.openAction = openWindow
         CommandGroup(replacing: .help) {
+            Button("What's New in RoomyDisk") { model.openWhatsNew() }
+            Divider()
             Button("Email Us…") { About.emailSupport() }
             Button("Donate…") { openWindow(id: "donate") }
             Divider()

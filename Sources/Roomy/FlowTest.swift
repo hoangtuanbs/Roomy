@@ -98,6 +98,7 @@ final class FlowTest {
         await run("notification-route") { try await self.notificationScenario() }
         await run("settings") { try await self.settingsScenario() }
         await run("welcome") { try await self.welcomeScenario() }
+        await run("whats-new") { try await self.whatsNewScenario() }
         await run("localization") { try await self.localizationScenario() }
         finish()
     }
@@ -359,6 +360,7 @@ final class FlowTest {
         model.showHistory = false
         model.showExplain = false
         model.showOnboarding = false
+        model.showWhatsNew = false
         let start = Date()
         while mainWindow?.attachedSheet != nil && Date().timeIntervalSince(start) < 5 {
             try? await Task.sleep(for: .milliseconds(100))
@@ -367,6 +369,38 @@ final class FlowTest {
     }
 
     // MARK: Scenarios
+
+    /// What's new: after an update (lastSeenVersion is an older version) the sheet opens once with the running
+    /// version's notes, closing it records the version as seen, and the next launch shows nothing. The Help menu
+    /// item opens it on request. The running build may have no notes; then nothing opens at launch.
+    private func whatsNewScenario() async throws {
+        let defaults = AppEnvironment.defaults
+        let current = AppEnvironment.appVersion
+        model.showOnboarding = false
+        defaults.set("0.0.1", forKey: AppModel.lastSeenVersionKey)
+        model.presentWhatsNewAtLaunch()
+        let due = ReleaseNotes.toShow(current: current, lastSeen: "0.0.1")
+        try expect(model.showWhatsNew == (due != nil),
+                   "What's new is \(model.showWhatsNew ? "open" : "closed") after an update to \(current)")
+        if let due {
+            try expect(model.whatsNewEntry == due, "What's new shows \(model.whatsNewEntry?.version ?? "nothing"), not \(due.version)")
+            try await expectSheet("What's new")
+        }
+        model.showWhatsNew = false
+        try expect(defaults.string(forKey: AppModel.lastSeenVersionKey) == current,
+                   "lastSeenVersion is \(defaults.string(forKey: AppModel.lastSeenVersionKey) ?? "unset"), not \(current)")
+
+        model.presentWhatsNewAtLaunch()
+        try expect(!model.showWhatsNew, "What's new opened again on the next launch")
+
+        model.openWhatsNew()
+        let fallback = ReleaseNotes.entry(for: current) ?? ReleaseNotes.newest
+        try expect(model.showWhatsNew && model.whatsNewEntry == fallback,
+                   "the Help menu item did not open the notes of \(current)")
+        try await expectSheet("What's new")
+        model.showWhatsNew = false
+        try expect(defaults.string(forKey: AppModel.lastSeenVersionKey) == current, "the Help menu item changed lastSeenVersion")
+    }
 
     /// The first-launch welcome: it opens on its first page while welcomeSeen is unset, its pages move through the
     /// model, and Start scanning closes it, marks it seen and starts no second scan.

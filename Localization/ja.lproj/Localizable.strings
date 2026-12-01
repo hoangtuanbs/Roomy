@@ -1026,3 +1026,17 @@
 "Pages" = "ページ";
 "Page %lld of %lld" = "ページ %lld / %lld";
 "Full Disk Access is on, so RoomyDisk can see the whole disk." = "フルディスクアクセスがオンのため、RoomyDisk はディスク全体を見ることができます。";
+
+/* What's new after an update, and the Help menu item */
+"What's New in RoomyDisk" = "RoomyDisk の新機能";
+"What's new in RoomyDisk %@" = "RoomyDisk %@ の新機能";
+"Back up old files to the cloud" = "古いファイルをクラウドにバックアップ";
+"Find big files you have not used in a while, move them to a cloud folder, and bring them back any time." = "しばらく使っていない大きなファイルを探し、クラウドのフォルダに移動して、いつでも元に戻せます。";
+"Cloud Space for every cloud drive" = "すべてのクラウドドライブのためのクラウド容量";
+"See the space that iCloud, Dropbox, OneDrive and Google Drive keep on your Mac." = "iCloud、Dropbox、OneDrive、Google Drive が Mac 上で占有している容量を確認できます。";
+"Space Freed history" = "解放した容量の履歴";
+"See how much space you have freed over time, by month and by tool." = "解放した容量を、月別やツール別に時系列で確認できます。";
+"Ask about any item to see what it is and whether it is safe to remove." = "項目について尋ねると、それが何か、削除しても安全かどうかがわかります。";
+"See which apps start when you log in, and turn off the ones you do not need." = "ログイン時に起動するアプリを確認し、不要なものはオフにできます。";
+"Shortcuts actions" = "ショートカットのアクション";
+"Scan a folder, check free space, or find and clean junk from the Shortcuts app." = "フォルダをスキャンしたり、空き容量を確認したり、ショートカット App からジャンクを探して削除したりできます。";

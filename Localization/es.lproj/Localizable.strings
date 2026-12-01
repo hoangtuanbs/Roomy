@@ -1026,3 +1026,17 @@
 "Pages" = "Páginas";
 "Page %lld of %lld" = "Página %lld de %lld";
 "Full Disk Access is on, so RoomyDisk can see the whole disk." = "El acceso total al disco está activado, así que RoomyDisk puede ver todo el disco.";
+
+/* What's new after an update, and the Help menu item */
+"What's New in RoomyDisk" = "Novedades de RoomyDisk";
+"What's new in RoomyDisk %@" = "Novedades de RoomyDisk %@";
+"Back up old files to the cloud" = "Haz copias de seguridad de archivos antiguos en la nube";
+"Find big files you have not used in a while, move them to a cloud folder, and bring them back any time." = "Encuentra archivos grandes que no has usado hace tiempo, muévelos a una carpeta en la nube y recupéralos cuando quieras.";
+"Cloud Space for every cloud drive" = "Espacio en la nube para todas tus unidades";
+"See the space that iCloud, Dropbox, OneDrive and Google Drive keep on your Mac." = "Consulta el espacio que iCloud, Dropbox, OneDrive y Google Drive ocupan en tu Mac.";
+"Space Freed history" = "Historial de espacio liberado";
+"See how much space you have freed over time, by month and by tool." = "Consulta cuánto espacio has liberado con el tiempo, por mes y por herramienta.";
+"Ask about any item to see what it is and whether it is safe to remove." = "Pregunta por cualquier elemento para ver qué es y si es seguro eliminarlo.";
+"See which apps start when you log in, and turn off the ones you do not need." = "Consulta qué apps se abren al iniciar sesión y desactiva las que no necesites.";
+"Shortcuts actions" = "Acciones de Atajos";
+"Scan a folder, check free space, or find and clean junk from the Shortcuts app." = "Escanea una carpeta, comprueba el espacio libre o busca y limpia archivos basura desde la app Atajos.";

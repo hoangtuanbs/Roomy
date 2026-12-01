@@ -165,6 +165,13 @@ final class AppModel {
     /// The welcome sheet's pages and which of them it shows; see `presentOnboardingAtLaunch`.
     let onboarding = OnboardingModel()
     var showOnboarding = false
+    /// The "What's new" sheet: the version's notes it shows, and whether it is open; see `presentWhatsNewAtLaunch`.
+    var whatsNewEntry: ReleaseNotes.Entry?
+    var showWhatsNew = false
+    /// Notes due after the welcome closes, so the two sheets never open together.
+    private var whatsNewWaitingForWelcome: ReleaseNotes.Entry?
+    /// The version the app last started at, so "What's new" opens once after an update.
+    static let lastSeenVersionKey = "lastSeenVersion"
 
     let policy = AppEnvironment.policy
     let home = AppEnvironment.home
@@ -183,7 +190,10 @@ final class AppModel {
         spaceHunters.onRemoved = { [weak self] paths in self?.applyRemoved(paths) }
         spaceHunters.onShowAccessHelp = { [weak self] in self?.showAccessHelpFromHunters() }
         autoCheck.onRemoved = { [weak self] paths in self?.applyRemoved(paths) }
-        if !AppEnvironment.isFlowTest { presentOnboardingAtLaunch() }
+        if !AppEnvironment.isFlowTest {
+            presentOnboardingAtLaunch()
+            presentWhatsNewAtLaunch()
+        }
 
         installKeyMonitor()
         QuickLook.shared.onMove = { [weak self] delta in self?.moveSelection(by: delta) }
@@ -694,6 +704,7 @@ final class AppModel {
     private var anySheetOpen: Bool {
         showReview || showCompress || showSmartClean || showDuplicates || showUninstaller || showSpaceHunters
             || showCloudSpace || showCloudBackup || showDiskHealth || showHistory || showExplain || showOnboarding
+            || showWhatsNew
     }
 
     /// Space opens and closes Quick Look for the selection, unless a text field is being edited.
@@ -1093,6 +1104,40 @@ final class AppModel {
         AppEnvironment.defaults.set(true, forKey: OnboardingModel.dismissedKey)
         AppEnvironment.defaults.set(true, forKey: OnboardingModel.welcomeSeenKey)
         showOnboarding = false
+        // Notes that waited for the welcome open once it is gone. A short pause lets the welcome's sheet close first.
+        if let entry = whatsNewWaitingForWelcome {
+            whatsNewWaitingForWelcome = nil
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(500))
+                whatsNewEntry = entry
+                showWhatsNew = true
+            }
+        }
+    }
+
+    /// Decides whether "What's new" opens at launch, and records the running version as seen. After an update it
+    /// opens once, with the notes of the new version; a fresh install, a later launch or a version without notes
+    /// shows nothing. While the welcome is open, the notes wait until it closes.
+    func presentWhatsNewAtLaunch() {
+        let defaults = AppEnvironment.defaults
+        let current = AppEnvironment.appVersion
+        let lastSeen = defaults.string(forKey: Self.lastSeenVersionKey)
+        defaults.set(current, forKey: Self.lastSeenVersionKey)
+        guard let entry = ReleaseNotes.toShow(current: current, lastSeen: lastSeen) else { return }
+        if showOnboarding {
+            whatsNewWaitingForWelcome = entry
+        } else {
+            whatsNewEntry = entry
+            showWhatsNew = true
+        }
+    }
+
+    /// Opens "What's New in RoomyDisk" from the Help menu: this version's notes, or the newest notes when this
+    /// version has none. It does not change the version recorded as seen.
+    func openWhatsNew() {
+        guard let entry = ReleaseNotes.entry(for: AppEnvironment.appVersion) ?? ReleaseNotes.newest else { return }
+        whatsNewEntry = entry
+        showWhatsNew = true
     }
 
     /// The welcome's last button: closes it and starts the home folder scan, unless a scan is already running or
