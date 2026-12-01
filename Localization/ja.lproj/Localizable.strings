@@ -1207,3 +1207,7 @@
 /* Watch every drive: growth alerts for watched folders */
 "%@ is now %@, over the %@ you set." = "%@ は現在 %@ で、設定した %@ を超えています。";
 "%@ grew by %@ since %@." = "%@ は %@ 増加しました（%@ 以降）。";
+
+/* Other drives in the sidebar */
+"Drives" = "ドライブ";
+"Not answering" = "応答なし";

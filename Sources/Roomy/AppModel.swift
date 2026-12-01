@@ -67,12 +67,15 @@ struct Location: Identifiable, Hashable {
     let symbol: String
     var total: Int64? = nil
     var available: Int64? = nil
+    /// False for a drive that did not answer in time; the sidebar shows it dimmed and does not open it.
+    var isAnswering = true
 }
 
 @MainActor
 @Observable
 final class AppModel {
-    var volumes: [Location] = []
+    /// The mounted drives, read off the main thread; the sidebar's Disks and Drives sections show them.
+    let drives = DriveListModel()
     var folders: [Location] = []
     var selectedPath: String?
 
@@ -294,19 +297,8 @@ final class AppModel {
     }
 
     func refreshLocations() {
-        let keys: [URLResourceKey] = [.volumeNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]
-        let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) ?? []
-        volumes = urls.compactMap { url in
-            guard let values = try? url.resourceValues(forKeys: Set(keys)) else { return nil }
-            let isRoot = url.path == "/"
-            return Location(
-                path: url.path,
-                name: values.volumeName ?? url.lastPathComponent,
-                symbol: isRoot ? "internaldrive" : "externaldrive",
-                total: values.volumeTotalCapacity.map { Int64($0) },
-                available: values.volumeAvailableCapacityForImportantUsage
-            )
-        }
+        // The drives are read in the background: a share that does not answer must not hold up the main thread.
+        drives.refresh()
         let fm = FileManager.default
         let standard: [(String, String)] = [
             ("Desktop", "menubar.dock.rectangle"), ("Documents", "doc"), ("Downloads", "arrow.down.circle"),

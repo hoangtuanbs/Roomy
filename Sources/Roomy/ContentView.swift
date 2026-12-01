@@ -95,7 +95,7 @@ extension AppModel {
     /// rather than its path. "RoomyDisk" before any scan.
     var locationName: String {
         guard let root = tree?.rootPath ?? selectedPath else { return "RoomyDisk" }
-        if let volume = volumes.first(where: { $0.path == root }) { return volume.name }
+        if let volume = drives.all.first(where: { $0.path == root }) { return volume.name }
         if let folder = folders.first(where: { $0.path == root }) { return folder.name }
         let name = (root as NSString).lastPathComponent
         return name.isEmpty ? root : name

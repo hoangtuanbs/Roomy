@@ -1207,3 +1207,7 @@
 /* Watch every drive: growth alerts for watched folders */
 "%@ is now %@, over the %@ you set." = "%@ fait maintenant %@, au-delà des %@ que vous avez définis.";
 "%@ grew by %@ since %@." = "%@ a grossi de %@ depuis le %@.";
+
+/* Other drives in the sidebar */
+"Drives" = "Lecteurs";
+"Not answering" = "Ne répond pas";

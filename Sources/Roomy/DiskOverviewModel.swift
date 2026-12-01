@@ -42,17 +42,40 @@ final class DiskOverviewModel {
     var snapshotMountPoint: String? { volumePath.map(DiskSpace.snapshotMountPoint(forVolume:)) }
     var timeMachineSnapshots: [LocalSnapshot] { snapshots.filter(\.isTimeMachine) }
 
-    /// Reads the disk that holds `scanRoot`. Snapshots are listed again only when the disk changes.
+    /// Reads the disk that holds `scanRoot` off the main thread, since a share that does not answer can hold the
+    /// read for a long time. Snapshots are listed again only when the disk changes.
     func refresh(scanRoot: String, scanned: Int64) {
-        let volume = DiskSpace.volumePath(forPath: scanRoot)
-        let changed = volume != volumePath
-        volumePath = volume
-        isWholeDisk = DiskSpace.isWholeDisk(scanRoot: scanRoot, volumePath: volume)
-        space = DiskSpace.read(forPath: scanRoot, scanned: scanned)
-        let url = URL(fileURLWithPath: volume ?? scanRoot)
-        volumeName = (try? url.resourceValues(forKeys: [.volumeNameKey]).volumeName) ?? url.lastPathComponent
-        if changed || snapshotState == .idle { loadSnapshots() }
+        generation += 1
+        let current = generation
+        Task {
+            let reading = await Task.detached(priority: .userInitiated) { () -> DiskReading in
+                let volume = DiskSpace.volumePath(forPath: scanRoot)
+                let url = URL(fileURLWithPath: volume ?? scanRoot)
+                return DiskReading(
+                    volume: volume,
+                    isWholeDisk: DiskSpace.isWholeDisk(scanRoot: scanRoot, volumePath: volume),
+                    space: DiskSpace.read(forPath: scanRoot, scanned: scanned),
+                    volumeName: (try? url.resourceValues(forKeys: [.volumeNameKey]).volumeName) ?? url.lastPathComponent
+                )
+            }.value
+            guard current == generation else { return }
+            let changed = reading.volume != volumePath
+            volumePath = reading.volume
+            isWholeDisk = reading.isWholeDisk
+            space = reading.space
+            volumeName = reading.volumeName
+            if changed || snapshotState == .idle { loadSnapshots() }
+        }
     }
+
+    /// What one read of the disk found, gathered off the main thread.
+    private struct DiskReading: Sendable {
+        let volume: String?
+        let isWholeDisk: Bool
+        let space: DiskSpace?
+        let volumeName: String
+    }
+    private var generation = 0
 
     func loadSnapshots() {
         guard let mount = snapshotMountPoint else { return }

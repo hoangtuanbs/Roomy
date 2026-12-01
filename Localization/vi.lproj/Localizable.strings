@@ -1207,3 +1207,7 @@
 /* Watch every drive: growth alerts for watched folders */
 "%@ is now %@, over the %@ you set." = "%@ hiện là %@, vượt quá giới hạn %@ bạn đã đặt.";
 "%@ grew by %@ since %@." = "%@ đã tăng thêm %@ kể từ %@.";
+
+/* Other drives in the sidebar */
+"Drives" = "Ổ khác";
+"Not answering" = "Không phản hồi";

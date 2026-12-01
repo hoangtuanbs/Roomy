@@ -1207,3 +1207,7 @@
 /* Watch every drive: growth alerts for watched folders */
 "%@ is now %@, over the %@ you set." = "%@ 现在占用 %@，超过了你设置的 %@。";
 "%@ grew by %@ since %@." = "%@ 增加了 %@（自 %@ 以来）。";
+
+/* Other drives in the sidebar */
+"Drives" = "驱动器";
+"Not answering" = "无响应";

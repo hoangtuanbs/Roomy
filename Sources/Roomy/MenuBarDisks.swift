@@ -32,17 +32,20 @@ final class MenuBarDiskModel {
         }
     }
 
-    /// Reads the disks again. Bars move with a spring unless Reduce Motion is on.
+    /// Reads the disks again off the main thread, so a share that does not answer cannot stall the menu bar.
+    /// Bars move with a spring unless Reduce Motion is on.
     func refresh() {
-        let fresh = Self.readDisks()
-        withAnimation(Motion.spring.unless(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)) { disks = fresh }
-        if let startup = fresh.first(where: \.isStartup) {
-            LowSpaceNotifier.checkStartupDisk(free: startup.space.availableForImportantUsage)
+        Task {
+            let fresh = await Task.detached(priority: .utility) { Self.readDisks() }.value
+            withAnimation(Motion.spring.unless(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)) { disks = fresh }
+            if let startup = fresh.first(where: \.isStartup) {
+                LowSpaceNotifier.checkStartupDisk(free: startup.space.availableForImportantUsage)
+            }
         }
     }
 
     /// The startup disk first, then the external disks mounted under /Volumes.
-    static func readDisks() -> [MenuBarDisk] {
+    nonisolated static func readDisks() -> [MenuBarDisk] {
         var result: [MenuBarDisk] = []
         if let space = DiskSpace.read(forPath: "/", scanned: 0) {
             result.append(MenuBarDisk(path: "/", name: volumeName(URL(fileURLWithPath: "/")) ?? String(localized: "Startup disk"),
@@ -58,7 +61,7 @@ final class MenuBarDiskModel {
         return result
     }
 
-    private static func volumeName(_ url: URL) -> String? {
+    private nonisolated static func volumeName(_ url: URL) -> String? {
         try? url.resourceValues(forKeys: [.volumeNameKey]).volumeName
     }
 }
