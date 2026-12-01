@@ -1424,6 +1424,8 @@ final class FlowTest {
             (AppEnvironment.scanHistory.records(for: home).first?.date ?? .distantPast) >= first
         }
         try await waitUntil("the growth notice", limit: 30) { growthNotices().count > before }
+        // The notice goes out before the alert time is saved, so wait for the save too.
+        try await waitUntil("the alert time for Movies", limit: 30) { GrowthAlertSettings.lastAlerts[movies] != nil }
         let fresh = growthNotices()
         try expect(fresh.count == before + 1, "the rescan posted \(fresh.count - before) growth notices, expected 1")
         try expect(fresh.last == GrowthAlertNotifier.identifierPrefix + movies, "the notice is for \(fresh.last ?? "nothing")")
