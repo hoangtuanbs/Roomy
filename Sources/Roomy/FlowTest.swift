@@ -1457,11 +1457,21 @@ final class FlowTest {
         let projects = home + "/Projects"
         let before = store.records(for: home).first?.bytes(at: projects) ?? 0
         defaults.removeObject(forKey: BackgroundCheckSettings.lastCheckKey)
+        // The event id of the saved scan: the change is the first thing after it.
+        let since = AppEnvironment.scanCache.load(root: home)?.journalID ?? 0
+        try expect(since > 0, "the saved scan has no FSEvents id to check from")
         // A file added since the last scan, so the check has something to find.
         try write("Projects/background.bin", bytes: 1_500_000, fill: 26)
         defer { try? FileManager.default.removeItem(atPath: projects + "/background.bin") }
-        // FSEvents writes its history a moment after the change.
-        try? await Task.sleep(for: .seconds(1.5))
+        // Wait until FSEvents reports the new file, rather than sleeping and hoping it was written.
+        var reported = false
+        let deadline = Date().addingTimeInterval(60)
+        while !reported && Date() < deadline {
+            let history = await ChangeJournal.changes(under: home, since: since)
+            reported = history?.changes.contains { $0.path.hasPrefix(projects) } ?? false
+            if !reported { try? await Task.sleep(for: .milliseconds(200)) }
+        }
+        try expect(reported, "FSEvents did not report the new file in Projects")
 
         let start = Date()
         let result = await BackgroundChecker.run(root: home, now: start, timeLimit: 120)
