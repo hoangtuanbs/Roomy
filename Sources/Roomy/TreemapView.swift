@@ -1,7 +1,7 @@
 import RoomyCore
 import SwiftUI
 
-struct TreemapTile {
+struct TreemapTile: Equatable {
     let node: ScanTree.Index?
     let rect: CGRect
     let depth: Int
@@ -64,6 +64,8 @@ struct TreemapView: View {
         .background(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).fill(Palette.well))
         .overlay(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).strokeBorder(Palette.border))
         .clipShape(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(String(localized: "Map"))
     }
 }
 
@@ -80,13 +82,19 @@ enum MapZoom {
 
 /// Invisible accessibility elements over the top tiles, so VoiceOver can read and act on each one. Only the biggest
 /// tiles get one, to keep the accessibility tree small.
-private struct TreemapElements: View {
+private struct TreemapElements: View, Equatable {
     @Environment(AppModel.self) private var model
     let tree: ScanTree
+    let version: Int
     let tiles: [TreemapTile]
     let folderSize: Int64
 
     private static let limit = 50
+
+    /// Only a new layout or folder size changes the elements, so hovering a tile does not rebuild them.
+    static func == (lhs: TreemapElements, rhs: TreemapElements) -> Bool {
+        lhs.version == rhs.version && lhs.folderSize == rhs.folderSize && lhs.tiles == rhs.tiles
+    }
 
     var body: some View {
         let order = TreemapBuilder.ordered(tiles, tree: tree).prefix(Self.limit)
@@ -137,6 +145,27 @@ private final class TileMemory {
     var current: [TreemapTile] = []
     var previous: [TreemapTile] = []
 
+    /// The layout for a tree, version, folder and size, built by `make` only when one of them changes. Hovering over
+    /// the map changes the view but not the layout, so the layout is not worked out again for each mouse move.
+    func layout(tree: ScanTree, version: Int, folder: ScanTree.Index, size: CGSize,
+                make: () -> [TreemapTile]) -> [TreemapTile] {
+        let key = LayoutKey(tree: ObjectIdentifier(tree), version: version, folder: folder, size: size)
+        if key != cachedKey {
+            cachedKey = key
+            cachedTiles = make()
+        }
+        return cachedTiles
+    }
+
+    private struct LayoutKey: Equatable {
+        let tree: ObjectIdentifier
+        let version: Int
+        let folder: ScanTree.Index
+        let size: CGSize
+    }
+    private var cachedKey: LayoutKey?
+    private var cachedTiles: [TreemapTile] = []
+
     /// Records `tiles` as the layout for `version` and returns the layout before it.
     func remember(_ tiles: [TreemapTile], tree: ScanTree, version: Int) -> [TreemapTile] {
         let id = ObjectIdentifier(tree)
@@ -167,7 +196,9 @@ private struct TreemapCanvas: View {
         GeometryReader { geo in
             if let tree = model.tree {
                 let version = model.treeVersion
-                let tiles = TreemapBuilder.tiles(tree: tree, folder: folder, in: CGRect(origin: .zero, size: geo.size))
+                let tiles = memory.layout(tree: tree, version: version, folder: folder, size: geo.size) {
+                    TreemapBuilder.tiles(tree: tree, folder: folder, in: CGRect(origin: .zero, size: geo.size))
+                }
                 let previous = memory.remember(tiles, tree: tree, version: version)
                 let hovered = model.hovered
 
@@ -192,11 +223,13 @@ private struct TreemapCanvas: View {
                     }
                 }
                 .gesture(SpatialTapGesture(count: 2).onEnded { value in
+                    focused = true
                     if let node = hit(tiles, at: value.location, preferInner: false) {
                         if tree.kind(node) == .directory { model.open(node) } else { model.reveal(node) }
                     }
                 })
                 .simultaneousGesture(SpatialTapGesture().onEnded { value in
+                    focused = true
                     model.selection = hit(tiles, at: value.location, preferInner: true)
                 })
                 .trayDraggable(hovered, model: model)
@@ -223,7 +256,8 @@ private struct TreemapCanvas: View {
                     return .handled
                 }
                 .overlay {
-                    TreemapElements(tree: tree, tiles: tiles, folderSize: tree.size(folder))
+                    TreemapElements(tree: tree, version: version, tiles: tiles, folderSize: tree.size(folder))
+                        .equatable()
                 }
             }
         }

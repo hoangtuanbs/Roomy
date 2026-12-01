@@ -16,6 +16,8 @@ struct RingsView: View {
         .background(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).fill(Palette.well))
         .overlay(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).strokeBorder(Palette.border))
         .clipShape(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(String(localized: "Rings"))
     }
 }
 
@@ -37,6 +39,25 @@ private struct RingGeometry {
     func radii(_ depth: Int) -> (inner: CGFloat, outer: CGFloat) {
         let inner = hole + CGFloat(depth - 1) * ring + 1.5
         return (inner, inner + ring - 3)
+    }
+
+    /// The box around one segment, from its inner to its outer edge, so its VoiceOver element covers the arc.
+    func bounds(depth: Int, start: Double, end: Double) -> CGRect {
+        let (inner, outer) = radii(depth)
+        let steps = 24
+        var low = CGPoint(x: CGFloat.infinity, y: CGFloat.infinity)
+        var high = CGPoint(x: -CGFloat.infinity, y: -CGFloat.infinity)
+        for step in 0...steps {
+            let fraction = start + (end - start) * Double(step) / Double(steps)
+            let angle = -Double.pi / 2 + fraction * 2 * Double.pi
+            for radius in [inner, outer] {
+                let x = center.x + radius * CGFloat(cos(angle))
+                let y = center.y + radius * CGFloat(sin(angle))
+                low = CGPoint(x: min(low.x, x), y: min(low.y, y))
+                high = CGPoint(x: max(high.x, x), y: max(high.y, y))
+            }
+        }
+        return CGRect(x: low.x, y: low.y, width: high.x - low.x, height: high.y - low.y)
     }
 
     func locate(_ point: CGPoint) -> (depth: Int, fraction: Double)? {
@@ -82,16 +103,13 @@ private struct RingsElements: View {
             tree.size(a) > tree.size(b)
         }
         let shown = Set(bySize.prefix(Self.limit))
-        let (inner, outer) = geometry.radii(1)
         ZStack {
             ForEach(top.filter { shown.contains($0.node) }, id: \.node) { (arc: SunburstArc) in
-                let angle = -Double.pi / 2 + (arc.start + arc.end) / 2 * 2 * Double.pi
-                let radius = (inner + outer) / 2
                 let share = Double(tree.size(arc.node)) / Double(max(1, folderSize))
+                let box = geometry.bounds(depth: 1, start: arc.start, end: arc.end)
                 Color.clear
-                    .frame(width: 24, height: 24)
-                    .position(x: geometry.center.x + radius * CGFloat(cos(angle)),
-                              y: geometry.center.y + radius * CGFloat(sin(angle)))
+                    .frame(width: box.width, height: box.height)
+                    .position(x: box.midX, y: box.midY)
                     .allowsHitTesting(false)
                     .accessibilityElement()
                     .accessibilityLabel(TileAccessibility.label(name: tree.name(arc.node), size: tree.size(arc.node), share: share))
@@ -160,6 +178,7 @@ private struct RingsChart: View {
                             }
                         }
                         .gesture(SpatialTapGesture().onEnded { value in
+                            focused = true
                             guard let spot = geometry.locate(value.location) else {
                                 model.selection = nil
                                 return
@@ -197,10 +216,12 @@ private struct RingsChart: View {
 
                     RingsElements(tree: tree, folder: folder, arcs: arcs, geometry: geometry)
 
+                    // RingsElements already reads the centre, so VoiceOver does not read it twice.
                     CenterLabel(tree: tree, folder: folder, canGoUp: folder != ScanTree.root, highlighted: overCenter)
                         .frame(width: geometry.hole * 2 - 8, height: geometry.hole * 2 - 8)
                         .position(geometry.center)
                         .allowsHitTesting(false)
+                        .accessibilityHidden(true)
 
                     if let node = hovered, let pointer, arcs.contains(where: { $0.node == node }) {
                         RingTooltip(tree: tree, node: node, color: model.category(of: node).color)
