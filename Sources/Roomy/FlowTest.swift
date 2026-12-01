@@ -90,6 +90,8 @@ final class FlowTest {
         await run("cloud-space") { try await self.cloudSpaceScenario() }
         await run("google-drive") { try await self.googleDriveScenario() }
         await run("cloud-backup") { try await self.cloudBackupScenario() }
+        await run("space-changes") { try await self.spaceChangesScenario() }
+        await run("drives") { try await self.drivesScenario() }
         await run("developer-space") { try await self.developerSpaceScenario() }
         await run("automatic-check") { try await self.automaticCheckScenario() }
         await run("quick-clean") { try await self.quickCleanScenario() }
@@ -360,6 +362,7 @@ final class FlowTest {
         model.showSpaceHunters = false
         model.showCloudSpace = false
         model.showCloudBackup = false
+        model.showSpaceChanges = false
         model.showDeveloperSpace = false
         model.showDiskHealth = false
         model.showHistory = false
@@ -1299,6 +1302,92 @@ final class FlowTest {
 
     /// Cloud Backup finds two big files nobody used for a year, moves the one left ticked into the fake iCloud Drive
     /// (next to a file with its name, with an alias in its old place and a record in the sandbox), then restores it.
+    /// Space Changes compares the newest saved sizes with the ones from about a week ago. A 30 MB file is added to
+    /// Movies after the first record was saved, so Movies grew by it and so did the whole folder. Showing a change on
+    /// the map selects its folder, and one saved record is not enough to compare.
+    private func spaceChangesScenario() async throws {
+        let store = AppEnvironment.scanHistory
+        try expect(isInSandbox(store.directory), "the history is at \(store.directory)")
+        let movies = home + "/Movies"
+        let file = try sandboxed(movies + "/space change.bin")
+        let pictures = home + "/Pictures"
+        defer {
+            try? FileManager.default.removeItem(atPath: file)
+            store.remove(root: pictures)
+        }
+        store.remove(root: home)
+
+        model.scan(path: home, useCache: false)
+        try await waitUntil("the first scan", limit: 60) { if case .ready = model.state { return !model.isRefreshing }; return false }
+        guard let first = store.records(for: home).first else { throw Failure("the scan saved no size record") }
+        try expect(first.bytes(at: movies) != nil, "the saved record has no size for Movies")
+
+        // A record from eight days ago, as the folder was before the file was added.
+        try store.append(FolderSizes(rootPath: home, date: Date().addingTimeInterval(-8 * 86_400),
+                                     volumeID: first.volumeID, sizes: first.sizes))
+        try write("Movies/space change.bin", bytes: 30_000_000, fill: 31)
+        model.scan(path: home, useCache: false)
+        try await waitUntil("the second scan", limit: 60) { if case .ready = model.state { return !model.isRefreshing }; return false }
+        let records = store.records(for: home)
+        try expect(records.count == 2, "\(records.count) records were saved, expected 2 (today's and the one from eight days ago)")
+
+        model.openSpaceChanges()
+        try await expectSheet("Space Changes")
+        let changes = model.spaceChanges
+        try await waitUntil("the comparison", limit: 10) { changes.loaded }
+        guard let comparison = changes.comparison else { throw Failure("no comparison was made") }
+        try expect(!comparison.baseline.isFallback, "the eight-day-old record was not used as the week-ago record")
+        let old = comparison.baseline.record, new = comparison.newest
+        let moved = (new.bytes(at: movies) ?? 0) - (old.bytes(at: movies) ?? 0)
+        try expect(moved >= 30_000_000, "Movies grew by \(moved) bytes, expected at least 30 MB")
+        guard let entry = changes.grew.first(where: { $0.path == movies }) else {
+            throw Failure("Movies is not in Grew: \(changes.grew.map(\.path))")
+        }
+        try expect(entry.delta == moved, "Movies changed by \(entry.delta), the records say \(moved)")
+        let total = (new.rootBytes ?? 0) - (old.rootBytes ?? 0)
+        try expect(changes.totalDelta == total && total >= 30_000_000, "the total change is \(changes.totalDelta ?? 0), expected \(total)")
+
+        // Drilling in lists the changes inside the folder; going back shows the whole folder again.
+        changes.drill(into: movies)
+        try expect(changes.isDrilled && changes.focus == movies, "drilling into Movies did not work")
+        changes.showAll()
+        try expect(!changes.isDrilled, "going back did not show the whole folder")
+
+        // Show in Map selects the folder on the map and closes the sheet.
+        let tree = try self.tree
+        try expect(model.canShowInMap(movies), "Movies is not in the scan")
+        model.showInMap(movies)
+        try expect(!model.showSpaceChanges, "the sheet stayed open after Show in Map")
+        try expect(model.selection.map { tree.path(of: $0) } == movies, "the selection is \(model.selection.map { tree.path(of: $0) } ?? "none")")
+        try expect(tree.path(of: model.currentFolder) == home, "the map is in \(tree.path(of: model.currentFolder)), not the folder above Movies")
+
+        // One saved record is not enough to compare: there is nothing to show beyond the empty state.
+        store.remove(root: pictures)
+        try store.append(FolderSizes(rootPath: pictures, date: Date(), sizes: [pictures: 1_000_000]))
+        changes.open(root: pictures)
+        try await waitUntil("the single record", limit: 10) { changes.loaded }
+        try expect(changes.comparison == nil && changes.recordCount == 1,
+                   "one record gave comparison \(changes.comparison != nil), \(changes.recordCount) records")
+    }
+
+    /// The sidebar's Drives section lists the external drive and the network share, not the startup disk. The share
+    /// did not answer, so it is marked Not answering and cannot be opened. Names come from the drive that holds a path.
+    private func drivesScenario() async throws {
+        let drives = model.drives
+        try await waitUntil("the drive list", limit: 20) { drives.startup != nil && drives.others.count == 2 }
+        try expect(drives.startup?.path == "/", "the startup disk is \(drives.startup?.path ?? "missing")")
+        guard let backup = drives.others.first(where: { $0.path == "/Volumes/Flow Backup" }),
+              let nas = drives.others.first(where: { $0.path == "/Volumes/Flow NAS" }) else {
+            throw Failure("the drives are \(drives.others.map(\.path))")
+        }
+        try expect(backup.kind == .external && backup.isResponding, "Flow Backup is \(backup.kind), responding \(backup.isResponding)")
+        try expect(nas.kind == .network && !nas.isResponding, "Flow NAS is \(nas.kind), responding \(nas.isResponding)")
+        try expect(!Location(drive: nas).isAnswering && Location(drive: backup).isAnswering,
+                   "the sidebar rows do not show which drive is not answering")
+        try expect(drives.driveName(for: "/Volumes/Flow NAS/Projects") == "Flow NAS", "the name for a folder on the share is \(drives.driveName(for: "/Volumes/Flow NAS/Projects"))")
+        try expect(drives.driveName(for: home) == "Macintosh HD", "the name for the home folder is \(drives.driveName(for: home))")
+    }
+
     private func cloudBackupScenario() async throws {
         let backup = model.cloudBackup
         let render = home + "/Documents/Renders/final render.mov"
