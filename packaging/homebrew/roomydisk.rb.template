@@ -17,8 +17,11 @@ cask "roomydisk" do
 
   app "RoomyDisk.app"
 
+  # `brew uninstall --zap` removes the app's settings, cleanup history and scan cache. It keeps
+  # ~/Library/Application Support/RoomyDisk: that folder holds cloud-backup.json, the only record of the files Cloud
+  # Backup moved to a cloud folder, so removing it would lose the way back to them.
   zap trash: [
-    "~/Library/Application Support/io.github.hoangtuanbs.Roomy",
+    "~/Library/Application Support/Roomy",
     "~/Library/Caches/io.github.hoangtuanbs.Roomy",
     "~/Library/HTTPStorages/io.github.hoangtuanbs.Roomy",
     "~/Library/Preferences/io.github.hoangtuanbs.Roomy.plist",
