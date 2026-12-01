@@ -1242,3 +1242,21 @@
 "Opens the changes inside this folder" = "打开此文件夹内的变化";
 "Show in Map" = "在地图中显示";
 "This folder is not in the current scan." = "此文件夹不在当前扫描结果中。";
+
+/* Watched folders: growth alerts and their settings */
+"A watched folder changed" = "一个受监视的文件夹有变化";
+"No folders are watched yet. Add one to hear when it gets big or grows fast." = "还没有受监视的文件夹。添加一个后，它变大或快速增长时你就会收到提醒。";
+"Add Folder…" = "添加文件夹…";
+"Watched folders" = "受监视的文件夹";
+"RoomyDisk checks each watched folder after a scan. It tells you when a folder is larger than the limit you set, or has grown by more than the amount you set in a week. Nothing is removed." = "RoomyDisk 会在每次扫描后检查受监视的文件夹。文件夹超过你设定的大小，或一周内增长超过你设定的量时，它会提醒你。不会删除任何内容。";
+"Choose a folder to watch." = "选择要监视的文件夹。";
+"Watch" = "监视";
+"Stop watching this folder" = "停止监视此文件夹";
+"Stop watching %@" = "停止监视 %@";
+"Alert when larger than %lld GB" = "超过 %lld GB 时提醒";
+"Sets the size that makes RoomyDisk alert about %@" = "设置 RoomyDisk 就 %@ 发出提醒的大小";
+"Also alert when it grows" = "增长时也提醒";
+"Grows by more than %lld GB in a week" = "一周内增长超过 %lld GB";
+"Watched Folders" = "监视的文件夹";
+"Stop Watching This Folder" = "停止监视此文件夹";
+"Watch This Folder" = "监视此文件夹";

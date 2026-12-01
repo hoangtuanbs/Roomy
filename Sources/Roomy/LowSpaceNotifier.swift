@@ -28,6 +28,8 @@ enum LowSpaceNotifier {
     /// Returns whether notifications are allowed now.
     @discardableResult
     static func requestPermission() async -> Bool {
+        // The flow test has no permission to ask for; its notices are recorded instead (see Notices).
+        if AppEnvironment.isFlowTest { return true }
         let center = UNUserNotificationCenter.current()
         if await center.notificationSettings().authorizationStatus == .notDetermined {
             _ = try? await center.requestAuthorization(options: [.alert, .sound])
@@ -42,9 +44,8 @@ enum LowSpaceNotifier {
         content.title = String(localized: "Your disk is almost full")
         content.body = String(format: String(localized: "%@ free. Open RoomyDisk to free up space."), ByteFormat.string(free))
         content.sound = .default
-        let request = UNNotificationRequest(identifier: requestIdentifier, content: content, trigger: nil)
         do {
-            try await UNUserNotificationCenter.current().add(request)
+            try await Notices.add(identifier: requestIdentifier, content: content)
             AppEnvironment.defaults.set(date.timeIntervalSince1970, forKey: lastAlertKey)
         } catch {
             // The next check tries again; nothing else to do.
@@ -57,9 +58,8 @@ enum LowSpaceNotifier {
         let content = UNMutableNotificationContent()
         content.title = String(format: String(localized: "RoomyDisk can free %@ of %@"), ByteFormat.string(summary.totalBytes), summary.phrase)
         content.body = String(localized: "Click to see what Smart Clean found. Nothing is removed until you choose.")
-        let request = UNNotificationRequest(identifier: reclaimableIdentifier, content: content, trigger: nil)
         do {
-            try await UNUserNotificationCenter.current().add(request)
+            try await Notices.add(identifier: reclaimableIdentifier, content: content)
             AppEnvironment.defaults.set(date.timeIntervalSince1970, forKey: AutoCheckSettings.lastNoticeKey)
         } catch {
             // The next check tries again.

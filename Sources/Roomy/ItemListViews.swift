@@ -11,6 +11,12 @@ struct NodeMenu: View {
             let kind = tree.kind(node)
             if kind == .directory {
                 Button("Open Folder") { model.open(node) }
+                let path = model.path(of: node)
+                if GrowthAlertSettings.isWatched(path) {
+                    Button("Stop Watching This Folder") { GrowthAlertSettings.unwatch(path) }
+                } else {
+                    Button("Watch This Folder") { GrowthAlertSettings.watch(path, size: tree.size(node)) }
+                }
             }
             Button("Quick Look") { model.quickLook(node) }
             Button("Reveal in Finder") { model.reveal(node) }

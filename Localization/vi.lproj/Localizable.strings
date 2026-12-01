@@ -1242,3 +1242,21 @@
 "Opens the changes inside this folder" = "Mở các thay đổi bên trong thư mục này";
 "Show in Map" = "Hiển thị trên bản đồ";
 "This folder is not in the current scan." = "Thư mục này không có trong lần quét hiện tại.";
+
+/* Watched folders: growth alerts and their settings */
+"A watched folder changed" = "Một thư mục đang theo dõi đã thay đổi";
+"No folders are watched yet. Add one to hear when it gets big or grows fast." = "Chưa theo dõi thư mục nào. Thêm một thư mục để được báo khi nó lớn lên hoặc tăng nhanh.";
+"Add Folder…" = "Thêm thư mục…";
+"Watched folders" = "Thư mục đang theo dõi";
+"RoomyDisk checks each watched folder after a scan. It tells you when a folder is larger than the limit you set, or has grown by more than the amount you set in a week. Nothing is removed." = "RoomyDisk kiểm tra từng thư mục đang theo dõi sau mỗi lần quét. Ứng dụng sẽ báo khi thư mục lớn hơn giới hạn bạn đặt, hoặc đã tăng thêm nhiều hơn mức bạn đặt trong một tuần. Không có gì bị xóa.";
+"Choose a folder to watch." = "Chọn một thư mục để theo dõi.";
+"Watch" = "Theo dõi";
+"Stop watching this folder" = "Ngừng theo dõi thư mục này";
+"Stop watching %@" = "Ngừng theo dõi %@";
+"Alert when larger than %lld GB" = "Báo khi lớn hơn %lld GB";
+"Sets the size that makes RoomyDisk alert about %@" = "Đặt kích thước khiến RoomyDisk báo về %@";
+"Also alert when it grows" = "Cũng báo khi tăng nhanh";
+"Grows by more than %lld GB in a week" = "Tăng hơn %lld GB trong một tuần";
+"Watched Folders" = "Thư mục theo dõi";
+"Stop Watching This Folder" = "Ngừng theo dõi thư mục này";
+"Watch This Folder" = "Theo dõi thư mục này";

@@ -11,6 +11,8 @@ enum MainWindow {
         case main, smartClean, diskHealth
         /// The Uninstaller with this app chosen, from the Finder service.
         case uninstall(String)
+        /// Space Changes, with the watched folder at this path selected.
+        case watchedFolder(String)
     }
 
     nonisolated(unsafe) static var openAction: OpenWindowAction?
@@ -23,6 +25,7 @@ enum MainWindow {
         case .smartClean: model?.openSmartClean()
         case .diskHealth: model?.openDiskHealth()
         case .uninstall(let path): model?.openUninstaller(choosing: path)
+        case .watchedFolder(let path): model?.openWatchedFolder(path)
         }
         bringForward()
     }

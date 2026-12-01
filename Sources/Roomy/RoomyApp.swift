@@ -138,6 +138,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     /// Where a click on the notification with this identifier leads.
     static func route(forNotification identifier: String) -> MainWindow.Route {
+        let growthPrefix = GrowthAlertNotifier.identifierPrefix
+        if identifier.hasPrefix(growthPrefix) {
+            return .watchedFolder(String(identifier.dropFirst(growthPrefix.count)))
+        }
         switch identifier {
         case LowSpaceNotifier.reclaimableIdentifier: return .smartClean
         case DiskHealthNotifier.identifier: return .diskHealth

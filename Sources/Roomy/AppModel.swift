@@ -185,7 +185,7 @@ final class AppModel {
     /// The launch sheets (welcome and What's new) are left out in the flow test and in the developer options that
     /// take a folder or save screenshots, so they never change the saved settings.
     static var presentsLaunchSheets: Bool {
-        let developerOptions = ["--scan", "--tour", "--snapshot"]
+        let developerOptions = ["--scan", "--tour", "--snapshot", "--background-check"]
         return !AppEnvironment.isFlowTest && !developerOptions.contains { CommandLine.arguments.contains($0) }
     }
 
@@ -507,7 +507,7 @@ final class AppModel {
         let snapshot = scanned.snapshot(scannedAt: date)
         let store = AppEnvironment.scanHistory
         Task.detached(priority: .utility) {
-            try? store.append(FolderSizes(tree: ScanTree(snapshot: snapshot), date: date))
+            _ = await GrowthAlertChecker.record(FolderSizes(tree: ScanTree(snapshot: snapshot), date: date), in: store)
         }
     }
 
@@ -973,6 +973,17 @@ final class AppModel {
     func openSpaceChanges() {
         showSpaceChanges = true
         spaceChanges.open(root: tree?.rootPath)
+    }
+
+    /// Opens Space Changes at a watched folder, and selects that folder on the map when the scan has it. Nothing closes.
+    func openWatchedFolder(_ path: String) {
+        if let tree, let node = tree.index(ofPath: path) {
+            zoomingOut = false
+            currentFolder = tree.parent(node) ?? ScanTree.root
+            selection = node
+        }
+        openSpaceChanges()
+        spaceChanges.drill(into: path)
     }
 
     /// Whether the folder at `path` is in the scan on show, so the map can select it.

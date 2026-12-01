@@ -92,6 +92,7 @@ final class FlowTest {
         await run("cloud-backup") { try await self.cloudBackupScenario() }
         await run("space-changes") { try await self.spaceChangesScenario() }
         await run("drives") { try await self.drivesScenario() }
+        await run("growth-alerts") { try await self.growthAlertsScenario() }
         await run("developer-space") { try await self.developerSpaceScenario() }
         await run("automatic-check") { try await self.automaticCheckScenario() }
         await run("quick-clean") { try await self.quickCleanScenario() }
@@ -1392,6 +1393,59 @@ final class FlowTest {
                    "the sidebar rows do not show which drive is not answering")
         try expect(drives.driveName(for: "/Volumes/Flow NAS/Projects") == "Flow NAS", "the name for a folder on the share is \(drives.driveName(for: "/Volumes/Flow NAS/Projects"))")
         try expect(drives.driveName(for: home) == "Macintosh HD", "the name for the home folder is \(drives.driveName(for: home))")
+    }
+
+    /// A watched folder over its limit gets one notice when a rescan finds it, which the flow test records instead of
+    /// posting. A second rescan the same day posts none, and a click on the notice leads to Space Changes.
+    private func growthAlertsScenario() async throws {
+        let movies = home + "/Movies"
+        let defaults = AppEnvironment.defaults
+        let savedRules = defaults.data(forKey: GrowthAlertSettings.rulesKey)
+        let savedAlerts = defaults.object(forKey: GrowthAlertSettings.lastAlertsKey)
+        defer {
+            defaults.set(savedRules, forKey: GrowthAlertSettings.rulesKey)
+            defaults.set(savedAlerts, forKey: GrowthAlertSettings.lastAlertsKey)
+        }
+        GrowthAlertSettings.rules = GrowthAlertRules(folders: [WatchedFolder(path: movies, thresholdBytes: 1_000_000)])
+        GrowthAlertSettings.lastAlerts = [:]
+        func growthNotices() -> [String] {
+            Notices.recorded.filter { $0.hasPrefix(GrowthAlertNotifier.identifierPrefix) }
+        }
+        let before = growthNotices().count
+
+        let first = Date()
+        model.rescan()
+        try await waitUntil("the rescan", limit: 60) {
+            if case .ready = model.state { return !model.isRefreshing }
+            return false
+        }
+        try await waitUntil("the size record of the rescan", limit: 30) {
+            (AppEnvironment.scanHistory.records(for: home).first?.date ?? .distantPast) >= first
+        }
+        try await waitUntil("the growth notice", limit: 30) { growthNotices().count > before }
+        let fresh = growthNotices()
+        try expect(fresh.count == before + 1, "the rescan posted \(fresh.count - before) growth notices, expected 1")
+        try expect(fresh.last == GrowthAlertNotifier.identifierPrefix + movies, "the notice is for \(fresh.last ?? "nothing")")
+        try expect(GrowthAlertSettings.lastAlerts[movies] != nil, "the alert time for Movies was not kept")
+        try expect(AppDelegate.route(forNotification: fresh.last ?? "") == .watchedFolder(movies), "the notice leads to the wrong place")
+
+        let second = Date()
+        model.rescan()
+        try await waitUntil("the second rescan", limit: 60) {
+            if case .ready = model.state { return !model.isRefreshing }
+            return false
+        }
+        try await waitUntil("the second size record", limit: 30) {
+            (AppEnvironment.scanHistory.records(for: home).first?.date ?? .distantPast) >= second
+        }
+        try? await Task.sleep(for: .seconds(1))
+        try expect(growthNotices().count == before + 1, "a second scan the same day posted another growth notice")
+
+        // The click opens Space Changes with Movies selected on the map.
+        MainWindow.show(.watchedFolder(movies))
+        try await expectSheet("Space Changes")
+        try expect(model.spaceChanges.focus == movies, "Space Changes shows \(model.spaceChanges.focus ?? "nothing") instead of Movies")
+        await closeSheets()
     }
 
     private func cloudBackupScenario() async throws {

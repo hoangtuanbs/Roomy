@@ -1242,3 +1242,21 @@
 "Opens the changes inside this folder" = "Ouvre les changements dans ce dossier";
 "Show in Map" = "Afficher sur la carte";
 "This folder is not in the current scan." = "Ce dossier ne fait pas partie de l’analyse en cours.";
+
+/* Watched folders: growth alerts and their settings */
+"A watched folder changed" = "Un dossier surveillé a changé";
+"No folders are watched yet. Add one to hear when it gets big or grows fast." = "Aucun dossier surveillé pour l'instant. Ajoutez-en un pour être prévenu quand il grossit ou grandit vite.";
+"Add Folder…" = "Ajouter un dossier…";
+"Watched folders" = "Dossiers surveillés";
+"RoomyDisk checks each watched folder after a scan. It tells you when a folder is larger than the limit you set, or has grown by more than the amount you set in a week. Nothing is removed." = "RoomyDisk vérifie chaque dossier surveillé après une analyse. Il vous prévient quand un dossier dépasse la limite que vous avez réglée, ou a grandi de plus que la quantité réglée en une semaine. Rien n'est supprimé.";
+"Choose a folder to watch." = "Choisissez un dossier à surveiller.";
+"Watch" = "Surveiller";
+"Stop watching this folder" = "Arrêter de surveiller ce dossier";
+"Stop watching %@" = "Arrêter de surveiller %@";
+"Alert when larger than %lld GB" = "Alerter si plus grand que %lld Go";
+"Sets the size that makes RoomyDisk alert about %@" = "Définit la taille à partir de laquelle RoomyDisk alerte pour %@";
+"Also alert when it grows" = "Alerter aussi en cas de croissance";
+"Grows by more than %lld GB in a week" = "Grandit de plus de %lld Go en une semaine";
+"Watched Folders" = "Dossiers surveillés";
+"Stop Watching This Folder" = "Ne plus surveiller ce dossier";
+"Watch This Folder" = "Surveiller ce dossier";

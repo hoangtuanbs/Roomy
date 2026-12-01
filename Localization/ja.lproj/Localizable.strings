@@ -1242,3 +1242,21 @@
 "Opens the changes inside this folder" = "このフォルダ内の変化を開きます";
 "Show in Map" = "マップで表示";
 "This folder is not in the current scan." = "このフォルダは現在のスキャンに含まれていません。";
+
+/* Watched folders: growth alerts and their settings */
+"A watched folder changed" = "監視中のフォルダが変化しました";
+"No folders are watched yet. Add one to hear when it gets big or grows fast." = "監視中のフォルダはまだありません。フォルダを追加すると、大きくなったり急に増えたりしたときに通知されます。";
+"Add Folder…" = "フォルダを追加…";
+"Watched folders" = "監視中のフォルダ";
+"RoomyDisk checks each watched folder after a scan. It tells you when a folder is larger than the limit you set, or has grown by more than the amount you set in a week. Nothing is removed." = "RoomyDisk は、スキャンのあとに監視中の各フォルダを確認します。フォルダが設定したサイズを超えたとき、または 1 週間で設定した量以上増えたときにお知らせします。何も削除されません。";
+"Choose a folder to watch." = "監視するフォルダを選んでください。";
+"Watch" = "監視";
+"Stop watching this folder" = "このフォルダの監視をやめる";
+"Stop watching %@" = "%@ の監視をやめる";
+"Alert when larger than %lld GB" = "%lld GB を超えたら通知";
+"Sets the size that makes RoomyDisk alert about %@" = "RoomyDisk が %@ について通知するサイズを設定します";
+"Also alert when it grows" = "増加したときも通知";
+"Grows by more than %lld GB in a week" = "1 週間で %lld GB 以上増えたら通知";
+"Watched Folders" = "監視フォルダ";
+"Stop Watching This Folder" = "このフォルダの監視をやめる";
+"Watch This Folder" = "このフォルダを監視";
