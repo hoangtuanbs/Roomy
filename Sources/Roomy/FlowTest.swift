@@ -1262,15 +1262,17 @@ final class FlowTest {
         backup.cancel()
     }
 
-    /// Developer Space: the old project's build folder is ticked and the recent project is not listed; the virtual machine
-    /// is listed but not ticked. Docker, Xcode and Homebrew answer from the fake tools, so no real tool runs. Cleaning
-    /// moves the ticked build folder to the Trash and asks Docker for its unused images, and nothing else.
+    /// Developer Space: the old project's node_modules is ticked and the recent project is not listed; the virtual
+    /// machine is listed but not ticked. Docker, Xcode and Homebrew answer from the fake tools, so no real tool runs.
+    /// Cleaning without the confirmation runs nothing. Confirmed, it moves node_modules to the Trash and asks Docker to
+    /// prune its unused images, and nothing else. With Docker stopped, Docker's data is not counted at all.
     private func developerSpaceScenario() async throws {
         let space = model.developerSpace
         let runner = AppEnvironment.flowToolRunner
         let oldProject = home + "/Projects/oldsite"
         let recentProject = home + "/Projects/recent"
         let machine = home + "/Parallels/Test.pvm"
+        let dfKey = ["--context", AppEnvironment.fakeDockerContext, "system", "df", "--format", "{{json .}}"]
         try write("Projects/oldsite/package.json", bytes: 300, fill: 21)
         try write("Projects/oldsite/node_modules/left-pad/index.js", bytes: 3_000_000, fill: 22)
         try write("Projects/oldsite/node_modules/left-pad/readme.md", bytes: 4_000, fill: 23)
@@ -1300,7 +1302,7 @@ final class FlowTest {
         guard case .ready(let usage)? = space.docker else { throw Failure("Docker is \(String(describing: space.docker))") }
         try expect(usage.row(.images)?.reclaimable == 2_100_000_000 && usage.row(.buildCache)?.totalCount == 22,
                    "Docker rows are \(usage.rows)")
-        try expect(space.selectedDocker == [.unusedImages, .stoppedContainers, .buildCache], "ticked Docker: \(space.selectedDocker)")
+        try expect(space.selectedDocker == [.unusedImages, .buildCache], "ticked Docker: \(space.selectedDocker)")
         guard case .ready(let devices)? = space.unavailable, devices.count == 1 else {
             throw Failure("simulators are \(String(describing: space.unavailable))")
         }
@@ -1311,7 +1313,12 @@ final class FlowTest {
         try expect(space.machines.map(\.path) == [machine], "the machines are \(space.machines.map(\.path))")
         try expect(space.selectedMachines.isEmpty, "a virtual machine is ticked")
 
-        // The choices for the run: the build folder and Docker's unused images only.
+        // Clean Up without the confirmation does nothing, in the model as well as in the sheet.
+        space.clean()
+        try expect(space.cleanPhase == .idle && exists(modules.path), "clean ran without the confirmation")
+        try expect((runner?.calls ?? []).allSatisfy { !$0.key.contains(" prune") }, "a prune ran without the confirmation")
+
+        // The choices for the run: node_modules (ticked by default) and Docker's unused images only, so two items.
         space.selectedDocker = [.unusedImages]
         try expect(space.selectedCount == 2, "\(space.selectedCount) items are ticked")
         space.askToClean()
@@ -1321,21 +1328,31 @@ final class FlowTest {
         guard let report = space.trashReport else { throw Failure("the clean left no report") }
         try expect(report.results.map(\.path) == [modules.path], "the Trash got \(report.results.map(\.path))")
         try checkTrashed(report.results)
-        try expect(space.freedBytes >= 2_100_000_000, "freed \(space.freedBytes)")
+        try expect(report.freedBytes > 0, "the Trash step freed nothing")
+        try expect(space.freedBytes == report.freedBytes + 2_100_000_000,
+                   "freed \(space.freedBytes): the Trash freed \(report.freedBytes), Docker reported 2.1GB")
         try expect(space.failures.isEmpty, "the clean said \(space.failures)")
         try expect(exists(recentProject + "/node_modules") && exists(machine), "something else was moved")
 
         let calls = runner?.calls.map(\.key) ?? []
-        try expect(calls.contains("docker image prune -a -f"), "the Docker images were not pruned: \(calls)")
-        let others = calls.filter { call in
-            call.hasPrefix("docker ") && !call.hasPrefix("docker system df") && call != "docker image prune -a -f"
-                || call.hasPrefix("xcrun simctl delete") || call.hasPrefix("xcrun simctl runtime delete")
-                || call.hasPrefix("brew cleanup --prune=all") && !call.hasSuffix("--dry-run")
+        try expect(calls.contains("docker --context desktop-linux image prune -a -f"), "the Docker images were not pruned: \(calls)")
+        let removals = calls.filter { call in
+            call.contains(" prune") || call.contains(" delete") || (call.hasPrefix("brew cleanup") && !call.hasSuffix("--dry-run"))
         }
-        try expect(others.isEmpty, "other commands ran: \(others)")
+        try expect(removals == ["docker --context desktop-linux image prune -a -f"], "other removals ran: \(removals)")
         space.showList()
         try await waitUntil("the sections to load again", limit: 60) { space.loading.isEmpty }
         try expect(space.projects.isEmpty, "the cleaned project is still listed")
+
+        // With Docker stopped, its data is not counted, not ticked and not removed.
+        runner?.setReply(FakeToolRunner.reply("Cannot connect to the Docker daemon", status: 1), executable: "docker", dfKey)
+        defer { runner?.setReply(AppEnvironment.fakeToolReplies["docker --context desktop-linux system df --format {{json .}}"],
+                                 executable: "docker", dfKey) }
+        space.find()
+        try await waitUntil("the sections to load with Docker stopped", limit: 60) { space.loading.isEmpty }
+        try expect(space.docker == .notRunning, "Docker is \(String(describing: space.docker))")
+        try expect(space.activeDocker.isEmpty && space.selectedCount == 0, "stopped Docker is counted: \(space.selectedCount)")
+        try expect(!space.canClean, "Clean Up is offered with nothing to remove")
     }
 
     /// Sets the files and folders under `path` to be `days` old, so they count as untouched.

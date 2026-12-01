@@ -951,11 +951,11 @@ final class AppModel {
     }
 
     /// Opens Developer Space and looks at every section again, unless a look or a clean is running. The projects are
-    /// searched in the current scan when there is one.
+    /// listed from the current scan when it covers home; "last touched" is always read from the disk.
     func openDeveloperSpace() {
         showDeveloperSpace = true
         developerSpace.scanTree = tree
-        if !developerSpace.isBusy { developerSpace.find() }
+        if !developerSpace.isBusy { developerSpace.find(usingScan: true) }
     }
 
     /// Opens Disk Health and reads the disks again, unless a read is already running.

@@ -16,7 +16,7 @@ struct DeveloperSpaceView: View {
                             gradient: .developerSpace) {
                 Image(systemName: "hammer.fill")
             } accessory: {
-                ToolSheetTotal(value: Text(reclaimableTotal.bytes), caption: Text("can be freed"))
+                ToolSheetTotal(value: Text(model.developerSpace.selectedBytes.bytes), caption: Text("selected"))
             }
         } content: {
             Group {
@@ -26,6 +26,10 @@ struct DeveloperSpaceView: View {
                 } else {
                     ScrollView {
                         VStack(spacing: Space.l) {
+                            Text("Smart Clean also offers package caches.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             ProjectsSection().entrance(index: 0)
                             DockerSection().entrance(index: 1)
                             SimulatorsSection().entrance(index: 2)
@@ -60,27 +64,16 @@ struct DeveloperSpaceView: View {
         }
     }
 
-    /// Everything the sheet can find that could be freed, for the header.
-    private var reclaimableTotal: Int64 {
-        let space = model.developerSpace
-        var total = space.projects.reduce(Int64(0)) { $0 + $1.totalBytes }
-        if case .ready(let usage)? = space.docker { total += usage.reclaimable }
-        total += space.unavailableDevices.reduce(Int64(0)) { $0 + $1.bytes }
-        if case .ready(let all)? = space.runtimes { total += all.filter(\.canDelete).reduce(Int64(0)) { $0 + $1.bytes } }
-        if case .ready(let preview)? = space.homebrew { total += preview.totalBytes }
-        return total
-    }
-
     private var confirmMessage: String {
         let space = model.developerSpace
         var lines: [String] = []
         if !space.selectedOutputItems.isEmpty || !space.selectedMachineItems.isEmpty {
             lines.append(String(localized: "Project builds and virtual machines move to the Trash, so you can put them back. Rebuild project outputs with npm install, cargo build and similar commands."))
         }
-        if !space.selectedDocker.isEmpty {
+        if !space.activeDocker.isEmpty {
             lines.append(String(format: String(localized: "Docker deletes its selected data permanently, %@ in all. It can't go to the Trash."),
                                 space.selectedDockerBytes.bytes))
-            if space.selectedDocker.contains(.unusedVolumes) {
+            if space.activeDocker.contains(.unusedVolumes) {
                 lines.append(String(localized: "Volumes can hold databases and other data. Docker removes them for good."))
             }
         }
@@ -347,6 +340,8 @@ private struct DockerSection: View {
                             .disabled(space.isBusy)
                     }
                 }
+            case .otherMachine?:
+                CalmNote(symbol: "network", text: "Docker is set up to use another computer, so its data is left alone here.")
             case .ready(let usage)?:
                 VStack(alignment: .leading, spacing: Space.s) {
                     dockerRow(usage, kind: .unusedImages, usage: .images, name: String(localized: "Images"))

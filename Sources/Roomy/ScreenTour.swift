@@ -89,13 +89,20 @@ enum ScreenTour {
 
             // Developer Space on the same sample folder. The tools this runner may not have show as calm rows, and
             // nothing is ticked or removed.
+            // The projects and virtual machines are looked for in the sample folder only, and the tools are the fakes
+            // of the flow test, so the tour never reads home or runs Docker, Xcode or Homebrew.
             try? await Task.sleep(for: .seconds(1))
+            let developer = model.developerSpace
+            developer.rootsOverride = model.tree.map { [$0.rootPath] }
+            developer.machinesOverride = model.tree?.rootPath
             model.openDeveloperSpace()
-            await waitWhile({ model.developerSpace.isBusy }, limit: 60)
-            print("tour: developer space found \(model.developerSpace.projects.count) old projects")
+            await waitWhile({ developer.isBusy }, limit: 60)
+            print("tour: developer space found \(developer.projects.count) old projects")
             await shot("24-developer-space", wait: 2.5)
             model.showDeveloperSpace = false
-            model.developerSpace.scanTree = nil
+            developer.scanTree = nil
+            developer.rootsOverride = nil
+            developer.machinesOverride = nil
 
             try? await Task.sleep(for: .seconds(1))
             model.openDiskHealth()

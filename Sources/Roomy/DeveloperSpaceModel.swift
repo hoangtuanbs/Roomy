@@ -20,12 +20,14 @@ final class DeveloperSpaceModel {
         case done
     }
 
-    /// The outputs ticked when the projects load: the ones a build or install writes again without asking.
+    /// The outputs ticked when the projects load: the ones a build or install writes again without asking. Pods are not
+    /// ticked, because some projects commit them.
     static let defaultOutputs: Set<ProjectOutputKind> = [
-        .nodeModules, .target, .swiftBuild, .pods, .derivedData, .nextBuild, .nuxtBuild, .pycache,
+        .nodeModules, .target, .swiftBuild, .derivedData, .nextBuild, .nuxtBuild, .pycache,
     ]
-    /// Docker's data ticked when the sheet opens. Unused volumes are never ticked, because they can hold data.
-    static let defaultDocker: Set<DockerPruneKind> = [.unusedImages, .stoppedContainers, .buildCache]
+    /// Docker's data ticked when the sheet opens: unused images and the build cache, which Docker can rebuild. Stopped
+    /// containers and volumes are never ticked, because they can hold state and data.
+    static let defaultDocker: Set<DockerPruneKind> = [.unusedImages, .buildCache]
 
     // MARK: Loaded data
 
@@ -33,6 +35,7 @@ final class DeveloperSpaceModel {
     private(set) var projects: [OldProject] = []
     var selectedOutputs: Set<String> = []
     private(set) var docker: DockerUsageState?
+    /// The kinds of Docker data ticked. Only counted and removed while Docker is ready (see `activeDocker`).
     var selectedDocker: Set<DockerPruneKind> = DeveloperSpaceModel.defaultDocker
     private(set) var unavailable: ToolQuery<[SimulatorDevice]>?
     private(set) var runtimes: ToolQuery<[SimulatorRuntime]>?
@@ -63,8 +66,10 @@ final class DeveloperSpaceModel {
 
     /// The scan the sheet searches for projects. Nil before a scan, which means the usual folders under home.
     @ObservationIgnored var scanTree: ScanTree?
-    /// Folders to search for projects instead of the scan. The flow test points it at its sandbox.
+    /// Folders to search for projects instead of the scan. The flow test and the screen tour point it at a sandbox.
     @ObservationIgnored var rootsOverride: [String]?
+    /// The folder the virtual machines are looked for in, instead of home. The screen tour points it at its sample.
+    @ObservationIgnored var machinesOverride: String?
     /// The reference point for "untouched for". The flow test moves it on when it needs old files to look older.
     @ObservationIgnored var now: () -> Date = { Date() }
 
@@ -85,10 +90,19 @@ final class DeveloperSpaceModel {
 
     var selectedMachineItems: [VirtualMachine] { machines.filter { $0.canTrash && selectedMachines.contains($0.path) } }
 
+    /// Whether Docker answered with its usage, so its section can be cleaned.
+    var dockerReady: Bool {
+        if case .ready? = docker { return true }
+        return false
+    }
+
+    /// The Docker kinds that count and get removed: the ticked ones while Docker is ready, none otherwise.
+    var activeDocker: Set<DockerPruneKind> { dockerReady ? selectedDocker : [] }
+
     /// Docker's reclaimable space for the kinds ticked.
     var selectedDockerBytes: Int64 {
-        guard case .ready(let usage) = docker else { return 0 }
-        return selectedDocker.reduce(0) { total, kind in
+        guard case .ready(let usage)? = docker else { return 0 }
+        return activeDocker.reduce(0) { total, kind in
             total + (usage.row(kind.usageKind)?.reclaimable ?? 0)
         }
     }
@@ -114,32 +128,35 @@ final class DeveloperSpaceModel {
     }
 
     var selectedCount: Int {
-        selectedOutputItems.count + selectedMachineItems.count + selectedDocker.count
+        selectedOutputItems.count + selectedMachineItems.count + activeDocker.count
             + (removeUnavailable && !unavailableDevices.isEmpty ? 1 : 0) + selectedRuntimeItems.count
     }
 
     /// Whether the Clean Up button has anything to do.
     var canClean: Bool { cleanPhase != .cleaning && !isBusy && selectedCount > 0 }
 
-    /// The paths that go to the Trash: ticked outputs and ticked virtual machines that can be trashed.
+    /// The paths that go to the Trash: ticked outputs, and ticked virtual machines with the files that go with them.
     private var trashPaths: [String] {
-        selectedOutputItems.map(\.path) + selectedMachineItems.map(\.path)
+        selectedOutputItems.map(\.path) + selectedMachineItems.flatMap { [$0.path] + $0.companionPaths }
     }
 
     // MARK: Looking
 
-    /// Looks at every section at once, unless a look or a clean is already running.
-    func find() {
+    /// Looks at every section at once, unless a look or a clean is already running. `usingScan` lets the scan in
+    /// memory find the projects; a refresh reads the disk instead, because the scan may be older than the files.
+    func find(usingScan: Bool = false) {
         guard !isBusy else { return }
         cancelLoads()
         loading = Set(Section.allCases)
-        let tree = scanTree
+        let tree = usingScan ? scanTree : nil
         let roots = rootsOverride
         let now = now()
         let home = home
+        let machinesHome = machinesOverride ?? home
         let runner = AppEnvironment.toolRunner
         let exists = AppEnvironment.toolExists
         let pathExists = AppEnvironment.pathExists
+        let linkTarget = AppEnvironment.xcodeSelectLinkTarget
 
         load(.projects, { () -> [OldProject] in
             let finder = OldProjectFinder(homePath: home, now: now)
@@ -153,11 +170,11 @@ final class DeveloperSpaceModel {
 
         load(.docker, { DockerSpace(home: home, runner: runner, exists: exists).usage() }) { state in
             self.docker = state
-            self.selectedDocker = Self.defaultDocker
+            if case .ready = state { self.selectedDocker = Self.defaultDocker } else { self.selectedDocker = [] }
         }
 
         load(.simulators, { () -> (ToolQuery<[SimulatorDevice]>, ToolQuery<[SimulatorRuntime]>) in
-            let xcode = XcodeSimulatorSpace(home: home, runner: runner, exists: pathExists)
+            let xcode = XcodeSimulatorSpace(home: home, runner: runner, exists: pathExists, linkTarget: linkTarget)
             return (xcode.unavailableDevices(), xcode.runtimes())
         }) { result in
             self.unavailable = result.0
@@ -170,7 +187,9 @@ final class DeveloperSpaceModel {
             self.homebrew = preview
         }
 
-        load(.machines, { () -> [VirtualMachine] in VirtualMachineFinder(homePath: home).find().sorted { $0.bytes > $1.bytes } }) { found in
+        load(.machines, { () -> [VirtualMachine] in
+            VirtualMachineFinder(homePath: machinesHome, runner: runner).find().sorted { $0.bytes > $1.bytes }
+        }) { found in
             self.machines = found
             self.selectedMachines = []
         }
@@ -211,6 +230,7 @@ final class DeveloperSpaceModel {
     }
 
     func toggleDocker(_ kind: DockerPruneKind) {
+        guard dockerReady, cleanPhase != .cleaning else { return }
         if selectedDocker.contains(kind) { selectedDocker.remove(kind) } else { selectedDocker.insert(kind) }
     }
 
@@ -228,19 +248,21 @@ final class DeveloperSpaceModel {
     }
 
     /// Removes what is ticked: the Trash items first, then Docker, then the simulators. Each step can fail alone.
+    /// Does nothing unless the person has confirmed the clean (`askToClean`).
     func clean() {
-        guard canClean else { return }
+        guard isConfirming, canClean else { return }
         isConfirming = false
         let paths = trashPaths
         let sizes = Dictionary(
             selectedOutputItems.map { ($0.path, $0.bytes) } + selectedMachineItems.map { ($0.path, $0.bytes) },
             uniquingKeysWith: { first, _ in first })
-        let kinds = selectedDocker
+        let kinds = activeDocker
         let docker = dockerSpace
         let xcode = simulatorSpace
         let devices = removeUnavailable ? unavailableDevices : []
         let runtimeItems = selectedRuntimeItems
         let steps = paths.count + (kinds.isEmpty ? 0 : 1) + (devices.isEmpty ? 0 : 1) + runtimeItems.count
+        let history = AppEnvironment.history
 
         cleanTotal = steps
         cleanedCount = 0
@@ -250,6 +272,8 @@ final class DeveloperSpaceModel {
         cleanPhase = .cleaning
 
         tasks.append(Task {
+            // What the tools removed themselves, noted in Space Freed. The Trash moves are noted by the cleanup service.
+            var noted: [CleanupResult] = []
             if !paths.isEmpty {
                 let report = await Task.detached {
                     let service = AppEnvironment.cleanupService(.developerSpace)
@@ -263,12 +287,21 @@ final class DeveloperSpaceModel {
                 self.cleanedCount += paths.count
             }
             if !kinds.isEmpty {
-                let outcome = await Task.detached { docker.prune(kinds) }.value
+                // Docker's state is read again first: it may have stopped since the sheet looked.
+                let outcome = await Task.detached { () -> ToolQuery<DockerPruneReport> in
+                    guard case .ready = docker.usage() else { return .failed }
+                    return docker.prune(kinds)
+                }.value
                 switch outcome {
                 case .ready(let report):
                     self.freedBytes += report.reclaimedBytes
-                    for result in report.results where !result.succeeded {
-                        self.failures.append(String(format: String(localized: "Docker could not remove %@."), result.kind.label))
+                    for result in report.results {
+                        if result.succeeded {
+                            noted.append(CleanupResult(path: "Docker/" + result.kind.label, bytes: result.reclaimedBytes,
+                                                       trashedTo: nil, error: nil))
+                        } else {
+                            self.failures.append(String(format: String(localized: "Docker could not remove %@."), result.kind.label))
+                        }
                     }
                 case .notInstalled, .failed:
                     self.failures.append(String(localized: "Docker could not be cleaned."))
@@ -279,6 +312,7 @@ final class DeveloperSpaceModel {
                 let outcome = await Task.detached { xcode.deleteUnavailable() }.value
                 if outcome == .succeeded {
                     self.freedBytes += devices.reduce(0) { $0 + $1.bytes }
+                    noted += devices.map { CleanupResult(path: "Xcode simulators/" + $0.name, bytes: $0.bytes, trashedTo: nil, error: nil) }
                 } else {
                     self.failures.append(String(localized: "Xcode could not remove the unavailable simulators."))
                 }
@@ -288,11 +322,16 @@ final class DeveloperSpaceModel {
                 let outcome = await Task.detached { xcode.deleteRuntime(runtime.identifier) }.value
                 if outcome == .succeeded {
                     self.freedBytes += runtime.bytes
+                    noted.append(CleanupResult(path: "Xcode runtimes/" + runtime.name, bytes: runtime.bytes, trashedTo: nil, error: nil))
                     self.loadedRuntimeRemoved(runtime.identifier)
                 } else {
                     self.failures.append(String(format: String(localized: "Xcode could not remove %@."), runtime.name))
                 }
                 self.cleanedCount += 1
+            }
+            if !noted.isEmpty {
+                let report = CleanupReport(date: Date(), results: noted, tool: .developerSpace)
+                await Task.detached { try? history?.append(report) }.value
             }
             self.cleanedCount = self.cleanTotal
             self.cleanPhase = .done
@@ -305,15 +344,23 @@ final class DeveloperSpaceModel {
         isConfirmingHomebrew = true
     }
 
+    /// Runs Homebrew's clean once the person has confirmed it. Does nothing without that confirmation.
     func cleanHomebrew() {
-        guard !isBusy else { return }
+        guard isConfirmingHomebrew, !isBusy else { return }
         isConfirmingHomebrew = false
         homebrewCleaning = true
         let brew = HomebrewCleanup(runner: AppEnvironment.toolRunner, exists: AppEnvironment.toolExists)
+        let history = AppEnvironment.history
         tasks.append(Task {
             let outcome = await Task.detached { brew.run() }.value
             self.homebrewCleaning = false
-            if case .ready(let bytes) = outcome { self.homebrewFreed = bytes }
+            if case .ready(let bytes) = outcome {
+                self.homebrewFreed = bytes
+                let report = CleanupReport(date: Date(), results: [
+                    CleanupResult(path: "Homebrew/old downloads", bytes: bytes, trashedTo: nil, error: nil),
+                ], tool: .developerSpace)
+                await Task.detached { try? history?.append(report) }.value
+            }
             self.homebrew = await Task.detached { brew.preview() }.value
         })
     }
