@@ -92,7 +92,7 @@ public struct HomebrewCleanup: Sendable {
                 let details = rest[rest.index(open.lowerBound, offsetBy: 2)..<rest.index(before: rest.endIndex)]
                 let parts = details.components(separatedBy: ", ")
                 if parts.count == 2 {
-                    files = Int(parts[0].split(separator: " ").first ?? "")
+                    files = Int((parts[0].split(separator: " ").first ?? "").replacingOccurrences(of: ",", with: ""))
                     bytes = ToolSize.bytes(parts[1], base: 1024) ?? 0
                     rest = String(rest[..<open.lowerBound])
                 }

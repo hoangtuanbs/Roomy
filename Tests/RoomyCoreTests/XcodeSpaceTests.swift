@@ -54,7 +54,8 @@ final class XcodeSpaceTests: XCTestCase {
           "7F1D2E3A-1111-4222-8333-444455556666" : {
             "build" : "21A5248v",
             "deletable" : true,
-            "identifier" : "com.apple.CoreSimulator.SimRuntime.iOS-17-5",
+            "identifier" : "7F1D2E3A-1111-4222-8333-444455556666",
+            "runtimeIdentifier" : "com.apple.CoreSimulator.SimRuntime.iOS-17-5",
             "path" : "/Library/Developer/CoreSimulator/Volumes/iOS_21F79/iOS.simruntime",
             "platformIdentifier" : "com.apple.platform.iphonesimulator",
             "runtimeBundlePath" : "/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 17.5.simruntime",
@@ -65,7 +66,8 @@ final class XcodeSpaceTests: XCTestCase {
           "9A8B7C6D-7777-4888-9999-000011112222" : {
             "build" : "22A3370",
             "deletable" : true,
-            "identifier" : "com.apple.CoreSimulator.SimRuntime.iOS-18-0",
+            "identifier" : "9A8B7C6D-7777-4888-9999-000011112222",
+            "runtimeIdentifier" : "com.apple.CoreSimulator.SimRuntime.iOS-18-0",
             "platformIdentifier" : "com.apple.platform.iphonesimulator",
             "sizeBytes" : 9000000000,
             "state" : "Ready",
@@ -74,7 +76,8 @@ final class XcodeSpaceTests: XCTestCase {
           "AAAABBBB-CCCC-4DDD-8EEE-FFFF00001111" : {
             "build" : "21A100",
             "deletable" : true,
-            "identifier" : "com.apple.CoreSimulator.SimRuntime.iOS-16-4",
+            "identifier" : "AAAABBBB-CCCC-4DDD-8EEE-FFFF00001111",
+            "runtimeIdentifier" : "com.apple.CoreSimulator.SimRuntime.iOS-16-4",
             "platformIdentifier" : "com.apple.platform.iphonesimulator",
             "sizeBytes" : 6000000000,
             "state" : "Ready",
@@ -213,7 +216,7 @@ final class XcodeSpaceTests: XCTestCase {
     }
 
     func testDeleteRuntimeRunsSimctlWithIdentifier() {
-        let identifier = "com.apple.CoreSimulator.SimRuntime.iOS-17-5"
+        let identifier = "7F1D2E3A-1111-4222-8333-444455556666"
         let runner = FakeToolRunner(replies: simctlFound([
             "xcrun simctl runtime delete \(identifier)": FakeToolRunner.reply(""),
         ]))

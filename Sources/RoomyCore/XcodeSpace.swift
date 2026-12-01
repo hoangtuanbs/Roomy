@@ -132,12 +132,15 @@ public struct XcodeSimulatorSpace: Sendable {
 
         // Runtimes that a device uses. If the device list is unreadable, treat every runtime as in use.
         let inUse: Set<String>? = devicesByRuntime()
-        var parsed: [(identifier: String, platform: String, version: String, build: String?, bytes: Int64,
-                      state: String?, deletable: Bool)] = []
+        var parsed: [(identifier: String, runtime: String, platform: String, version: String, build: String?,
+                      bytes: Int64, state: String?, deletable: Bool)] = []
         for case let entry as [String: Any] in root.values {
             guard let identifier = entry["identifier"] as? String, !identifier.isEmpty else { continue }
             let platform = entry["platformIdentifier"] as? String ?? ""
-            parsed.append((identifier, platform, entry["version"] as? String ?? "", entry["build"] as? String,
+            // Devices name their runtime by runtimeIdentifier ("com.apple.CoreSimulator.SimRuntime.iOS-26-5"), while
+            // `identifier` is the disk image's UUID that `simctl runtime delete` takes.
+            let runtime = entry["runtimeIdentifier"] as? String ?? identifier
+            parsed.append((identifier, runtime, platform, entry["version"] as? String ?? "", entry["build"] as? String,
                            Self.int64(entry["sizeBytes"]), entry["state"] as? String,
                            entry["deletable"] as? Bool ?? false))
         }
@@ -153,7 +156,7 @@ public struct XcodeSimulatorSpace: Sendable {
         }
 
         let runtimes = parsed.map { item -> SimulatorRuntime in
-            let used = inUse.map { $0.contains(item.identifier) } ?? true
+            let used = inUse.map { $0.contains(item.runtime) } ?? true
             let older = newest[item.platform].map { VersionCompare.compare(item.version, $0) == .orderedAscending } ?? false
             return SimulatorRuntime(identifier: item.identifier, name: Self.displayName(platform: item.platform,
                                                                                     version: item.version,
