@@ -287,6 +287,24 @@ final class FolderLimitTests: XCTestCase {
         XCTAssertNotNil(FolderLimitRule.validate(folder: home, policy: policy), "the home folder itself")
     }
 
+    /// The background check: off or within the limit does nothing, over the limit tells once, and auto clean moves.
+    func testBackgroundActionTellsOnceAndCleansWhenAsked() {
+        XCTAssertEqual(FolderLimitAlerts.action(enabled: false, overBy: 5, autoClean: true, wasNotified: false), .none)
+        XCTAssertEqual(FolderLimitAlerts.action(enabled: true, overBy: 0, autoClean: false, wasNotified: false), .none)
+        XCTAssertEqual(FolderLimitAlerts.action(enabled: true, overBy: 5, autoClean: false, wasNotified: false), .notify)
+        XCTAssertEqual(FolderLimitAlerts.action(enabled: true, overBy: 5, autoClean: false, wasNotified: true), .quiet)
+        XCTAssertEqual(FolderLimitAlerts.action(enabled: true, overBy: 5, autoClean: true, wasNotified: true), .clean)
+
+        let id = UUID()
+        var notified: Set<UUID> = []
+        notified = FolderLimitAlerts.notifiedAfter(notified, id: id, action: .notify)
+        XCTAssertTrue(notified.contains(id))
+        notified = FolderLimitAlerts.notifiedAfter(notified, id: id, action: .quiet)
+        XCTAssertTrue(notified.contains(id), "still over: no second notice")
+        notified = FolderLimitAlerts.notifiedAfter(notified, id: id, action: .none)
+        XCTAssertFalse(notified.contains(id), "back under: it may notify again later")
+    }
+
     func testStoreRoundTripsRules() throws {
         let url = URL(fileURLWithPath: base + "/state/folder-limits.json")
         let store = FolderLimitStore(fileURL: url)
