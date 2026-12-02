@@ -125,7 +125,11 @@ public struct FolderLimitRule: Codable, Identifiable, Equatable, Sendable {
     /// libraries and so on), a folder that does not exist, a link, a package, and a file.
     public static func validate(folder rawFolder: String, policy: SafetyPolicy) -> String? {
         let folder = DiskScanner.standardize(rawFolder)
-        if case .blocked(let reason) = policy.verdict(for: folder) { return reason }
+        // The standard folders of the home folder are fine: only what is inside them is moved.
+        if case .blocked(let reason) = policy.folderVerdict(for: folder) { return reason }
+        if folder.lowercased() == (policy.homePath + "/Library").lowercased() {
+            return String(localized: "This is your Library folder. Apps keep their settings and data here, so it cannot have a limit. Choose a folder inside it instead.")
+        }
         guard let entry = DirectoryReader.entry(atPath: folder) else {
             return String(localized: "This folder does not exist.")
         }

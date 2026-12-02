@@ -272,6 +272,21 @@ final class FolderLimitTests: XCTestCase {
         XCTAssertNil(FolderLimitRule.validate(folder: folder, policy: policy))
     }
 
+    /// A Downloads-like folder under the home folder can have a limit: its own folder is never moved, only what is
+    /// inside it. Library itself cannot, though folders inside it can.
+    func testValidateAllowsStandardHomeFoldersAndRefusesLibraryItself() throws {
+        for name in ["Downloads", "Desktop", "Documents", "Movies", "Pictures", "Music"] {
+            let path = home + "/" + name
+            try fm.createDirectory(atPath: path, withIntermediateDirectories: true)
+            XCTAssertNil(FolderLimitRule.validate(folder: path, policy: policy), "\(name) should be allowed")
+        }
+        try fm.createDirectory(atPath: home + "/Library/Caches/app", withIntermediateDirectories: true)
+        XCTAssertNotNil(FolderLimitRule.validate(folder: home + "/Library", policy: policy), "Library itself")
+        XCTAssertNil(FolderLimitRule.validate(folder: home + "/Library/Caches/app", policy: policy))
+        XCTAssertNotNil(FolderLimitRule.validate(folder: home + "/Library/Keychains", policy: policy))
+        XCTAssertNotNil(FolderLimitRule.validate(folder: home, policy: policy), "the home folder itself")
+    }
+
     func testStoreRoundTripsRules() throws {
         let url = URL(fileURLWithPath: base + "/state/folder-limits.json")
         let store = FolderLimitStore(fileURL: url)
