@@ -110,6 +110,13 @@ enum ScreenTour {
 
             await menuBarShots(model: model, directory: directory)
 
+            // The first-run welcome on its first page, as a new user sees it. Nothing is changed.
+            model.onboarding.open(.firstRun)
+            model.welcomeIsPreview = true
+            model.showOnboarding = true
+            await shot("23-welcome", wait: 2)
+            model.showOnboarding = false
+
             await shot("6-main-after-sheets", wait: 1.5)
             NSApplication.shared.terminate(nil)
         }

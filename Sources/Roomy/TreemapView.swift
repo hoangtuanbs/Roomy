@@ -1,7 +1,7 @@
 import RoomyCore
 import SwiftUI
 
-struct TreemapTile {
+struct TreemapTile: Equatable {
     let node: ScanTree.Index?
     let rect: CGRect
     let depth: Int
@@ -25,6 +25,13 @@ enum TreemapBuilder {
             tiles.append(contentsOf: level(tree: tree, folder: node, limit: maxInnerTiles, in: inner, depth: 1))
         }
         return tiles
+    }
+
+    /// The top tiles, biggest first. The keyboard and VoiceOver go through them in this order.
+    static func ordered(_ tiles: [TreemapTile], tree: ScanTree) -> [ScanTree.Index] {
+        tiles.filter { $0.depth == 0 }
+            .compactMap(\.node)
+            .sorted { tree.size($0) > tree.size($1) }
     }
 
     private static func level(tree: ScanTree, folder: ScanTree.Index, limit: Int, in rect: CGRect, depth: Int) -> [TreemapTile] {
@@ -57,6 +64,8 @@ struct TreemapView: View {
         .background(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).fill(Palette.well))
         .overlay(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).strokeBorder(Palette.border))
         .clipShape(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(String(localized: "Map"))
     }
 }
 
@@ -71,6 +80,63 @@ enum MapZoom {
     }
 }
 
+/// Invisible accessibility elements over the top tiles, so VoiceOver can read and act on each one. Only the biggest
+/// tiles get one, to keep the accessibility tree small.
+private struct TreemapElements: View, Equatable {
+    @Environment(AppModel.self) private var model
+    let tree: ScanTree
+    let version: Int
+    let tiles: [TreemapTile]
+    let folderSize: Int64
+
+    private static let limit = 50
+
+    /// Only a new layout or folder size changes the elements, so hovering a tile does not rebuild them.
+    static func == (lhs: TreemapElements, rhs: TreemapElements) -> Bool {
+        lhs.version == rhs.version && lhs.folderSize == rhs.folderSize && lhs.tiles == rhs.tiles
+    }
+
+    var body: some View {
+        let order = TreemapBuilder.ordered(tiles, tree: tree).prefix(Self.limit)
+        let rects = Dictionary(tiles.filter { $0.depth == 0 }.compactMap { tile in tile.node.map { ($0, tile.rect) } },
+                               uniquingKeysWith: { a, _ in a })
+        ZStack {
+            ForEach(Array(order), id: \.self) { node in
+                if let rect = rects[node] {
+                    Color.clear
+                        .frame(width: rect.width, height: rect.height)
+                        .position(x: rect.midX, y: rect.midY)
+                        .allowsHitTesting(false)
+                        .accessibilityElement()
+                        .accessibilityLabel(label(for: node))
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAddTraits(model.selection == node ? .isSelected : [])
+                        .accessibilityAction {
+                            if tree.kind(node) == .directory { model.open(node) } else { model.reveal(node) }
+                        }
+                        .accessibilityAction(named: Text("Reveal in Finder")) { model.reveal(node) }
+                        .accessibilityAction(named: Text("Add to Tray")) { _ = model.addToTray(node) }
+                        .accessibilitySortPriority(Double(tree.size(node)))
+                }
+            }
+        }
+    }
+
+    private func label(for node: ScanTree.Index) -> String {
+        TileAccessibility.label(name: tree.name(node), size: tree.size(node), share: Double(tree.size(node)) / Double(max(1, folderSize)))
+    }
+}
+
+/// The words VoiceOver reads for a tile in the treemap or the rings.
+enum TileAccessibility {
+    /// "Movies, 2 GB, 34% of this folder".
+    static func label(name: String, size: Int64, share: Double) -> String {
+        let fractionDigits = share < 0.1 && share > 0 ? 1 : 0
+        let percent = share.formatted(.percent.precision(.fractionLength(fractionDigits)))
+        return String(format: String(localized: "%@, %@, %@ of this folder"), name, size.bytes, percent)
+    }
+}
+
 /// The tiles drawn last time, so a new layout can grow out of the old one. It is a plain object, so writing to
 /// it while drawing does not redraw anything.
 private final class TileMemory {
@@ -78,6 +144,27 @@ private final class TileMemory {
     var version = -1
     var current: [TreemapTile] = []
     var previous: [TreemapTile] = []
+
+    /// The layout for a tree, version, folder and size, built by `make` only when one of them changes. Hovering over
+    /// the map changes the view but not the layout, so the layout is not worked out again for each mouse move.
+    func layout(tree: ScanTree, version: Int, folder: ScanTree.Index, size: CGSize,
+                make: () -> [TreemapTile]) -> [TreemapTile] {
+        let key = LayoutKey(tree: ObjectIdentifier(tree), version: version, folder: folder, size: size)
+        if key != cachedKey {
+            cachedKey = key
+            cachedTiles = make()
+        }
+        return cachedTiles
+    }
+
+    private struct LayoutKey: Equatable {
+        let tree: ObjectIdentifier
+        let version: Int
+        let folder: ScanTree.Index
+        let size: CGSize
+    }
+    private var cachedKey: LayoutKey?
+    private var cachedTiles: [TreemapTile] = []
 
     /// Records `tiles` as the layout for `version` and returns the layout before it.
     func remember(_ tiles: [TreemapTile], tree: ScanTree, version: Int) -> [TreemapTile] {
@@ -103,12 +190,15 @@ private struct TreemapCanvas: View {
     @State private var appear: Double = 0
     /// Follows the tree version with an animation, so tiles slide to their new places after items are removed.
     @State private var shownVersion: Double = -1
+    @FocusState private var focused: Bool
 
     var body: some View {
         GeometryReader { geo in
             if let tree = model.tree {
                 let version = model.treeVersion
-                let tiles = TreemapBuilder.tiles(tree: tree, folder: folder, in: CGRect(origin: .zero, size: geo.size))
+                let tiles = memory.layout(tree: tree, version: version, folder: folder, size: geo.size) {
+                    TreemapBuilder.tiles(tree: tree, folder: folder, in: CGRect(origin: .zero, size: geo.size))
+                }
                 let previous = memory.remember(tiles, tree: tree, version: version)
                 let hovered = model.hovered
 
@@ -133,16 +223,41 @@ private struct TreemapCanvas: View {
                     }
                 }
                 .gesture(SpatialTapGesture(count: 2).onEnded { value in
+                    focused = true
                     if let node = hit(tiles, at: value.location, preferInner: false) {
                         if tree.kind(node) == .directory { model.open(node) } else { model.reveal(node) }
                     }
                 })
                 .simultaneousGesture(SpatialTapGesture().onEnded { value in
+                    focused = true
                     model.selection = hit(tiles, at: value.location, preferInner: true)
                 })
                 .trayDraggable(hovered, model: model)
                 .contextMenu {
                     if let node = model.hovered { NodeMenu(node: node) }
+                }
+                .focusable()
+                .focused($focused)
+                .onKeyPress(keys: [.leftArrow, .upArrow]) { _ in
+                    moveSelection(by: -1, in: tree, tiles: tiles)
+                    return .handled
+                }
+                .onKeyPress(keys: [.rightArrow, .downArrow]) { _ in
+                    moveSelection(by: 1, in: tree, tiles: tiles)
+                    return .handled
+                }
+                .onKeyPress(.return) {
+                    guard let node = model.selection else { return .ignored }
+                    activate(node, in: tree)
+                    return .handled
+                }
+                .onKeyPress(.delete) {
+                    model.goUp()
+                    return .handled
+                }
+                .overlay {
+                    TreemapElements(tree: tree, version: version, tiles: tiles, folderSize: tree.size(folder))
+                        .equatable()
                 }
             }
         }
@@ -157,6 +272,25 @@ private struct TreemapCanvas: View {
         .onChange(of: model.treeVersion) { _, version in
             withAnimation(Motion.spring.unless(reduceMotion)) { shownVersion = Double(version) }
         }
+    }
+
+    /// Moves the selection to the next or previous top tile, biggest first. Going from a tile that is not in the
+    /// order (such as an inner tile) starts from the first or last tile.
+    private func moveSelection(by delta: Int, in tree: ScanTree, tiles: [TreemapTile]) {
+        let order = TreemapBuilder.ordered(tiles, tree: tree)
+        guard !order.isEmpty else { return }
+        let next: Int
+        if let current = model.selection, let i = order.firstIndex(of: current) {
+            next = min(max(0, i + delta), order.count - 1)
+        } else {
+            next = delta > 0 ? 0 : order.count - 1
+        }
+        model.selection = order[next]
+    }
+
+    /// Opens a folder, or reveals a file in Finder, as a double-click does.
+    private func activate(_ node: ScanTree.Index, in tree: ScanTree) {
+        if tree.kind(node) == .directory { model.open(node) } else { model.reveal(node) }
     }
 
     private func hit(_ tiles: [TreemapTile], at point: CGPoint, preferInner: Bool) -> ScanTree.Index? {

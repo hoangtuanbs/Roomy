@@ -187,6 +187,7 @@ private struct SpaceHuntersHeader: View {
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(.white)
                     .symbolEffect(.pulse, isActive: hunters.isBusy && !reduceMotion)
+                    .accessibilityHidden(true)
         } accessory: {
             if hunters.phase == .ready {
                 VStack(alignment: .trailing, spacing: 2) {
@@ -218,12 +219,14 @@ private struct HuntingProgress: View {
         VStack(spacing: 22) {
             ZStack {
                 BusyRing(gradient: .spaceHunters, size: 150, lineWidth: 4) { EmptyView() }
+                    .accessibilityHidden(true)
                 Circle()
                     .trim(from: 0, to: max(0.02, hunters.huntFraction))
                     .stroke(LinearGradient.spaceHunters, style: StrokeStyle(lineWidth: 10, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     .padding(16)
                     .animation(Motion.smooth.unless(reduceMotion), value: hunters.huntFraction)
+                    .accessibilityHidden(true)
                 Text("\(Int((hunters.huntFraction * 100).rounded()))%")
                     .font(.system(size: 28, weight: .bold, design: .rounded))
                     .monospacedDigit()
@@ -231,6 +234,9 @@ private struct HuntingProgress: View {
                     .animation(Motion.quick.unless(reduceMotion), value: Int(hunters.huntFraction * 100))
             }
             .frame(width: 150, height: 150)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(String(localized: "Hunt progress"))
+            .accessibilityValue("\(Int((hunters.huntFraction * 100).rounded()))%")
 
             VStack(spacing: 8) {
                 ForEach(Array(SpaceHuntersModel.Hunter.allCases.enumerated()), id: \.element) { index, hunter in
@@ -259,6 +265,7 @@ private struct HuntingLine: View {
             Image(systemName: hunter.symbol)
                 .foregroundStyle(hunter.color)
                 .frame(width: 22)
+                .accessibilityHidden(true)
             Text(hunter.title)
             Spacer()
             if done {
@@ -269,6 +276,7 @@ private struct HuntingLine: View {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(.green)
                     .transition(.scale.combined(with: .opacity))
+                    .accessibilityHidden(true)
             } else {
                 if hunter == .photos && hunters.photosToCheck > 0 {
                     Text("\(hunters.photosChecked) of \(hunters.photosToCheck)")
@@ -284,6 +292,8 @@ private struct HuntingLine: View {
         .padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Palette.card))
         .animation(Motion.bouncy.unless(reduceMotion), value: done)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(done ? String(localized: "Done") : String(localized: "Still looking"))
     }
 }
 

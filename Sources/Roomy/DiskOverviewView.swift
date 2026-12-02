@@ -132,12 +132,14 @@ struct DiskOverviewCard: View {
                     Image(systemName: "chevron.down")
                         .font(.caption.weight(.semibold))
                         .rotationEffect(.degrees(expanded ? 0 : -90))
+                        .accessibilityHidden(true)
                 }
                 .foregroundStyle(.secondary)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help(expanded ? "Hide local snapshots" : "Show local snapshots")
+            .accessibilityLabel(expanded ? String(localized: "Hide local snapshots") : String(localized: "Show local snapshots"))
             }
         }
         .animation(Motion.bouncy.unless(reduceMotion), value: disk.freedBytes)
@@ -160,6 +162,7 @@ struct DiskOverviewCard: View {
                                 .minimumScaleFactor(0.75)
                             if part == .hidden && disk.isWholeDisk && !model.hasFullDiskAccess {
                                 Image(systemName: "lock.fill").foregroundStyle(.orange)
+                                    .accessibilityHidden(true)
                             }
                         }
                         .font(.system(size: 10.5, weight: .medium))
@@ -295,6 +298,7 @@ private struct PartExplanation: View {
                     if !model.hasFullDiskAccess {
                         HStack(spacing: 6) {
                             Image(systemName: "lock.trianglebadge.exclamationmark").foregroundStyle(.orange)
+                                .accessibilityHidden(true)
                             Text("Full Disk Access is off, so some of this is files RoomyDisk could not read.")
                                 .font(.callout)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -303,7 +307,7 @@ private struct PartExplanation: View {
                             close()
                             Task { @MainActor in
                                 try? await Task.sleep(for: .milliseconds(250))
-                                model.showOnboarding = true
+                                model.showFullDiskAccessHelp()
                             }
                         }
                         .buttonStyle(.borderedProminent)
@@ -363,6 +367,7 @@ private struct PurgeSection: View {
                 HStack(spacing: 8) {
                     Image(systemName: "wand.and.sparkles")
                         .foregroundStyle(DiskPart.purgeable.color)
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(String(format: String(localized: "%@ purgeable"), (disk.space?.purgeable ?? 0).bytes))
                             .font(.callout.weight(.medium))
@@ -417,6 +422,7 @@ private struct PurgeSection: View {
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: isFailure(outcome) ? "exclamationmark.triangle.fill" : "info.circle")
                     .foregroundStyle(isFailure(outcome) ? Color.orange : Color.secondary)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(message(outcome))
                         .font(.callout)
@@ -462,6 +468,7 @@ private struct BeforeAfter: View {
             Image(systemName: "arrow.right")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
             column(String(localized: "Free now"), shown ?? before)
                 .foregroundStyle(.green)
         }
@@ -483,6 +490,7 @@ private struct BeforeAfter: View {
                 .monospacedDigit()
                 .contentTransition(.numericText(value: Double(bytes)))
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -497,6 +505,7 @@ private struct SnapshotSection: View {
         if disk.snapshotState == .loaded && disk.snapshots.isEmpty {
             HStack(spacing: 5) {
                 Image(systemName: "clock.arrow.circlepath")
+                    .accessibilityHidden(true)
                 Text("No local snapshots on this disk.")
                 Spacer(minLength: 0)
             }
@@ -531,6 +540,7 @@ private struct SnapshotSection: View {
                 }
                 .buttonStyle(.borderless)
                 .help("List the snapshots again")
+                .accessibilityLabel(String(localized: "List the snapshots again"))
             }
 
             switch disk.snapshotState {
@@ -586,6 +596,7 @@ private struct SnapshotRow: View {
             Image(systemName: snapshot.isTimeMachine ? "clock.arrow.circlepath" : "gearshape")
                 .foregroundStyle(DiskPart.purgeable.color)
                 .frame(width: 16)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 if let date = snapshot.date {
                     Text(date.formatted(date: .abbreviated, time: .shortened))
@@ -596,6 +607,7 @@ private struct SnapshotRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            .accessibilityElement(children: .combine)
             Spacer()
             if isDeleting {
                 ProgressView().controlSize(.small)
@@ -606,6 +618,7 @@ private struct SnapshotRow: View {
                 .buttonStyle(.borderless)
                 .opacity(hovering ? 1 : 0.55)
                 .help("Delete this snapshot…")
+                .accessibilityLabel(String(localized: "Delete this snapshot…"))
             }
         }
         .font(.callout)
@@ -630,6 +643,7 @@ private struct ErrorBanner: View {
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
                 Text(message)
                     .font(.callout)
@@ -650,6 +664,7 @@ private struct ErrorBanner: View {
                 Image(systemName: "xmark")
             }
             .buttonStyle(.borderless)
+            .accessibilityLabel(String(localized: "Close"))
         }
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 8).fill(Color.orange.opacity(0.1)))
@@ -664,6 +679,7 @@ private struct FreedPill: View {
         HStack(spacing: 4) {
             Image(systemName: "checkmark.circle.fill")
                 .symbolEffect(.bounce, value: bytes)
+                .accessibilityHidden(true)
             if bytes > 0 {
                 CountingBytes(bytes, suffix: String(localized: " freed"))
             } else {

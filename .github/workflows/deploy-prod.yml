@@ -13,7 +13,11 @@ name: Deploy app (production)
 #   APPLE_ID                     the Apple ID email of the developer account
 #   APPLE_APP_PASSWORD           an app-specific password for it (account.apple.com > Sign-In and Security)
 #   SPARKLE_PRIVATE_KEY          the update key: the contents of the file from Sparkle's generate_keys -x
-# Optional variables: APPLE_TEAM_ID (default C57S55A2P7), SPARKLE_PUBLIC_KEY (default below).
+#   HOMEBREW_TAP_TOKEN           optional: a token with write access to the Homebrew tap repository. Without it the
+#                                cask is not updated (the run says so). Enables "brew install --cask" for everyone.
+# Optional variables: APPLE_TEAM_ID (default C57S55A2P7), SPARKLE_PUBLIC_KEY (default below),
+#   HOMEBREW_TAP_REPO            the tap repository, owner/name (default danaexperts-org/homebrew-tap).
+#                                The step writes Casks/roomydisk.rb there after each release.
 on:
   push:
     tags: ['v*.*.*']
@@ -34,7 +38,7 @@ concurrency:
 
 jobs:
   deploy-prod:
-    runs-on: avrea-macos-latest
+    runs-on: [self-hosted, macOS, ARM64]
     environment:
       name: production
       url: https://github.com/${{ github.repository }}/releases/latest
@@ -152,6 +156,47 @@ jobs:
         run: |
           SPARKLE_PRIVATE_KEY_FILE="$RUNNER_TEMP/sparkle-private-key" ./scripts/release.sh "$VERSION" --publish
           echo "Published https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Update the Homebrew tap
+        # Runs on every run, also when the version was already published, so a failed tap update can be retried.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAP_REPO: ${{ vars.HOMEBREW_TAP_REPO || 'danaexperts-org/homebrew-tap' }}
+          RELEASE_REPO: hoangtuanbs/Roomy # where scripts/release.sh publishes
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [[ -z "$HOMEBREW_TAP_TOKEN" ]]; then
+            echo "::warning::The Homebrew cask was not updated, so brew install --cask roomydisk does not get this version. To enable it, add the HOMEBREW_TAP_TOKEN secret (a token with write access to the tap repository, default danaexperts-org/homebrew-tap; change it with the HOMEBREW_TAP_REPO variable). See the top of deploy-prod.yml."
+            exit 0
+          fi
+          SHA_FILE="build/RoomyDisk-$VERSION.zip.sha256"
+          if [[ ! -f "$SHA_FILE" ]]; then
+            # The release was published by an earlier run: take its checksum from the release.
+            SHA_FILE="$RUNNER_TEMP/RoomyDisk-$VERSION.zip.sha256"
+            gh release download "v$VERSION" --repo "$RELEASE_REPO" --pattern '*.sha256' --output "$SHA_FILE" --clobber
+          fi
+          SHA256="$(awk '{print $1}' "$SHA_FILE")"
+          TAP="$RUNNER_TEMP/homebrew-tap"
+          trap 'rm -rf "$TAP"' EXIT
+          # The token goes to git in the environment, not on a command line or into the clone's .git/config.
+          AUTH="$(printf '%s' "x-access-token:$HOMEBREW_TAP_TOKEN" | base64 | tr -d '\n')"
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+                 GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $AUTH"
+          git clone --quiet "https://github.com/${TAP_REPO}.git" "$TAP"
+          mkdir -p "$TAP/Casks"
+          ./scripts/update-homebrew-cask.sh "$VERSION" "$SHA256" "$TAP/Casks/roomydisk.rb"
+          git -C "$TAP" add Casks/roomydisk.rb
+          if git -C "$TAP" diff --cached --quiet; then
+            echo "The tap already has RoomyDisk $VERSION."
+            exit 0
+          fi
+          git -C "$TAP" -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet -m "RoomyDisk $VERSION"
+          git -C "$TAP" push --quiet origin HEAD
+          echo "Updated $TAP_REPO to RoomyDisk $VERSION" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove the signing certificate and update key
         if: always()

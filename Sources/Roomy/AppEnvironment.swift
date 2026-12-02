@@ -15,6 +15,9 @@ enum AppEnvironment {
     /// The flow test's own settings, so the real ones are never touched. It removes them when it ends.
     static let flowDefaultsSuite = "io.github.hoangtuanbs.Roomy.flow-test"
     static let defaults: UserDefaults = makeDefaults()
+    /// The version of the running app, such as "0.2.0". Read from the app bundle; "0" when it has none (a bare
+    /// `swift run`).
+    static let appVersion: String = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0"
 
     /// The safety rules. In the flow test they block everything outside the sandbox too.
     static let policy = SafetyPolicy(homePath: home, confinedTo: flowSandbox)

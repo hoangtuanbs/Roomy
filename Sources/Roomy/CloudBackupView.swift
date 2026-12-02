@@ -290,6 +290,7 @@ private struct CloudBackupHeader: View {
                         .font(.system(size: 30, weight: .semibold))
                         .foregroundStyle(LinearGradient.cloudBackup)
                         .symbolEffect(.bounce, value: reduceMotion ? 0 : backup.movedCount)
+                        .accessibilityHidden(true)
                 }
                 .transition(.opacity.combined(with: .move(edge: .trailing)))
             } else if backup.tab == .review && backup.phase == .ready && !backup.items.isEmpty {
@@ -487,7 +488,8 @@ private struct BackupResults: View {
         ScrollView {
             VStack(spacing: 10) {
                 HStack(spacing: 8) {
-                    SelectionBox(state: ticked == 0 ? .none : (ticked == all ? .all : .some), color: .accentColor) {
+                    SelectionBox(state: ticked == 0 ? .none : (ticked == all ? .all : .some), color: .accentColor,
+                                 name: String(localized: "all files")) {
                         withAnimation(Motion.quick.unless(reduceMotion)) { backup.selectAll(ticked != all) }
                     }
                     Text(String(format: String(localized: "%lld %@ bigger than %@, unused for %@ · %@"), all,
@@ -534,11 +536,12 @@ private struct BackupGroupCard: View {
         let tint = Color(red: 0.40, green: 0.58, blue: 0.95)
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                SelectionBox(state: state, color: tint) {
+                SelectionBox(state: state, color: tint, name: group.name) {
                     withAnimation(Motion.quick.unless(reduceMotion)) { backup.setAll(group, selected: state != .all) }
                 }
                 IconTile(symbol: group.name == CloudBackupFinder.homeName ? "house.fill" : "folder.fill",
                          gradient: .cloudBackup, size: 30)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(group.name).font(.headline).lineLimit(1).truncationMode(.middle)
                     Text("\(group.items.count) \(Plural.word(group.items.count, "file", "files"))")
@@ -546,6 +549,7 @@ private struct BackupGroupCard: View {
                         .foregroundStyle(.secondary)
                         .contentTransition(.numericText())
                 }
+                .accessibilityElement(children: .combine)
                 Spacer(minLength: 12)
                 CountingBytes(group.bytes)
                     .font(.title3.weight(.semibold))
@@ -553,6 +557,7 @@ private struct BackupGroupCard: View {
                 Button { backup.reveal(group.path) } label: { Image(systemName: "magnifyingglass") }
                     .buttonStyle(.borderless)
                     .help("Show in Finder")
+                    .accessibilityLabel(String(localized: "Show in Finder"))
             }
             .padding(14)
 
@@ -583,17 +588,19 @@ private struct BackupFileRow: View {
         let backup = model.cloudBackup
         let category = FileCategory.classify(name: item.name, kind: .file)
         HStack(spacing: 10) {
-            SelectionBox(state: backup.selected.contains(item.path) ? .all : .none, color: tint) {
+            SelectionBox(state: backup.selected.contains(item.path) ? .all : .none, color: tint, name: item.name) {
                 withAnimation(Motion.quick.unless(reduceMotion)) { backup.toggle(item) }
             }
             .disabled(backup.phase != .ready)
             IconTile(symbol: category.symbol, gradient: .tile(category.color), size: 24)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.name).lineLimit(1).truncationMode(.middle)
                 Text(backup.lastUsedText(item.lastUsed))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            .accessibilityElement(children: .combine)
             Spacer(minLength: 8)
             Text(item.bytes.bytes)
                 .monospacedDigit()
@@ -601,9 +608,11 @@ private struct BackupFileRow: View {
             Button { backup.quickLook(item.path) } label: { Image(systemName: "eye") }
                 .buttonStyle(.borderless)
                 .help("Quick Look")
+                .accessibilityLabel(String(localized: "Quick Look"))
             Button { backup.reveal(item.path) } label: { Image(systemName: "magnifyingglass") }
                 .buttonStyle(.borderless)
                 .help("Show in Finder")
+                .accessibilityLabel(String(localized: "Show in Finder"))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 5)
@@ -757,6 +766,7 @@ private struct BackupRecordRow: View {
         let from = CloudBackupFinder.folderName((record.originalPath as NSString).deletingLastPathComponent, home: backup.home)
         HStack(spacing: 10) {
             IconTile(symbol: category.symbol, gradient: .tile(category.color), size: 28)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(record.name).lineLimit(1).truncationMode(.middle)
                 Text(String(format: String(localized: "From %@ · in %@ · %@"), from, record.provider,
@@ -766,6 +776,7 @@ private struct BackupRecordRow: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
+            .accessibilityElement(children: .combine)
             Spacer(minLength: 8)
             Label(state.label, systemImage: state.symbol)
                 .font(.caption.weight(.semibold))
@@ -797,6 +808,7 @@ private struct BackupRecordRow: View {
                 Button { backup.reveal(record.destinationPath) } label: { Image(systemName: "magnifyingglass") }
                     .buttonStyle(.borderless)
                     .help("Show in Finder")
+                    .accessibilityLabel(String(localized: "Show in Finder"))
             }
         }
         .controlSize(.small)

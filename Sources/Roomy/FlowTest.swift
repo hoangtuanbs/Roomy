@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import RoomyCore
 import SwiftUI
 
@@ -67,6 +68,7 @@ final class FlowTest {
         NSApplication.shared.activate(ignoringOtherApps: true)
 
         await run("scan") { try await self.scanScenario() }
+        await run("accessibility") { try await self.accessibilityScenario() }
         await run("stuck-cloud-drive") { try await self.stuckCloudScenario() }
         await run("scan-cache") { try await self.scanCacheScenario() }
         await run("clones") { try await self.clonesScenario() }
@@ -97,6 +99,8 @@ final class FlowTest {
         await run("csv-export") { try await self.csvScenario() }
         await run("notification-route") { try await self.notificationScenario() }
         await run("settings") { try await self.settingsScenario() }
+        await run("welcome") { try await self.welcomeScenario() }
+        await run("whats-new") { try await self.whatsNewScenario() }
         await run("localization") { try await self.localizationScenario() }
         finish()
     }
@@ -358,6 +362,7 @@ final class FlowTest {
         model.showHistory = false
         model.showExplain = false
         model.showOnboarding = false
+        model.showWhatsNew = false
         let start = Date()
         while mainWindow?.attachedSheet != nil && Date().timeIntervalSince(start) < 5 {
             try? await Task.sleep(for: .milliseconds(100))
@@ -366,6 +371,96 @@ final class FlowTest {
     }
 
     // MARK: Scenarios
+
+    /// What's new: after an update (lastSeenVersion is an older version) the sheet opens once with the notes of the
+    /// version it is updated to, closing it records that version as seen, and the next launch shows nothing. The
+    /// Help menu item opens it again on request, after the first sheet has closed. The build's own version may have
+    /// no notes, so the update is checked as 0.2.0, which has them.
+    private func whatsNewScenario() async throws {
+        let defaults = AppEnvironment.defaults
+        let updated = "0.2.0"
+        model.showOnboarding = false
+        defaults.set("0.1.2", forKey: AppModel.lastSeenVersionKey)
+        model.presentWhatsNewAtLaunch(current: updated)
+        try expect(model.showWhatsNew, "What's new did not open after an update to \(updated)")
+        try expect(model.whatsNewEntry == ReleaseNotes.entry(for: updated),
+                   "What's new shows \(model.whatsNewEntry?.version ?? "nothing"), not \(updated)")
+        try await expectSheet("What's new")
+        model.showWhatsNew = false
+        try await waitUntil("What's new to close", limit: 10) { mainWindow?.attachedSheet == nil }
+        try expect(defaults.string(forKey: AppModel.lastSeenVersionKey) == updated,
+                   "lastSeenVersion is \(defaults.string(forKey: AppModel.lastSeenVersionKey) ?? "unset"), not \(updated)")
+
+        model.presentWhatsNewAtLaunch(current: updated)
+        try expect(!model.showWhatsNew, "What's new opened again on the next launch")
+
+        // The Help menu item shows the notes of the running build, or the newest notes when it has none.
+        model.openWhatsNew()
+        let fallback = ReleaseNotes.entry(for: AppEnvironment.appVersion) ?? ReleaseNotes.newest
+        try expect(model.showWhatsNew && model.whatsNewEntry == fallback,
+                   "the Help menu item did not open the notes of \(AppEnvironment.appVersion)")
+        try await expectSheet("What's new")
+        model.showWhatsNew = false
+        try await waitUntil("What's new to close", limit: 10) { mainWindow?.attachedSheet == nil }
+        model.openWhatsNew()
+        try expect(model.showWhatsNew, "the Help menu item did not open What's new again after it closed")
+        model.showWhatsNew = false
+        try await waitUntil("What's new to close", limit: 10) { mainWindow?.attachedSheet == nil }
+        try expect(defaults.string(forKey: AppModel.lastSeenVersionKey) == updated, "the Help menu item changed lastSeenVersion")
+    }
+
+    /// The first-launch welcome: it opens on its first page while welcomeSeen is unset, its pages move through the
+    /// model, and Start scanning closes it, marks it seen and starts no second scan. A relaunch before the welcome
+    /// is finished comes back on the Full Disk Access page it reached.
+    private func welcomeScenario() async throws {
+        let defaults = AppEnvironment.defaults
+        try await waitUntil("the What's new sheet to close", limit: 10) { mainWindow?.attachedSheet == nil }
+        defaults.removeObject(forKey: OnboardingModel.welcomeSeenKey)
+        defaults.removeObject(forKey: OnboardingModel.dismissedKey)
+        defaults.removeObject(forKey: OnboardingModel.reachedAccessKey)
+        let onboarding = model.onboarding
+        model.presentOnboardingAtLaunch()
+        try expect(model.showOnboarding, "the welcome did not open on the first launch")
+        try expect(onboarding.mode == .firstRun && onboarding.page == .welcome,
+                   "the welcome opened at \(onboarding.page), in \(onboarding.mode)")
+        try expect(onboarding.pageNumber == 1, "the welcome shows page \(onboarding.pageNumber)")
+        try await expectSheet("welcome")
+
+        onboarding.next()
+        try expect(onboarding.page == .safety && onboarding.movingForward, "after Continue the page is \(onboarding.page)")
+        onboarding.next()
+        try expect(onboarding.page == .access, "the third page is \(onboarding.page)")
+        onboarding.next()
+        try expect(onboarding.page == .access, "moving past the last page changed it to \(onboarding.page)")
+        onboarding.back()
+        try expect(onboarding.page == .safety && !onboarding.movingForward, "Back went to \(onboarding.page)")
+        onboarding.go(to: .access)
+        try expect(onboarding.page == .access && onboarding.pageNumber == 3, "go(to:) left the page at \(onboarding.page)")
+        try expect(!defaults.bool(forKey: OnboardingModel.welcomeSeenKey), "welcomeSeen was set before the welcome closed")
+        try expect(defaults.bool(forKey: OnboardingModel.reachedAccessKey), "reaching the access page was not recorded")
+
+        // A relaunch before the welcome closes opens it on the access page again.
+        model.presentOnboardingAtLaunch()
+        try expect(onboarding.mode == .firstRun && onboarding.page == .access,
+                   "a relaunch opened the welcome on \(onboarding.page) in \(onboarding.mode)")
+
+        // Start scanning closes the welcome. A scan that already finished is not run again.
+        let phase = model.state.phase
+        model.startScanningFromWelcome()
+        try expect(!model.showOnboarding, "the welcome is still open after Start scanning")
+        try expect(defaults.bool(forKey: OnboardingModel.welcomeSeenKey), "welcomeSeen is not set after the welcome closed")
+        if phase == 2 {
+            try expect(model.state.phase == 2, "Start scanning started a second scan")
+        }
+        try await waitUntil("the welcome sheet to close", limit: 10) { mainWindow?.attachedSheet == nil }
+
+        // Later launches open only the Full Disk Access page.
+        model.presentOnboardingAtLaunch()
+        try expect(onboarding.mode == .accessOnly && onboarding.page == .access,
+                   "a later launch opened \(onboarding.page) in \(onboarding.mode)")
+        model.showOnboarding = false
+        try await waitUntil("the welcome sheet to close", limit: 10) { mainWindow?.attachedSheet == nil }
+    }
 
     /// Scans the fake home and checks the totals against the disk and the biggest files.
     private func scanScenario() async throws {
@@ -387,6 +482,45 @@ final class FlowTest {
         let folders = Set(model.visibleChildren.map { tree.name($0) })
         try expect(folders.isSuperset(of: ["Movies", "Downloads", "Projects", "Pictures", "Library", "Applications"]),
                    "the folder list is \(folders.sorted())")
+    }
+
+    /// VoiceOver can use the main window: the big top folders of the treemap are elements with their name and size,
+    /// the map is labelled, and Smart Clean is findable by its title.
+    private func accessibilityScenario() async throws {
+        guard let window = mainWindow else { throw Failure("no main window") }
+        // SwiftUI builds a window's accessibility tree when an assistive technology first reads the app through the
+        // Accessibility API, so the test reads it the same way before walking the window's elements.
+        var windows: CFTypeRef?
+        _ = AXUIElementCopyAttributeValue(AXUIElementCreateApplication(getpid()), kAXWindowsAttribute as CFString, &windows)
+        try await waitUntil("the treemap to expose its folders", limit: 20) {
+            Self.accessibilityLabels(in: window).contains { $0.hasPrefix("Movies, ") }
+        }
+        let labels = Self.accessibilityLabels(in: window)
+        // A tile reads its name, size and share; the folder's name elsewhere in the window is not a tile.
+        let movies = labels.first { $0.hasPrefix("Movies, ") } ?? ""
+        try expect(movies.contains("of this folder") && movies.contains(where: \.isNumber),
+                   "the treemap element for Movies reads \"\(movies)\"")
+        let map = String(localized: "Map")
+        try expect(labels.contains(map), "the map is not labelled \"\(map)\"")
+        let smartClean = String(localized: "Smart Clean")
+        try expect(Self.findElement(role: .button, title: smartClean, in: window) != nil,
+                   "no \"\(smartClean)\" button is findable by its title")
+    }
+
+    /// Every accessibility label in a window's tree, breadth first, up to a fixed number of elements.
+    private static func accessibilityLabels(in window: NSWindow, limit: Int = 8_000) -> [String] {
+        var queue: [Any] = [window]
+        var labels: [String] = []
+        var seen = 0
+        var next = 0
+        while next < queue.count && seen < limit {
+            let element = queue[next] as AnyObject
+            next += 1
+            seen += 1
+            if let label = (element.accessibilityLabel?() ?? nil), !label.isEmpty { labels.append(label) }
+            queue.append(contentsOf: (element.accessibilityChildren?() ?? nil) ?? [])
+        }
+        return labels
     }
 
     /// A cloud drive whose app does not answer is shown as not available, and neither a scan nor Cloud Space waits

@@ -1005,3 +1005,60 @@
 "months" = "tháng";
 "year" = "năm";
 "years" = "năm";
+
+/* First-run welcome */
+"Welcome to RoomyDisk" = "Chào mừng đến với RoomyDisk";
+"See what fills your disk, then free up space safely." = "Xem những gì đang chiếm dung lượng đĩa, rồi giải phóng dung lượng một cách an toàn.";
+"RoomyDisk finds the big files, old downloads and leftover junk, and lets you clear them in a few clicks." = "RoomyDisk tìm các tệp lớn, bản tải xuống cũ và rác còn sót lại, rồi giúp bạn dọn chúng chỉ với vài cú nhấp chuột.";
+"Built to keep your files safe" = "Được thiết kế để giữ tệp của bạn an toàn";
+"Four promises RoomyDisk keeps every time." = "Bốn cam kết RoomyDisk luôn giữ.";
+"Only the Trash" = "Chỉ vào Thùng rác";
+"Nothing is deleted for good. Anything you remove goes to the Trash, so you can put it back." = "Không có gì bị xóa vĩnh viễn. Mọi thứ bạn bỏ đi đều vào Thùng rác, nên bạn có thể đưa lại.";
+"System files stay put" = "Tệp hệ thống luôn được giữ nguyên";
+"RoomyDisk never touches macOS system files, or the inside of your Photos library." = "RoomyDisk không bao giờ động đến tệp hệ thống của macOS, hay phần bên trong thư viện Ảnh của bạn.";
+"It asks first" = "Luôn hỏi trước";
+"Anything risky is unticked and marked Review first, so you decide before anything moves." = "Mục nào có rủi ro sẽ được bỏ chọn và đánh dấu Xem lại trước, để bạn quyết định trước khi có gì được di chuyển.";
+"Everything stays on your Mac" = "Mọi thứ ở lại trên Mac của bạn";
+"RoomyDisk reads only file names and sizes. Nothing is sent anywhere." = "RoomyDisk chỉ đọc tên và kích thước tệp. Không có gì được gửi đi đâu cả.";
+"Back" = "Quay lại";
+"Continue" = "Tiếp tục";
+"Start scanning" = "Bắt đầu quét";
+"Pages" = "Các trang";
+"Page %lld of %lld" = "Trang %lld trên %lld";
+"Full Disk Access is on, so RoomyDisk can see the whole disk." = "Quyền Truy cập toàn bộ ổ đĩa đang bật, nên RoomyDisk có thể xem toàn bộ ổ đĩa.";
+
+/* What's new after an update, and the Help menu item */
+"What's New in RoomyDisk" = "Có gì mới trong RoomyDisk";
+"What's new in RoomyDisk %@" = "Có gì mới trong RoomyDisk %@";
+"Back up old files to the cloud" = "Sao lưu tệp cũ lên đám mây";
+"Find big files you have not used in a while, move them to a cloud folder, and bring them back any time." = "Tìm các tệp lớn lâu rồi chưa dùng, chuyển chúng vào thư mục đám mây, và đưa lại bất cứ lúc nào.";
+"Cloud Space for every cloud drive" = "Dung lượng đám mây cho mọi ổ đám mây";
+"See the space that iCloud, Dropbox, OneDrive and Google Drive keep on your Mac." = "Xem dung lượng mà iCloud, Dropbox, OneDrive và Google Drive giữ trên Mac của bạn.";
+"Space Freed history" = "Lịch sử dung lượng đã giải phóng";
+"See how much space you have freed over time, by month and by tool." = "Xem bạn đã giải phóng bao nhiêu dung lượng theo thời gian, theo tháng và theo công cụ.";
+"Ask about any item to see what it is and whether it is safe to remove." = "Hỏi về bất kỳ mục nào để xem nó là gì và có an toàn để xóa không.";
+"See which apps start when you log in, and turn off the ones you do not need." = "Xem những ứng dụng nào khởi động khi bạn đăng nhập, và tắt những ứng dụng bạn không cần.";
+"Shortcuts actions" = "Các hành động Phím tắt";
+"Scan a folder, check free space, or find and clean junk from the Shortcuts app." = "Quét một thư mục, kiểm tra dung lượng trống, hoặc tìm và dọn rác từ ứng dụng Phím tắt.";
+
+/* Accessibility: VoiceOver labels for the map, rings, lists and Smart Clean */
+"%@ of this folder" = "%@ của thư mục này";
+"%@ of the whole scan" = "%@ của toàn bộ lần quét";
+"Clear search" = "Xóa tìm kiếm";
+"Keep %@" = "Giữ %@";
+"Hunt progress" = "Tiến trình tìm kiếm";
+"Still looking" = "Đang tìm";
+"all files" = "tất cả tệp";
+"Select %@" = "Chọn %@";
+"Selected" = "Đã chọn";
+"Partly selected" = "Chọn một phần";
+"Not selected" = "Chưa chọn";
+"%@, %@, %@ of this folder" = "%1$@, %2$@, %3$@ trong thư mục này";
+"%@, %@" = "%1$@, %2$@";
+"Goes to the enclosing folder" = "Mở thư mục chứa nó";
+"%@ can be freed" = "%@ có thể giải phóng";
+"Scan finished. %@ can be freed." = "Quét xong. Có thể giải phóng %@.";
+
+/* Duplicates: the labels VoiceOver reads for each group and its selection */
+"%@, %lld copies, %@ each" = "%@, %lld bản sao, mỗi bản %@";
+"%@ of %@ can be freed" = "%@ trên %@ có thể được giải phóng";

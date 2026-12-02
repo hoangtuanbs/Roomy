@@ -276,6 +276,7 @@ private struct ProviderChips: View {
             ForEach(Array(kinds.enumerated()), id: \.offset) { index, entry in
                 HStack(spacing: 5) {
                     Image(systemName: entry.0.symbol).foregroundStyle(entry.0.color)
+                        .accessibilityHidden(true)
                     Text(entry.1)
                 }
                 .font(.callout)
@@ -395,6 +396,7 @@ private struct UnavailableProviders: View {
                     HStack(spacing: 8) {
                         Image(systemName: "icloud.slash")
                             .foregroundStyle(.orange)
+                            .accessibilityHidden(true)
                         Text(provider.title)
                             .fontWeight(.medium)
                             .lineLimit(1)
@@ -433,7 +435,7 @@ private struct ProviderCard: View {
 
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 12) {
-                SelectionBox(state: state, color: kind.color) {
+                SelectionBox(state: state, color: kind.color, name: provider.provider.title) {
                     withAnimation(Motion.quick.unless(reduceMotion)) {
                         cloud.setAll(provider, selected: state != .all)
                     }
@@ -448,6 +450,7 @@ private struct ProviderCard: View {
                         .foregroundStyle(.white)
                 }
                 .frame(width: 34, height: 34)
+                .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
@@ -461,6 +464,7 @@ private struct ProviderCard: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                .accessibilityElement(children: .combine)
                 Spacer(minLength: 12)
 
                 VStack(alignment: .trailing, spacing: 3) {
@@ -472,12 +476,19 @@ private struct ProviderCard: View {
                         .contentTransition(.numericText())
                 }
                 .animation(Motion.quick.unless(reduceMotion), value: cloud.selectedBytes)
+                .accessibilityElement(children: .combine)
 
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.tertiary)
-                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                    .padding(.top, 8)
+                Button {
+                    withAnimation(Motion.spring.unless(reduceMotion)) { cloud.toggleExpanded(provider) }
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .padding(.top, 8)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isExpanded ? String(localized: "Hide the items") : String(localized: "Show the items"))
             }
             .padding(14)
             .contentShape(Rectangle())
@@ -535,7 +546,7 @@ private struct FolderRow: View {
         let ticked = cloud.selection.contains(group)
         let canTick = !group.evictable.isEmpty
         HStack(spacing: 10) {
-            SelectionBox(state: ticked ? .all : .none, color: color) {
+            SelectionBox(state: ticked ? .all : .none, color: color, name: group.name) {
                 withAnimation(Motion.quick.unless(reduceMotion)) { cloud.toggle(group) }
             }
             .opacity(canTick ? 1 : 0.3)
@@ -543,6 +554,7 @@ private struct FolderRow: View {
             Image(systemName: group.name == CloudLocations.topLevel ? "tray.full.fill" : "folder.fill")
                 .foregroundStyle(color)
                 .frame(width: 20)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(group.name).lineLimit(1).truncationMode(.middle)
                 HStack(spacing: 6) {
@@ -557,6 +569,7 @@ private struct FolderRow: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             }
+            .accessibilityElement(children: .combine)
             Spacer(minLength: 8)
             Text(group.evictableBytes.bytes)
                 .monospacedDigit()
@@ -564,6 +577,7 @@ private struct FolderRow: View {
             Button { cloud.reveal(group.path) } label: { Image(systemName: "magnifyingglass") }
                 .buttonStyle(.borderless)
                 .help("Show in Finder")
+                .accessibilityLabel(String(localized: "Show in Finder"))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 5)

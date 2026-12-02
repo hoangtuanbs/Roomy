@@ -116,6 +116,7 @@ private struct DuplicatesHeader: View {
                     .font(.system(size: 21, weight: .semibold))
                     .foregroundStyle(.white)
                     .symbolEffect(.pulse, isActive: dups.isBusy && !reduceMotion)
+                    .accessibilityHidden(true)
         } accessory: {
             if dups.phase == .ready && !dups.groups.isEmpty {
                 VStack(alignment: .trailing, spacing: 2) {
@@ -187,6 +188,7 @@ private struct DuplicatesScanning: View {
                 .foregroundStyle(LinearGradient.duplicates)
             }
             .frame(width: 110, height: 110)
+            .accessibilityHidden(true)
 
             Text(title(progress))
                 .font(.title3.weight(.medium))
@@ -314,7 +316,7 @@ private struct DuplicateCard: View {
 
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                SelectionBox(state: state, color: Self.color) {
+                SelectionBox(state: state, color: Self.color, name: group.suggestedKeep.name) {
                     withAnimation(Motion.quick.unless(reduceMotion)) {
                         dups.selection.setAll(group, selected: state != .all)
                     }
@@ -330,6 +332,8 @@ private struct DuplicateCard: View {
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(group.suggestedKeep.name), \(group.files.count) copies, \(group.bytes.bytes) each")
                 Spacer(minLength: 12)
 
                 VStack(alignment: .trailing, spacing: 3) {
@@ -341,11 +345,22 @@ private struct DuplicateCard: View {
                         .contentTransition(.numericText())
                 }
                 .animation(Motion.quick.unless(reduceMotion), value: selectedBytes)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(state == .all
+                    ? "\(selectedBytes.bytes) can be freed"
+                    : "\(selectedBytes.bytes) of \(group.wastedBytes.bytes) can be freed")
 
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.tertiary)
-                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                Button {
+                    withAnimation(Motion.spring.unless(reduceMotion)) { dups.toggleExpanded(group) }
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isExpanded ? String(localized: "Hide the copies") : String(localized: "Show the copies"))
+                .help(isExpanded ? "Hide the copies" : "Show the copies")
             }
             .padding(14)
             .contentShape(Rectangle())
@@ -414,6 +429,8 @@ private struct DuplicateRow: View {
             }
             .buttonStyle(.borderless)
             .help(isKept ? "This copy is kept" : "Keep this copy instead")
+            .accessibilityLabel(String(format: String(localized: "Keep %@"), file.name))
+            .accessibilityAddTraits(isKept ? .isSelected : [])
 
             FileThumbnail(path: file.path, size: 28)
 
@@ -425,6 +442,8 @@ private struct DuplicateRow: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(file.name), \(((file.path as NSString).deletingLastPathComponent as NSString).abbreviatingWithTildeInPath)")
             Spacer(minLength: 8)
             Text(file.modified, format: .dateTime.year().month().day())
                 .font(.caption)
@@ -438,7 +457,7 @@ private struct DuplicateRow: View {
             } else {
                 HStack(spacing: 4) {
                     Text("Trash").font(.caption).foregroundStyle(isTicked ? Color.primary : Color.secondary)
-                    SelectionBox(state: isTicked ? .all : .none, color: .red) {
+                    SelectionBox(state: isTicked ? .all : .none, color: .red, name: file.name) {
                         withAnimation(Motion.quick.unless(reduceMotion)) {
                             dups.selection.toggle(file, in: group)
                         }
@@ -455,6 +474,7 @@ private struct DuplicateRow: View {
             }
             .buttonStyle(.borderless)
             .help("Show in Finder")
+            .accessibilityLabel(String(localized: "Show in Finder"))
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 5)

@@ -195,6 +195,8 @@ private struct SmartCleanRow: View {
         }
         .buttonStyle(.plain)
         .help("Find caches, logs and leftovers that are safe to remove")
+        .accessibilityLabel(String(localized: "Smart Clean"))
+        .accessibilityValue(freeable > 0 ? String(format: String(localized: "%@ can be freed"), ByteFormat.short(freeable)) : "")
         .onHover { inside in
             withAnimation(Motion.hover.unless(reduceMotion)) { hovering = inside }
         }
@@ -312,7 +314,7 @@ private struct SidebarFooter: View {
         VStack(alignment: .leading, spacing: Space.s) {
             if !model.hasFullDiskAccess {
                 Button {
-                    model.showOnboarding = true
+                    model.showFullDiskAccessHelp()
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "lock.trianglebadge.exclamationmark")

@@ -1005,3 +1005,60 @@
 "months" = "か月";
 "year" = "年";
 "years" = "年";
+
+/* First-run welcome */
+"Welcome to RoomyDisk" = "RoomyDisk へようこそ";
+"See what fills your disk, then free up space safely." = "ディスクを何が占領しているかを確認し、安全に空き容量を増やせます。";
+"RoomyDisk finds the big files, old downloads and leftover junk, and lets you clear them in a few clicks." = "RoomyDisk は大きなファイル、古いダウンロード、残ったジャンクを見つけ、数回のクリックで整理できるようにします。";
+"Built to keep your files safe" = "ファイルを安全に守る設計";
+"Four promises RoomyDisk keeps every time." = "RoomyDisk が毎回守る 4 つの約束です。";
+"Only the Trash" = "ゴミ箱へのみ移動";
+"Nothing is deleted for good. Anything you remove goes to the Trash, so you can put it back." = "完全に削除されることはありません。削除したものはゴミ箱に入るので、元に戻せます。";
+"System files stay put" = "システムファイルには触れません";
+"RoomyDisk never touches macOS system files, or the inside of your Photos library." = "RoomyDisk は macOS のシステムファイルや、写真ライブラリの内部には決して触れません。";
+"It asks first" = "必ず先に確認";
+"Anything risky is unticked and marked Review first, so you decide before anything moves." = "リスクのある項目はチェックが外れ「先に確認」と表示されるので、何かが移動する前に判断できます。";
+"Everything stays on your Mac" = "すべて Mac の中にとどまります";
+"RoomyDisk reads only file names and sizes. Nothing is sent anywhere." = "RoomyDisk が読み取るのはファイル名とサイズだけです。どこにも送信されません。";
+"Back" = "戻る";
+"Continue" = "続ける";
+"Start scanning" = "スキャンを開始";
+"Pages" = "ページ";
+"Page %lld of %lld" = "ページ %lld / %lld";
+"Full Disk Access is on, so RoomyDisk can see the whole disk." = "フルディスクアクセスがオンのため、RoomyDisk はディスク全体を見ることができます。";
+
+/* What's new after an update, and the Help menu item */
+"What's New in RoomyDisk" = "RoomyDisk の新機能";
+"What's new in RoomyDisk %@" = "RoomyDisk %@ の新機能";
+"Back up old files to the cloud" = "古いファイルをクラウドにバックアップ";
+"Find big files you have not used in a while, move them to a cloud folder, and bring them back any time." = "しばらく使っていない大きなファイルを探し、クラウドのフォルダに移動して、いつでも元に戻せます。";
+"Cloud Space for every cloud drive" = "すべてのクラウドドライブのためのクラウド容量";
+"See the space that iCloud, Dropbox, OneDrive and Google Drive keep on your Mac." = "iCloud、Dropbox、OneDrive、Google Drive が Mac 上で占有している容量を確認できます。";
+"Space Freed history" = "解放した容量の履歴";
+"See how much space you have freed over time, by month and by tool." = "解放した容量を、月別やツール別に時系列で確認できます。";
+"Ask about any item to see what it is and whether it is safe to remove." = "項目について尋ねると、それが何か、削除しても安全かどうかがわかります。";
+"See which apps start when you log in, and turn off the ones you do not need." = "ログイン時に起動するアプリを確認し、不要なものはオフにできます。";
+"Shortcuts actions" = "ショートカットのアクション";
+"Scan a folder, check free space, or find and clean junk from the Shortcuts app." = "フォルダをスキャンしたり、空き容量を確認したり、ショートカット App からジャンクを探して削除したりできます。";
+
+/* Accessibility: VoiceOver labels for the map, rings, lists and Smart Clean */
+"%@ of this folder" = "このフォルダの %@";
+"%@ of the whole scan" = "スキャン全体の %@";
+"Clear search" = "検索をクリア";
+"Keep %@" = "%@ を残す";
+"Hunt progress" = "検索の進み具合";
+"Still looking" = "まだ検索中";
+"all files" = "すべてのファイル";
+"Select %@" = "%@を選択";
+"Selected" = "選択済み";
+"Partly selected" = "一部を選択";
+"Not selected" = "未選択";
+"%@, %@, %@ of this folder" = "%1$@、%2$@、このフォルダの%3$@";
+"%@, %@" = "%1$@、%2$@";
+"Goes to the enclosing folder" = "上のフォルダへ移動";
+"%@ can be freed" = "%@ を解放できます";
+"Scan finished. %@ can be freed." = "スキャン完了。%@ を解放できます。";
+
+/* Duplicates: the labels VoiceOver reads for each group and its selection */
+"%@, %lld copies, %@ each" = "%@、コピー %lld 件、それぞれ %@";
+"%@ of %@ can be freed" = "%@（全 %@ のうち）を解放できます";

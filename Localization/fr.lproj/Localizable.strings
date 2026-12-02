@@ -1005,3 +1005,60 @@
 "months" = "mois";
 "year" = "an";
 "years" = "ans";
+
+/* First-run welcome */
+"Welcome to RoomyDisk" = "Bienvenue dans RoomyDisk";
+"See what fills your disk, then free up space safely." = "Voyez ce qui remplit votre disque, puis libérez de l’espace en toute sécurité.";
+"RoomyDisk finds the big files, old downloads and leftover junk, and lets you clear them in a few clicks." = "RoomyDisk repère les gros fichiers, les anciens téléchargements et les restes inutiles, et vous aide à les nettoyer en quelques clics.";
+"Built to keep your files safe" = "Conçu pour garder vos fichiers en sécurité";
+"Four promises RoomyDisk keeps every time." = "Quatre engagements que RoomyDisk tient à chaque fois.";
+"Only the Trash" = "Uniquement dans la Corbeille";
+"Nothing is deleted for good. Anything you remove goes to the Trash, so you can put it back." = "Rien n’est supprimé définitivement. Ce que vous retirez va dans la Corbeille, vous pouvez donc le restaurer.";
+"System files stay put" = "Les fichiers système restent intacts";
+"RoomyDisk never touches macOS system files, or the inside of your Photos library." = "RoomyDisk ne touche jamais aux fichiers système de macOS ni au contenu de votre bibliothèque Photos.";
+"It asks first" = "Demande toujours avant";
+"Anything risky is unticked and marked Review first, so you decide before anything moves." = "Tout élément risqué est décoché et marqué Vérifier d’abord, pour que vous décidiez avant tout déplacement.";
+"Everything stays on your Mac" = "Tout reste sur votre Mac";
+"RoomyDisk reads only file names and sizes. Nothing is sent anywhere." = "RoomyDisk ne lit que les noms et les tailles des fichiers. Rien n’est envoyé ailleurs.";
+"Back" = "Retour";
+"Continue" = "Continuer";
+"Start scanning" = "Commencer l’analyse";
+"Pages" = "Pages";
+"Page %lld of %lld" = "Page %lld sur %lld";
+"Full Disk Access is on, so RoomyDisk can see the whole disk." = "L’accès complet au disque est activé, donc RoomyDisk peut voir tout le disque.";
+
+/* What's new after an update, and the Help menu item */
+"What's New in RoomyDisk" = "Nouveautés de RoomyDisk";
+"What's new in RoomyDisk %@" = "Nouveautés de RoomyDisk %@";
+"Back up old files to the cloud" = "Sauvegarder les anciens fichiers dans le cloud";
+"Find big files you have not used in a while, move them to a cloud folder, and bring them back any time." = "Trouvez les gros fichiers que vous n'avez pas utilisés depuis un moment, déplacez-les dans un dossier cloud et récupérez-les à tout moment.";
+"Cloud Space for every cloud drive" = "Espace cloud pour chaque lecteur cloud";
+"See the space that iCloud, Dropbox, OneDrive and Google Drive keep on your Mac." = "Voyez l'espace qu'iCloud, Dropbox, OneDrive et Google Drive occupent sur votre Mac.";
+"Space Freed history" = "Historique de l'espace libéré";
+"See how much space you have freed over time, by month and by tool." = "Voyez combien d'espace vous avez libéré au fil du temps, par mois et par outil.";
+"Ask about any item to see what it is and whether it is safe to remove." = "Demandez à propos de n'importe quel élément pour voir ce qu'il est et s'il peut être supprimé sans risque.";
+"See which apps start when you log in, and turn off the ones you do not need." = "Voyez quelles apps s'ouvrent à l'ouverture de session et désactivez celles dont vous n'avez pas besoin.";
+"Shortcuts actions" = "Actions Raccourcis";
+"Scan a folder, check free space, or find and clean junk from the Shortcuts app." = "Analysez un dossier, vérifiez l'espace libre, ou trouvez et nettoyez les déchets depuis l'app Raccourcis.";
+
+/* Accessibility: VoiceOver labels for the map, rings, lists and Smart Clean */
+"%@ of this folder" = "%@ de ce dossier";
+"%@ of the whole scan" = "%@ de toute l'analyse";
+"Clear search" = "Effacer la recherche";
+"Keep %@" = "Garder %@";
+"Hunt progress" = "Progression de la recherche";
+"Still looking" = "Recherche en cours";
+"all files" = "tous les fichiers";
+"Select %@" = "Sélectionner %@";
+"Selected" = "Sélectionné";
+"Partly selected" = "Partiellement sélectionné";
+"Not selected" = "Non sélectionné";
+"%@, %@, %@ of this folder" = "%1$@, %2$@, %3$@ de ce dossier";
+"%@, %@" = "%1$@, %2$@";
+"Goes to the enclosing folder" = "Ouvre le dossier parent";
+"%@ can be freed" = "%@ peuvent être libérés";
+"Scan finished. %@ can be freed." = "Analyse terminée. %@ peuvent être libérés.";
+
+/* Duplicates: the labels VoiceOver reads for each group and its selection */
+"%@, %lld copies, %@ each" = "%@, %lld copies, %@ chacune";
+"%@ of %@ can be freed" = "%@ sur %@ peuvent être libérés";
