@@ -49,7 +49,27 @@ public struct CompressionService: Sendable {
         return candidate
     }
 
+    /// What happens to the original once its archive has been checked.
+    public enum OriginalRemoval: Sendable, Equatable {
+        /// Moved to the Trash, so Put Back restores it.
+        case trash
+        /// Deleted at once, so the space is really freed.
+        case delete
+    }
+
+    /// Zips and checks the item, then moves the original to the Trash. The run is recorded in the history as a compress.
     public func compressAndTrash(path rawPath: String, originalBytes: Int64) async -> CompressionResult {
+        let result = await compress(path: rawPath, originalBytes: originalBytes, removing: .trash)
+        if result.succeeded, let destination = result.trashedTo {
+            let record = CleanupResult(path: result.sourcePath, bytes: result.savedBytes, trashedTo: destination, error: nil)
+            try? history?.append(CleanupReport(date: Date(), results: [record], tool: .compress))
+        }
+        return result
+    }
+
+    /// Zips the item next to itself, checks the archive, then removes the original as `removal` says. The original is
+    /// only touched after the archive has been verified and saves enough space. Nothing is written to the history.
+    public func compress(path rawPath: String, originalBytes: Int64, removing removal: OriginalRemoval) async -> CompressionResult {
         let path = DiskScanner.standardize(rawPath)
         func failure(_ message: String, archive: String? = nil, archiveBytes: Int64 = 0) -> CompressionResult {
             CompressionResult(sourcePath: path, archivePath: archive, originalBytes: originalBytes,
@@ -97,15 +117,26 @@ public struct CompressionService: Sendable {
         }
 
         do {
-            let destination = try trasher.moveToTrash(path: path)
-            let result = CompressionResult(sourcePath: path, archivePath: archive, originalBytes: originalBytes,
-                                           archiveBytes: archiveBytes, trashedTo: destination, error: nil)
-            let record = CleanupResult(path: path, bytes: result.savedBytes, trashedTo: destination, error: nil)
-            try? history?.append(CleanupReport(date: Date(), results: [record], tool: .compress))
-            return result
+            let destination: String?
+            switch removal {
+            case .trash:
+                destination = try trasher.moveToTrash(path: path)
+            case .delete:
+                // removeItem deletes a symbolic link itself; the original here is never a link (see the checks above).
+                try FileManager.default.removeItem(atPath: path)
+                destination = nil
+            }
+            return CompressionResult(sourcePath: path, archivePath: archive, originalBytes: originalBytes,
+                                     archiveBytes: archiveBytes, trashedTo: destination, error: nil)
         } catch {
-            return failure(String(format: String(localized: "The archive was created, but the original could not be moved to the Trash: %@"), error.localizedDescription),
-                           archive: archive, archiveBytes: archiveBytes)
+            let message: String
+            switch removal {
+            case .trash:
+                message = String(format: String(localized: "The archive was created, but the original could not be moved to the Trash: %@"), error.localizedDescription)
+            case .delete:
+                message = String(format: String(localized: "The archive was created, but the original could not be deleted: %@"), error.localizedDescription)
+            }
+            return failure(message, archive: archive, archiveBytes: archiveBytes)
         }
         #else
         return failure(String(localized: "Compression is only available on macOS."))
