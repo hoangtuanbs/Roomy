@@ -28,6 +28,29 @@ extension FolderCleaningStrategy {
     }
 }
 
+extension FolderLimitAction {
+    /// The SF Symbol shown with the action's name.
+    var symbol: String {
+        switch self {
+        case .trash: return "trash"
+        case .deletePermanently: return "xmark.bin"
+        case .compress: return "archivebox"
+        }
+    }
+
+    /// One line on what the action does, shown under its picker.
+    var explanation: String {
+        switch self {
+        case .trash:
+            return String(localized: "Moves items to the Trash. Put Back restores them.")
+        case .deletePermanently:
+            return String(localized: "Removes items at once. The space is freed right away, but nothing can be put back.")
+        case .compress:
+            return String(localized: "Zips each item next to itself and checks the archive. The original then goes to the Trash, or is deleted if you choose.")
+        }
+    }
+}
+
 /// Picks a folder with the system's open panel. Nil when the person cancels.
 @MainActor
 enum FolderChooser {
@@ -70,7 +93,7 @@ struct FolderLimitsView: View {
         }
         .alert(confirmTitle,
                isPresented: Binding(get: { limits.confirming != nil }, set: { if !$0 { limits.confirming = nil } })) {
-            Button("Move to Trash", role: .destructive) {
+            Button(confirmButtonTitle, role: confirmRole) {
                 if let id = limits.confirming { limits.clean(id) }
             }
             Button("Cancel", role: .cancel) {}
@@ -86,13 +109,49 @@ struct FolderLimitsView: View {
 
     private var confirmTitle: String {
         let count = confirmingPlan?.picked.count ?? 0
-        return String(format: String(localized: "Move %lld %@ to the Trash?"), count, Plural.word(count, "item", "items"))
+        let noun = Plural.word(count, "item", "items")
+        switch confirmingPlan?.rule.action ?? .trash {
+        case .trash: return String(format: String(localized: "Move %lld %@ to the Trash?"), count, noun)
+        case .deletePermanently: return String(format: String(localized: "Delete %lld %@ now?"), count, noun)
+        case .compress: return String(format: String(localized: "Compress %lld %@?"), count, noun)
+        }
+    }
+
+    private var confirmButtonTitle: String {
+        let count = confirmingPlan?.picked.count ?? 0
+        let noun = Plural.word(count, "item", "items")
+        switch confirmingPlan?.rule.action ?? .trash {
+        case .trash: return String(localized: "Move to Trash")
+        case .deletePermanently: return String(format: String(localized: "Delete %lld %@"), count, noun)
+        case .compress: return String(format: String(localized: "Compress %lld %@"), count, noun)
+        }
+    }
+
+    /// Destructive for the actions that move to the Trash or remove items for good; a plain button for a compress that
+    /// keeps the originals in the Trash.
+    private var confirmRole: ButtonRole? {
+        guard let rule = confirmingPlan?.rule else { return .destructive }
+        return rule.action == .compress && !rule.compressThenDeleteOriginal ? nil : .destructive
     }
 
     private var confirmMessage: String {
         guard let plan = confirmingPlan else { return "" }
-        return String(format: String(localized: "About %@ will be freed from %@. Anything can be put back from the Trash. Nothing else in the folder is touched."),
-                      ByteFormat.string(plan.pickedBytes), (plan.rule.folderPath as NSString).lastPathComponent)
+        let name = (plan.rule.folderPath as NSString).lastPathComponent
+        switch plan.rule.action {
+        case .trash:
+            return String(format: String(localized: "About %@ will be freed from %@. Anything can be put back from the Trash. Nothing else in the folder is touched."),
+                          ByteFormat.string(plan.pickedBytes), name)
+        case .deletePermanently:
+            return String(format: String(localized: "About %@ will be freed from %@. Deleted items can't be put back. Nothing else in the folder is touched."),
+                          ByteFormat.string(plan.pickedBytes), name)
+        case .compress:
+            if plan.rule.compressThenDeleteOriginal {
+                return String(format: String(localized: "Each item is zipped next to itself and checked. Then its original is deleted, so about %@ is freed from %@."),
+                              ByteFormat.string(plan.estimatedFreedBytes), name)
+            }
+            return String(format: String(localized: "Each item is zipped next to itself and checked. Then its original goes to the Trash, so about %@ is saved in %@."),
+                          ByteFormat.string(plan.estimatedFreedBytes), name)
+        }
     }
 
     @ViewBuilder
@@ -159,11 +218,10 @@ struct FolderLimitsView: View {
         VStack(spacing: 14) {
             FreedSpaceCelebration(
                 bytes: limits.cleanedBytes,
-                message: String(format: String(localized: "Moved %lld %@ from %@ to the Trash. Put Back restores any of them."),
-                                count, Plural.word(count, "item", "items"), folderName),
+                message: cleanedMessage(count: count, folderName: folderName),
                 failed: report?.failed ?? [],
                 succeeded: count > 0 || (report?.failed.isEmpty ?? true),
-                suffix: String(localized: " moved to the Trash"),
+                suffix: cleanedSuffix,
                 extra: { EmptyView() }
             )
             if let shortfall = limits.cleanedShortfall, shortfall > 0 {
@@ -173,6 +231,58 @@ struct FolderLimitsView: View {
                     .font(.callout)
                     .foregroundStyle(.orange)
             }
+        }
+    }
+
+    /// The action that ran last, from the rule that was cleaned. Trash when that rule is gone.
+    private var cleanedAction: FolderLimitAction {
+        let limits = model.folderLimits
+        return limits.cleaningRule.flatMap { limits.rule($0) }?.action ?? .trash
+    }
+
+    private func cleanedMessage(count: Int, folderName: String) -> String {
+        let noun = Plural.word(count, "item", "items")
+        switch cleanedAction {
+        case .trash:
+            return String(format: String(localized: "Moved %lld %@ from %@ to the Trash. Put Back restores any of them."), count, noun, folderName)
+        case .deletePermanently:
+            return String(format: String(localized: "Deleted %lld %@ from %@. They can't be put back."), count, noun, folderName)
+        case .compress:
+            let deleted = model.folderLimits.cleaningRule.flatMap { model.folderLimits.rule($0) }?.compressThenDeleteOriginal ?? false
+            if deleted {
+                return String(format: String(localized: "Compressed %lld %@ in %@. The originals were deleted."), count, noun, folderName)
+            }
+            return String(format: String(localized: "Compressed %lld %@ in %@. The originals are in the Trash, where Put Back restores them."), count, noun, folderName)
+        }
+    }
+
+    private var cleanedSuffix: String {
+        switch cleanedAction {
+        case .trash: return String(localized: " moved to the Trash")
+        case .deletePermanently: return String(localized: " deleted")
+        case .compress: return String(localized: " saved by compressing")
+        }
+    }
+
+    /// What the sheet says before a clean, by action.
+    private func hint(_ action: FolderLimitAction) -> String {
+        switch action {
+        case .trash:
+            return String(localized: "Nothing moves until you confirm. Items go to the Trash, where Put Back restores them.")
+        case .deletePermanently:
+            return String(localized: "Nothing is deleted until you confirm. Deleted items can't be put back.")
+        case .compress:
+            return String(localized: "Nothing changes until you confirm. Each archive is checked before its original is moved or deleted.")
+        }
+    }
+
+    private func buttonTitle(_ plan: FolderLimitPlan) -> String {
+        let count = plan.picked.count
+        let noun = Plural.word(count, "item", "items")
+        switch plan.rule.action {
+        case .trash: return String(format: String(localized: "Move %lld %@ to Trash"), count, noun)
+        case .deletePermanently: return String(format: String(localized: "Delete %lld %@"), count, noun)
+        case .compress: return String(format: String(localized: "Compress %lld %@"), count, noun)
         }
     }
 
@@ -191,8 +301,7 @@ struct FolderLimitsView: View {
                 Text("Please wait…").foregroundStyle(.secondary)
             case .idle:
                 if let id = limits.reviewing, let plan = limits.plans[id], !plan.picked.isEmpty {
-                    Label(String(localized: "Nothing moves until you confirm. Items go to the Trash, where Put Back restores them."),
-                          systemImage: "arrow.uturn.backward.circle")
+                    Label(hint(plan.rule.action), systemImage: plan.rule.action.symbol)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
@@ -201,9 +310,7 @@ struct FolderLimitsView: View {
                     Button {
                         limits.confirming = id
                     } label: {
-                        Label(String(format: String(localized: "Move %lld %@ to Trash"), plan.picked.count,
-                                     Plural.word(plan.picked.count, "item", "items")),
-                              systemImage: "trash")
+                        Label(buttonTitle(plan), systemImage: plan.rule.action.symbol)
                             .padding(.horizontal, 6)
                             .contentTransition(.numericText())
                     }
@@ -319,6 +426,7 @@ private struct FolderLimitCard: View {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity, alignment: .leading)
             }
 
+            ActionSection(rule: rule)
             HStack(alignment: .top, spacing: 22) {
                 StrategySection(rule: rule)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -486,6 +594,78 @@ struct UsageBar: View {
 
 // MARK: Settings
 
+/// What happens to the items over the limit: the action, a line on what it does and, for the actions that remove items
+/// for good, a warning. Compress also has its option to delete the original.
+private struct ActionSection: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let rule: FolderLimitRule
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SettingLabel("When over the limit")
+            HStack(alignment: .firstTextBaseline, spacing: 14) {
+                Picker("When over the limit", selection: Binding(get: { rule.action }, set: { value in
+                    var copy = rule
+                    copy.action = value
+                    model.folderLimits.update(copy)
+                })) {
+                    ForEach(FolderLimitAction.allCases, id: \.self) { action in
+                        Label(action.label, systemImage: action.symbol).tag(action)
+                    }
+                }
+                .labelsHidden()
+                .fixedSize()
+                Text(rule.action.explanation)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if rule.action == .deletePermanently {
+                Label(String(localized: "Items are deleted right away and can't be put back."), systemImage: "exclamationmark.octagon.fill")
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(Color.red)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+            if rule.action == .compress {
+                compressOptions
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .animation(Motion.smooth.unless(reduceMotion), value: rule.action)
+    }
+
+    private var compressOptions: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(isOn: Binding(get: { rule.compressThenDeleteOriginal }, set: { value in
+                var copy = rule
+                copy.compressThenDeleteOriginal = value
+                model.folderLimits.update(copy)
+            })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Delete the original after compressing")
+                        .font(.callout.weight(.medium))
+                    if !rule.compressThenDeleteOriginal {
+                        Text(String(localized: "The original goes to the Trash, where Put Back restores it."))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .toggleStyle(.switch)
+            if rule.compressThenDeleteOriginal {
+                Label(String(localized: "The original is deleted once its archive checks out, so the space is freed. It can't be put back."),
+                      systemImage: "exclamationmark.octagon.fill")
+                    .font(.callout)
+                    .foregroundStyle(Color.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity)
+            }
+        }
+        .animation(Motion.smooth.unless(reduceMotion), value: rule.compressThenDeleteOriginal)
+    }
+}
+
 private struct StrategySection: View {
     @Environment(AppModel.self) private var model
     let rule: FolderLimitRule
@@ -644,24 +824,54 @@ private struct DatesSection: View {
 private struct AutoCleanSection: View {
     @Environment(AppModel.self) private var model
     let rule: FolderLimitRule
+    /// Asked before "clean automatically" turns on for an action that removes items for good.
+    @State private var askingDelete = false
 
     var body: some View {
         Toggle(isOn: Binding(get: { rule.autoClean }, set: { value in
-            var copy = rule
-            copy.autoClean = value
-            model.folderLimits.update(copy)
+            if value && rule.removesForGood {
+                askingDelete = true
+            } else {
+                setAutoClean(value)
+            }
         })) {
             VStack(alignment: .leading, spacing: 3) {
                 Text("Clean automatically")
                     .font(.callout.weight(.medium))
-                Label(String(localized: "When the folder goes over, RoomyDisk moves items to the Trash by itself and tells you what moved. Nothing is deleted for good."),
-                      systemImage: "exclamationmark.triangle")
+                Label(automaticNote, systemImage: "exclamationmark.triangle")
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(rule.removesForGood ? Color.red : Color.orange)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .toggleStyle(.switch)
+        .alert(String(localized: "Turn on automatic deleting?"), isPresented: $askingDelete) {
+            Button(String(localized: "Turn On"), role: .destructive) { setAutoClean(true) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(String(localized: "Whenever the folder goes over its limit, RoomyDisk deletes items by itself, right away. Deleted items can't be put back."))
+        }
+    }
+
+    /// What the automatic clean does with this rule's action.
+    private var automaticNote: String {
+        switch rule.action {
+        case .trash:
+            return String(localized: "When the folder goes over, RoomyDisk moves items to the Trash by itself and tells you what moved. Nothing is deleted for good.")
+        case .deletePermanently:
+            return String(localized: "When the folder goes over, RoomyDisk deletes items by itself, right away, and tells you what was deleted.")
+        case .compress:
+            if rule.compressThenDeleteOriginal {
+                return String(localized: "When the folder goes over, RoomyDisk compresses items by itself, deletes the originals, and tells you what changed.")
+            }
+            return String(localized: "When the folder goes over, RoomyDisk compresses items by itself and tells you what changed. The originals go to the Trash.")
+        }
+    }
+
+    private func setAutoClean(_ value: Bool) {
+        var copy = rule
+        copy.autoClean = value
+        model.folderLimits.update(copy)
     }
 }
 
@@ -718,15 +928,18 @@ private struct PlanSection: View {
                 .foregroundStyle(.green)
         } else {
             VStack(alignment: .leading, spacing: 4) {
-                Text(String(format: String(localized: "Over by %@. Cleaning down to %@ frees %@."),
-                            ByteFormat.string(plan.overBy), ByteFormat.string(plan.targetBytes), ByteFormat.string(plan.bytesToFree)))
+                Text(overText(plan))
                     .font(.callout.weight(.medium))
                 if plan.picked.isEmpty {
                     Label("Nothing can be moved.", systemImage: "xmark.circle")
                         .foregroundStyle(.red)
                 } else {
-                    Text(String(format: String(localized: "%lld %@, %@, would go to the Trash."),
-                                plan.picked.count, Plural.word(plan.picked.count, "item", "items"), ByteFormat.string(plan.pickedBytes)))
+                    Text(pickedText(plan))
+                        .foregroundStyle(.secondary)
+                }
+                if plan.skippedAlreadyCompressed > 0 {
+                    Text(String(format: String(localized: "%lld left alone: already compressed."), plan.skippedAlreadyCompressed))
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 if plan.shortfall > 0 {
@@ -747,6 +960,33 @@ private struct PlanSection: View {
                         .foregroundStyle(.secondary)
                 }
             }
+        }
+    }
+
+    /// "Over by…" for the plan, with what cleaning frees (for compress, what it saves).
+    private func overText(_ plan: FolderLimitPlan) -> String {
+        let over = ByteFormat.string(plan.overBy)
+        let target = ByteFormat.string(plan.targetBytes)
+        let needed = ByteFormat.string(plan.bytesToFree)
+        if plan.rule.action == .compress {
+            return String(format: String(localized: "Over by %@. Cleaning down to %@ saves about %@."), over, target, needed)
+        }
+        return String(format: String(localized: "Over by %@. Cleaning down to %@ frees %@."), over, target, needed)
+    }
+
+    /// How many items the plan would act on, and how big they are, in the words of its action.
+    private func pickedText(_ plan: FolderLimitPlan) -> String {
+        let count = plan.picked.count
+        let noun = Plural.word(count, "item", "items")
+        let bytes = ByteFormat.string(plan.pickedBytes)
+        switch plan.rule.action {
+        case .trash:
+            return String(format: String(localized: "%lld %@, %@, would go to the Trash."), count, noun, bytes)
+        case .deletePermanently:
+            return String(format: String(localized: "%lld %@, %@, would be deleted."), count, noun, bytes)
+        case .compress:
+            return String(format: String(localized: "%lld %@, %@, would be compressed. About %@ can be saved."),
+                          count, noun, bytes, ByteFormat.string(plan.estimatedFreedBytes))
         }
     }
 

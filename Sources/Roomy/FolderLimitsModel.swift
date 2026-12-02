@@ -183,14 +183,16 @@ final class FolderLimitsModel {
         cleanedBytes = 0
         cleanReport = nil
         cleanedFolderName = (plan.rule.folderPath as NSString).lastPathComponent
-        cleanedShortfall = plan.shortfall
+        cleanedShortfall = nil
         let cleaner = FolderLimitCleaner(policy: policy, trasher: trasher, history: AppEnvironment.history, now: now())
         Task.detached(priority: .userInitiated) {
             let report = await cleaner.clean(plan) { result in
                 Task { @MainActor in self.advanceClean(result) }
             }
+            // Measured again: a compress frees about what was estimated, not exactly that.
+            let remaining = cleaner.stillOver(plan.rule)
             try? await Task.sleep(for: .milliseconds(450))
-            await self.finishClean(id, report)
+            await self.finishClean(id, report, remaining: remaining)
         }
     }
 
@@ -201,10 +203,11 @@ final class FolderLimitsModel {
         if result.succeeded { cleanedBytes += result.bytes }
     }
 
-    private func finishClean(_ id: UUID, _ report: CleanupReport) {
+    private func finishClean(_ id: UUID, _ report: CleanupReport, remaining: Int64) {
         cleanReport = report
         cleanedCount = report.results.count
         cleanedBytes = report.freedBytes
+        cleanedShortfall = remaining
         cleanPhase = .cleaned
         plans[id] = nil
         replan(id)

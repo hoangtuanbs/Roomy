@@ -1706,6 +1706,66 @@ final class FlowTest {
         let total = try FolderLimitPlanner(policy: AppEnvironment.policy).measure(folder)
         try expect(total <= 4_000_000, "the folder is still \(total) bytes")
 
+        // Compress: the rule zips the file over its limit, checks the archive and deletes the original. The photo is
+        // already compressed, so it is never picked.
+        let compressFolder = DiskScanner.standardize(home + "/Downloads/Flow Compress")
+        try write("Downloads/Flow Compress/session.log", bytes: 2_000_000, fill: 47)
+        try write("Downloads/Flow Compress/photo.jpg", bytes: 1_000_000, fill: 48)
+        try age(compressFolder + "/session.log", days: 400)
+        try age(compressFolder + "/photo.jpg", days: 400)
+        try expect(limits.add(folder: compressFolder), "the compress folder was refused: \(limits.addRefusal ?? "")")
+        guard var compressRule = ruleAt(compressFolder) else { throw Failure("the compress rule is missing") }
+        compressRule.limitBytes = 2_200_000
+        compressRule.strategy = .oldestFilesFirst
+        compressRule.action = .compress
+        compressRule.compressThenDeleteOriginal = true
+        limits.update(compressRule)
+        try await waitUntil("the compress plan", limit: 60) {
+            limits.plans[compressRule.id]?.rule == limits.rule(compressRule.id) && !limits.checking.contains(compressRule.id)
+        }
+        guard let compressPlan = limits.plans[compressRule.id] else { throw Failure("there is no compress plan") }
+        try expect(compressPlan.picked.map { ($0.path as NSString).lastPathComponent } == ["session.log"],
+                   "the compress plan picked \(compressPlan.picked.map(\.path))")
+        try expect(compressPlan.skippedAlreadyCompressed == 1, "the photo was not skipped: \(compressPlan.skippedAlreadyCompressed)")
+        limits.reviewing = compressRule.id
+        limits.clean(compressRule.id)
+        try await waitUntil("the compress clean", limit: 60) { limits.cleanPhase == .cleaned }
+        guard let compressReport = limits.cleanReport else { throw Failure("the compress clean made no report") }
+        try expect(compressReport.succeeded.count == 1 && compressReport.failed.isEmpty,
+                   "the compress clean failed: \(compressReport.failed.map(\.error))")
+        try expect(!exists(compressFolder + "/session.log") && exists(compressFolder + "/session.log.zip"),
+                   "the original was not replaced by its archive")
+        try expect(exists(compressFolder + "/photo.jpg"), "the photo was touched")
+        limits.showList()
+        limits.remove(compressRule.id)
+
+        // Delete: the rule removes the file over its limit at once, and nothing reaches the Trash.
+        let deleteFolder = DiskScanner.standardize(home + "/Downloads/Flow Delete")
+        try write("Downloads/Flow Delete/stale.bin", bytes: 1_500_000, fill: 49)
+        try age(deleteFolder + "/stale.bin", days: 300)
+        try expect(limits.add(folder: deleteFolder), "the delete folder was refused: \(limits.addRefusal ?? "")")
+        guard var deleteRule = ruleAt(deleteFolder) else { throw Failure("the delete rule is missing") }
+        deleteRule.limitBytes = 500_000
+        deleteRule.strategy = .oldestFilesFirst
+        deleteRule.action = .deletePermanently
+        limits.update(deleteRule)
+        try await waitUntil("the delete plan", limit: 60) {
+            limits.plans[deleteRule.id]?.rule == limits.rule(deleteRule.id) && !limits.checking.contains(deleteRule.id)
+        }
+        try expect(limits.plans[deleteRule.id]?.picked.map { ($0.path as NSString).lastPathComponent } == ["stale.bin"],
+                   "the delete plan is wrong")
+        limits.reviewing = deleteRule.id
+        limits.clean(deleteRule.id)
+        try await waitUntil("the delete clean", limit: 60) { limits.cleanPhase == .cleaned }
+        guard let deleteReport = limits.cleanReport else { throw Failure("the delete clean made no report") }
+        try expect(deleteReport.succeeded.count == 1 && deleteReport.results.allSatisfy { $0.trashedTo == nil },
+                   "the delete clean is \(deleteReport.results)")
+        try expect(!exists(deleteFolder + "/stale.bin"), "the file is still there after the delete")
+        limits.showList()
+        limits.remove(deleteRule.id)
+
+        try? FileManager.default.removeItem(atPath: compressFolder)
+        try? FileManager.default.removeItem(atPath: deleteFolder)
         try? FileManager.default.removeItem(atPath: folder)
     }
 

@@ -74,9 +74,11 @@ enum FolderLimitWatch {
                                                  now: now, onlyAllowed: true)
                 let report = await Task.detached(priority: .utility) { await cleaner.clean(plan) }.value
                 cleans.append(report)
+                // Measured again: a compress frees about what was estimated, not exactly that.
+                let remaining = await Task.detached(priority: .utility) { cleaner.stillOver(rule) }.value
                 action = FolderLimitAlerts.afterClean(moved: report.succeeded.count, wasNotified: told.contains(rule.id))
                 switch action {
-                case .clean: await postCleaned(rule, plan: plan, report: report)
+                case .clean: await postCleaned(rule, plan: plan, report: report, remaining: remaining)
                 case .notify: await postOver(rule, plan)
                 case .none, .quiet: break
                 }
@@ -93,24 +95,49 @@ enum FolderLimitWatch {
         let content = UNMutableNotificationContent()
         content.title = String(format: String(localized: "%@ is %@ over its %@ limit"), folderName(rule),
                                ByteFormat.string(plan.overBy), ByteFormat.string(rule.limitBytes))
-        content.body = String(localized: "Click to see what would move to the Trash. Nothing moves until you choose.")
-            + reviewNote(plan)
+        switch rule.action {
+        case .trash:
+            content.body = String(localized: "Click to see what would move to the Trash. Nothing moves until you choose.")
+        case .deletePermanently:
+            content.body = String(localized: "Click to see what would be deleted. Nothing is deleted until you choose.")
+        case .compress:
+            content.body = String(localized: "Click to see what would be compressed. Nothing changes until you choose.")
+        }
+        content.body += reviewNote(plan)
         content.sound = .default
         try? await Notices.add(identifier: identifierPrefix + rule.id.uuidString, content: content)
     }
 
-    /// What an automatic clean moved, and how much space that freed.
-    private static func postCleaned(_ rule: FolderLimitRule, plan: FolderLimitPlan, report: CleanupReport) async {
+    /// What an automatic clean did, and how much space that freed. Says "deleted" for deletes, never "moved to the Trash".
+    private static func postCleaned(_ rule: FolderLimitRule, plan: FolderLimitPlan, report: CleanupReport, remaining: Int64) async {
         guard await LowSpaceNotifier.requestPermission() else { return }
         let content = UNMutableNotificationContent()
         let moved = report.succeeded.count
         content.title = String(format: String(localized: "RoomyDisk cleaned %@"), folderName(rule))
-        var body = String(format: String(localized: "Moved %lld %@ (%@) to the Trash to get under its %@ limit. Put Back in the Trash restores them."),
+        var body: String
+        switch rule.action {
+        case .trash:
+            body = String(format: String(localized: "Moved %lld %@ (%@) to the Trash to get under its %@ limit. Put Back in the Trash restores them."),
                           moved, Plural.word(moved, "item", "items"), ByteFormat.string(report.freedBytes),
                           ByteFormat.string(rule.limitBytes))
-        if plan.shortfall > 0 {
+        case .deletePermanently:
+            body = String(format: String(localized: "Deleted %lld %@ (%@) to get under its %@ limit. Deleted items can't be put back."),
+                          moved, Plural.word(moved, "item", "items"), ByteFormat.string(report.freedBytes),
+                          ByteFormat.string(rule.limitBytes))
+        case .compress:
+            if rule.compressThenDeleteOriginal {
+                body = String(format: String(localized: "Compressed %lld %@ (saved %@) to get under its %@ limit. The originals were deleted."),
+                              moved, Plural.word(moved, "item", "items"), ByteFormat.string(report.freedBytes),
+                              ByteFormat.string(rule.limitBytes))
+            } else {
+                body = String(format: String(localized: "Compressed %lld %@ (saved %@) to get under its %@ limit. The originals are in the Trash, where Put Back restores them."),
+                              moved, Plural.word(moved, "item", "items"), ByteFormat.string(report.freedBytes),
+                              ByteFormat.string(rule.limitBytes))
+            }
+        }
+        if remaining > 0 {
             body += " " + String(format: String(localized: "Still %@ over: the items allowed were not enough."),
-                                 ByteFormat.string(plan.shortfall))
+                                 ByteFormat.string(remaining))
         }
         content.body = body + reviewNote(plan)
         content.sound = .default
