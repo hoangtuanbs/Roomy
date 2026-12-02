@@ -217,25 +217,28 @@ private struct FileInfoDetails: View {
 
     /// Quick Look, Reveal in Finder, What Is This? and Move to Trash, which asks first.
     private func actions(verdict: SafetyVerdict) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Space.s)], spacing: Space.s) {
-            Button {
-                model.quickLook(node)
-            } label: {
-                Label("Quick Look", systemImage: "eye")
-                    .frame(maxWidth: .infinity)
+        VStack(spacing: Space.s) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: Space.s)], spacing: Space.s) {
+                Button {
+                    model.quickLook(node)
+                } label: {
+                    Label("Quick Look", systemImage: "eye")
+                        .frame(maxWidth: .infinity)
+                }
+                Button {
+                    model.reveal(node)
+                } label: {
+                    Label("Reveal in Finder", systemImage: "folder")
+                        .frame(maxWidth: .infinity)
+                }
+                Button {
+                    model.explainItem(node)
+                } label: {
+                    Label("What Is This?", systemImage: "questionmark.circle")
+                        .frame(maxWidth: .infinity)
+                }
             }
-            Button {
-                model.reveal(node)
-            } label: {
-                Label("Reveal in Finder", systemImage: "folder")
-                    .frame(maxWidth: .infinity)
-            }
-            Button {
-                model.explainItem(node)
-            } label: {
-                Label("What Is This?", systemImage: "questionmark.circle")
-                    .frame(maxWidth: .infinity)
-            }
+            // Kept apart from the everyday actions, on its own row.
             Button(role: .destructive) {
                 model.requestTrash(node)
             } label: {
@@ -243,6 +246,7 @@ private struct FileInfoDetails: View {
                     .frame(maxWidth: .infinity)
             }
             .disabled(verdict.isBlocked)
+            .tint(.red)
             .help(verdict.message ?? String(localized: "Move this file to the Trash"))
         }
         .buttonStyle(.bordered)
