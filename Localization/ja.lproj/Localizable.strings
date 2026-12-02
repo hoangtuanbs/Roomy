@@ -1203,3 +1203,83 @@
 "This is a whole library or project. Remove it inside its app instead." = "これはライブラリまたはプロジェクト全体です。そのAppの中で削除してください。";
 "This is inside a photo, music or project library. Remove it inside its app instead." = "これは写真・ミュージック・プロジェクトのライブラリの中にあります。そのAppの中で削除してください。";
 "This is inside your Photo Booth library. Remove photos in Photo Booth instead." = "これはあなたの Photo Booth ライブラリの中にあります。写真は Photo Booth で削除してください。";
+
+/* Watch every drive: growth alerts for watched folders */
+"%@ is now %@, over the %@ you set." = "%@ は現在 %@ で、設定した %@ を超えています。";
+"%@ grew by %@ since %@." = "%@ は %@ 増加しました（%@ 以降）。";
+
+/* Other drives in the sidebar */
+"Drives" = "ドライブ";
+"Not answering" = "応答なし";
+
+/* A drive that stops answering during a scan */
+"%@ stopped answering, so this scan is incomplete." = "%@ が応答しなくなったため、このスキャンは不完全です。";
+"This folder did not answer in time, so it was not read." = "このフォルダは時間内に応答しなかったため、読み取られていません。";
+
+/* Space Changes: what grew and shrank since last week */
+"Changes under %@ are left out." = "%@ 未満の変化は表示されません。";
+"+%@" = "+%@";
+"−%@" = "−%@";
+"No change" = "変化なし";
+"since %@" = "%@ 以降";
+"since last week" = "先週から";
+"Space Changes" = "容量の変化";
+"Space Changes…" = "容量の変化…";
+"See what grew and shrank in this folder since last week" = "このフォルダで先週から増えたもの・減ったものを表示";
+"Scan a folder to see what changed" = "フォルダをスキャンすると変化がわかります";
+"Nothing to compare yet" = "まだ比較できるものがありません";
+"Nothing saved yet. Each scan is kept, so a later scan can show what changed." = "まだ保存されていません。各スキャンが保存され、後のスキャンで変化を比べられます。";
+"Scan again in a few days to see what changed." = "数日後にもう一度スキャンすると、変化がわかります。";
+"Back to all changes" = "すべての変化に戻る";
+"Changes inside %@" = "%@ 内の変化";
+"Size over time" = "サイズの推移";
+"%@ to %@" = "%@ から %@";
+"Grew" = "増えた";
+"Shrank" = "減った";
+"Nothing grew noticeably here." = "ここで目立って増えたものはありません。";
+"Nothing shrank noticeably here." = "ここで目立って減ったものはありません。";
+"Show the changes inside this folder" = "このフォルダ内の変化を表示";
+"Opens the changes inside this folder" = "このフォルダ内の変化を開きます";
+"Show in Map" = "マップで表示";
+"This folder is not in the current scan." = "このフォルダは現在のスキャンに含まれていません。";
+
+/* Watched folders: growth alerts and their settings */
+"A watched folder changed" = "監視中のフォルダが変化しました";
+"No folders are watched yet. Add one to hear when it gets big or grows fast." = "監視中のフォルダはまだありません。フォルダを追加すると、大きくなったり急に増えたりしたときに通知されます。";
+"Add Folder…" = "フォルダを追加…";
+"Watched folders" = "監視中のフォルダ";
+"RoomyDisk checks each watched folder after a scan. It tells you when a folder is larger than the limit you set, or has grown by more than the amount you set in a week. Nothing is removed." = "RoomyDisk は、スキャンのあとに監視中の各フォルダを確認します。フォルダが設定したサイズを超えたとき、または 1 週間で設定した量以上増えたときにお知らせします。何も削除されません。";
+"Choose a folder to watch." = "監視するフォルダを選んでください。";
+"Watch" = "監視";
+"Stop watching this folder" = "このフォルダの監視をやめる";
+"Stop watching %@" = "%@ の監視をやめる";
+"Alert when larger than %lld GB" = "%lld GB を超えたら通知";
+"Sets the size that makes RoomyDisk alert about %@" = "RoomyDisk が %@ について通知するサイズを設定します";
+"Also alert when it grows" = "増加したときも通知";
+"Grows by more than %lld GB in a week" = "1 週間で %lld GB 以上増えたら通知";
+"Watched Folders" = "監視フォルダ";
+"Stop Watching This Folder" = "このフォルダの監視をやめる";
+"Watch This Folder" = "このフォルダを監視";
+
+/* Background checks: a launch agent that checks folders while RoomyDisk is closed */
+"Check in the background" = "バックグラウンドで確認";
+"Checks the last folder you scanned now and then, with low priority, and sends the alerts you set." = "最後にスキャンしたフォルダを時々、優先度を低くして確認し、設定した通知を送ります。";
+"Every day" = "毎日";
+"Every week" = "毎週";
+"How often" = "頻度";
+"Open Login Items…" = "ログイン項目を開く…";
+"The background check is on. It is listed under Login Items in System Settings." = "バックグラウンド確認はオンです。システム設定のログイン項目に表示されます。";
+"Allow the background check under Login Items in System Settings to finish turning it on." = "システム設定のログイン項目で、バックグラウンド確認を許可するとオンになります。";
+"This copy of RoomyDisk has no background check to turn on. Install RoomyDisk again and try once more." = "このバージョンの RoomyDisk にはバックグラウンド確認がありません。RoomyDisk を入れ直してからもう一度お試しください。";
+"The background check is off." = "バックグラウンド確認はオフです。";
+"Last background check" = "前回のバックグラウンド確認";
+"Not yet" = "まだありません";
+"RoomyDisk could not change background checks: %@" = "RoomyDisk はバックグラウンド確認を変更できませんでした: %@";
+"History kept" = "保存している履歴";
+"Background checks" = "バックグラウンド確認";
+"RoomyDisk can check the last folder you scanned while you are away, so growth alerts arrive without opening the app. It runs with low priority and removes nothing. You can also turn it off in System Settings, under General, then Login Items." = "離れている間に、最後にスキャンしたフォルダを RoomyDisk が確認するので、アプリを開かなくても増加の通知が届きます。優先度を低くして動き、何も削除しません。システム設定の「一般」→「ログイン項目」からオフにすることもできます。";
+
+/* Round 4 fixes: a drive that does not answer, and changes too small to be measured exactly */
+"%@ is not answering." = "%@ が応答していません。";
+"at least +%@" = "少なくとも +%@";
+"at least −%@" = "少なくとも −%@";

@@ -1203,3 +1203,83 @@
 "This is a whole library or project. Remove it inside its app instead." = "Ceci est une bibliothèque ou un projet entier. Supprimez-le plutôt dans son app.";
 "This is inside a photo, music or project library. Remove it inside its app instead." = "Ceci se trouve dans une bibliothèque de photos, de musique ou de projets. Supprimez-le plutôt dans son app.";
 "This is inside your Photo Booth library. Remove photos in Photo Booth instead." = "Ceci se trouve dans votre bibliothèque Photo Booth. Supprimez plutôt les photos dans Photo Booth.";
+
+/* Watch every drive: growth alerts for watched folders */
+"%@ is now %@, over the %@ you set." = "%@ fait maintenant %@, au-delà des %@ que vous avez définis.";
+"%@ grew by %@ since %@." = "%@ a grossi de %@ depuis le %@.";
+
+/* Other drives in the sidebar */
+"Drives" = "Lecteurs";
+"Not answering" = "Ne répond pas";
+
+/* A drive that stops answering during a scan */
+"%@ stopped answering, so this scan is incomplete." = "%@ ne répond plus, donc cette analyse est incomplète.";
+"This folder did not answer in time, so it was not read." = "Ce dossier n’a pas répondu à temps, il n’a donc pas été lu.";
+
+/* Space Changes: what grew and shrank since last week */
+"Changes under %@ are left out." = "Les changements inférieurs à %@ ne sont pas affichés.";
+"+%@" = "+%@";
+"−%@" = "−%@";
+"No change" = "Aucun changement";
+"since %@" = "depuis le %@";
+"since last week" = "depuis la semaine dernière";
+"Space Changes" = "Évolution de l’espace";
+"Space Changes…" = "Évolution de l’espace…";
+"See what grew and shrank in this folder since last week" = "Voir ce qui a augmenté ou diminué dans ce dossier depuis la semaine dernière";
+"Scan a folder to see what changed" = "Analysez un dossier pour voir ce qui a changé";
+"Nothing to compare yet" = "Rien à comparer pour l’instant";
+"Nothing saved yet. Each scan is kept, so a later scan can show what changed." = "Rien d’enregistré pour l’instant. Chaque analyse est conservée pour qu’une analyse ultérieure montre les changements.";
+"Scan again in a few days to see what changed." = "Analysez à nouveau dans quelques jours pour voir ce qui a changé.";
+"Back to all changes" = "Retour à tous les changements";
+"Changes inside %@" = "Changements dans %@";
+"Size over time" = "Taille au fil du temps";
+"%@ to %@" = "de %@ à %@";
+"Grew" = "A augmenté";
+"Shrank" = "A diminué";
+"Nothing grew noticeably here." = "Rien n’a sensiblement augmenté ici.";
+"Nothing shrank noticeably here." = "Rien n’a sensiblement diminué ici.";
+"Show the changes inside this folder" = "Afficher les changements dans ce dossier";
+"Opens the changes inside this folder" = "Ouvre les changements dans ce dossier";
+"Show in Map" = "Afficher sur la carte";
+"This folder is not in the current scan." = "Ce dossier ne fait pas partie de l’analyse en cours.";
+
+/* Watched folders: growth alerts and their settings */
+"A watched folder changed" = "Un dossier surveillé a changé";
+"No folders are watched yet. Add one to hear when it gets big or grows fast." = "Aucun dossier surveillé pour l'instant. Ajoutez-en un pour être prévenu quand il grossit ou grandit vite.";
+"Add Folder…" = "Ajouter un dossier…";
+"Watched folders" = "Dossiers surveillés";
+"RoomyDisk checks each watched folder after a scan. It tells you when a folder is larger than the limit you set, or has grown by more than the amount you set in a week. Nothing is removed." = "RoomyDisk vérifie chaque dossier surveillé après une analyse. Il vous prévient quand un dossier dépasse la limite que vous avez réglée, ou a grandi de plus que la quantité réglée en une semaine. Rien n'est supprimé.";
+"Choose a folder to watch." = "Choisissez un dossier à surveiller.";
+"Watch" = "Surveiller";
+"Stop watching this folder" = "Arrêter de surveiller ce dossier";
+"Stop watching %@" = "Arrêter de surveiller %@";
+"Alert when larger than %lld GB" = "Alerter si plus grand que %lld Go";
+"Sets the size that makes RoomyDisk alert about %@" = "Définit la taille à partir de laquelle RoomyDisk alerte pour %@";
+"Also alert when it grows" = "Alerter aussi en cas de croissance";
+"Grows by more than %lld GB in a week" = "Grandit de plus de %lld Go en une semaine";
+"Watched Folders" = "Dossiers surveillés";
+"Stop Watching This Folder" = "Ne plus surveiller ce dossier";
+"Watch This Folder" = "Surveiller ce dossier";
+
+/* Background checks: a launch agent that checks folders while RoomyDisk is closed */
+"Check in the background" = "Vérifier en arrière-plan";
+"Checks the last folder you scanned now and then, with low priority, and sends the alerts you set." = "Vérifie de temps en temps le dernier dossier analysé, en priorité basse, et envoie les alertes que vous avez réglées.";
+"Every day" = "Tous les jours";
+"Every week" = "Chaque semaine";
+"How often" = "Fréquence";
+"Open Login Items…" = "Ouvrir les éléments de connexion…";
+"The background check is on. It is listed under Login Items in System Settings." = "La vérification en arrière-plan est activée. Elle figure dans les éléments de connexion des Réglages du système.";
+"Allow the background check under Login Items in System Settings to finish turning it on." = "Autorisez la vérification en arrière-plan dans les éléments de connexion des Réglages du système pour l'activer.";
+"This copy of RoomyDisk has no background check to turn on. Install RoomyDisk again and try once more." = "Cette copie de RoomyDisk n'a pas de vérification en arrière-plan à activer. Réinstallez RoomyDisk et réessayez.";
+"The background check is off." = "La vérification en arrière-plan est désactivée.";
+"Last background check" = "Dernière vérification en arrière-plan";
+"Not yet" = "Pas encore";
+"RoomyDisk could not change background checks: %@" = "RoomyDisk n'a pas pu modifier la vérification en arrière-plan : %@";
+"History kept" = "Historique conservé";
+"Background checks" = "Vérifications en arrière-plan";
+"RoomyDisk can check the last folder you scanned while you are away, so growth alerts arrive without opening the app. It runs with low priority and removes nothing. You can also turn it off in System Settings, under General, then Login Items." = "RoomyDisk peut vérifier le dernier dossier analysé pendant votre absence, pour que les alertes de croissance arrivent sans ouvrir l'app. Il fonctionne en priorité basse et ne supprime rien. Vous pouvez aussi le désactiver dans Réglages du système, sous Général, puis Éléments de connexion.";
+
+/* Round 4 fixes: a drive that does not answer, and changes too small to be measured exactly */
+"%@ is not answering." = "%@ ne répond pas.";
+"at least +%@" = "au moins +%@";
+"at least −%@" = "au moins −%@";

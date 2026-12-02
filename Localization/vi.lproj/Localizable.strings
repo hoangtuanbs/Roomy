@@ -1203,3 +1203,83 @@
 "This is a whole library or project. Remove it inside its app instead." = "Đây là toàn bộ thư viện hoặc dự án. Hãy xóa trong ứng dụng tương ứng.";
 "This is inside a photo, music or project library. Remove it inside its app instead." = "Mục này nằm trong thư viện ảnh, nhạc hoặc dự án. Hãy xóa trong ứng dụng tương ứng.";
 "This is inside your Photo Booth library. Remove photos in Photo Booth instead." = "Mục này nằm trong thư viện Photo Booth của bạn. Hãy xóa ảnh trong Photo Booth.";
+
+/* Watch every drive: growth alerts for watched folders */
+"%@ is now %@, over the %@ you set." = "%@ hiện là %@, vượt quá giới hạn %@ bạn đã đặt.";
+"%@ grew by %@ since %@." = "%@ đã tăng thêm %@ kể từ %@.";
+
+/* Other drives in the sidebar */
+"Drives" = "Ổ khác";
+"Not answering" = "Không phản hồi";
+
+/* A drive that stops answering during a scan */
+"%@ stopped answering, so this scan is incomplete." = "%@ đã ngừng phản hồi, nên lần quét này chưa đầy đủ.";
+"This folder did not answer in time, so it was not read." = "Thư mục này không phản hồi kịp thời nên chưa được đọc.";
+
+/* Space Changes: what grew and shrank since last week */
+"Changes under %@ are left out." = "Thay đổi dưới %@ sẽ không được hiển thị.";
+"+%@" = "+%@";
+"−%@" = "−%@";
+"No change" = "Không đổi";
+"since %@" = "từ %@";
+"since last week" = "so với tuần trước";
+"Space Changes" = "Thay đổi dung lượng";
+"Space Changes…" = "Thay đổi dung lượng…";
+"See what grew and shrank in this folder since last week" = "Xem những gì đã tăng hoặc giảm trong thư mục này từ tuần trước";
+"Scan a folder to see what changed" = "Quét một thư mục để xem có gì thay đổi";
+"Nothing to compare yet" = "Chưa có gì để so sánh";
+"Nothing saved yet. Each scan is kept, so a later scan can show what changed." = "Chưa lưu gì. Mỗi lần quét đều được giữ lại để lần quét sau có thể cho thấy những thay đổi.";
+"Scan again in a few days to see what changed." = "Hãy quét lại sau vài ngày để xem có gì thay đổi.";
+"Back to all changes" = "Quay lại tất cả thay đổi";
+"Changes inside %@" = "Thay đổi trong %@";
+"Size over time" = "Dung lượng theo thời gian";
+"%@ to %@" = "%@ đến %@";
+"Grew" = "Đã tăng";
+"Shrank" = "Đã giảm";
+"Nothing grew noticeably here." = "Không có gì tăng đáng kể ở đây.";
+"Nothing shrank noticeably here." = "Không có gì giảm đáng kể ở đây.";
+"Show the changes inside this folder" = "Xem các thay đổi bên trong thư mục này";
+"Opens the changes inside this folder" = "Mở các thay đổi bên trong thư mục này";
+"Show in Map" = "Hiển thị trên bản đồ";
+"This folder is not in the current scan." = "Thư mục này không có trong lần quét hiện tại.";
+
+/* Watched folders: growth alerts and their settings */
+"A watched folder changed" = "Một thư mục đang theo dõi đã thay đổi";
+"No folders are watched yet. Add one to hear when it gets big or grows fast." = "Chưa theo dõi thư mục nào. Thêm một thư mục để được báo khi nó lớn lên hoặc tăng nhanh.";
+"Add Folder…" = "Thêm thư mục…";
+"Watched folders" = "Thư mục đang theo dõi";
+"RoomyDisk checks each watched folder after a scan. It tells you when a folder is larger than the limit you set, or has grown by more than the amount you set in a week. Nothing is removed." = "RoomyDisk kiểm tra từng thư mục đang theo dõi sau mỗi lần quét. Ứng dụng sẽ báo khi thư mục lớn hơn giới hạn bạn đặt, hoặc đã tăng thêm nhiều hơn mức bạn đặt trong một tuần. Không có gì bị xóa.";
+"Choose a folder to watch." = "Chọn một thư mục để theo dõi.";
+"Watch" = "Theo dõi";
+"Stop watching this folder" = "Ngừng theo dõi thư mục này";
+"Stop watching %@" = "Ngừng theo dõi %@";
+"Alert when larger than %lld GB" = "Báo khi lớn hơn %lld GB";
+"Sets the size that makes RoomyDisk alert about %@" = "Đặt kích thước khiến RoomyDisk báo về %@";
+"Also alert when it grows" = "Cũng báo khi tăng nhanh";
+"Grows by more than %lld GB in a week" = "Tăng hơn %lld GB trong một tuần";
+"Watched Folders" = "Thư mục theo dõi";
+"Stop Watching This Folder" = "Ngừng theo dõi thư mục này";
+"Watch This Folder" = "Theo dõi thư mục này";
+
+/* Background checks: a launch agent that checks folders while RoomyDisk is closed */
+"Check in the background" = "Kiểm tra ở chế độ nền";
+"Checks the last folder you scanned now and then, with low priority, and sends the alerts you set." = "Thỉnh thoảng kiểm tra thư mục bạn quét gần nhất, với độ ưu tiên thấp, và gửi các cảnh báo bạn đã đặt.";
+"Every day" = "Mỗi ngày";
+"Every week" = "Mỗi tuần";
+"How often" = "Tần suất";
+"Open Login Items…" = "Mở Mục đăng nhập…";
+"The background check is on. It is listed under Login Items in System Settings." = "Kiểm tra nền đang bật. Mục này có trong Mục đăng nhập của Cài đặt Hệ thống.";
+"Allow the background check under Login Items in System Settings to finish turning it on." = "Hãy cho phép kiểm tra nền trong Mục đăng nhập của Cài đặt Hệ thống để hoàn tất việc bật.";
+"This copy of RoomyDisk has no background check to turn on. Install RoomyDisk again and try once more." = "Bản RoomyDisk này không có kiểm tra nền để bật. Hãy cài lại RoomyDisk rồi thử lại.";
+"The background check is off." = "Kiểm tra nền đang tắt.";
+"Last background check" = "Lần kiểm tra nền gần nhất";
+"Not yet" = "Chưa có";
+"RoomyDisk could not change background checks: %@" = "RoomyDisk không thể thay đổi kiểm tra nền: %@";
+"History kept" = "Lịch sử đang giữ";
+"Background checks" = "Kiểm tra nền";
+"RoomyDisk can check the last folder you scanned while you are away, so growth alerts arrive without opening the app. It runs with low priority and removes nothing. You can also turn it off in System Settings, under General, then Login Items." = "RoomyDisk có thể kiểm tra thư mục bạn quét gần nhất khi bạn đi vắng, để cảnh báo tăng trưởng đến mà không cần mở ứng dụng. Ứng dụng chạy với độ ưu tiên thấp và không xóa gì. Bạn cũng có thể tắt trong Cài đặt Hệ thống, mục Chung, rồi Mục đăng nhập.";
+
+/* Round 4 fixes: a drive that does not answer, and changes too small to be measured exactly */
+"%@ is not answering." = "%@ không phản hồi.";
+"at least +%@" = "ít nhất +%@";
+"at least −%@" = "ít nhất −%@";

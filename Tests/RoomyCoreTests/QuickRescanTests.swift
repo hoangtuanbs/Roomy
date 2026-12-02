@@ -217,6 +217,30 @@ final class QuickRescanTests: XCTestCase {
         guard case .needsFullScan = result else { return XCTFail("\(result)") }
     }
 
+    func testANetworkVolumeOrAStalledRootIsScannedWholeAgain() async throws {
+        try file("Docs/a.txt", bytes: 10_000)
+        let tree = try await DiskScanner().scan(root: root)
+        XCTAssertGreaterThan(tree.journalID, 0)
+
+        // The root reports that its volume is not local: FSEvents would not see changes made on the server.
+        // Each test has its own stuck-read registry, so the stall below cannot hold up other scans.
+        let remote = ScanOptions(reader: FolderReader(probe: { path in
+            RootProbe(entry: DirectoryReader.entry(atPath: path), volumeID: tree.volumeID, isLocal: false)
+        }), stuckReads: StuckReads())
+        let network = try await QuickRescan.run(tree, options: remote)
+        XCTAssertEqual(network, QuickRescanResult.needsFullScan("network volume"))
+
+        // The root does not answer at all: the rescan is not attempted, and the scan reports it.
+        let stalledOptions = ScanOptions(reader: FolderReader(probe: { _ in
+            Thread.sleep(forTimeInterval: 2)
+            return RootProbe(entry: nil, volumeID: "", isLocal: true)
+        }), folderTimeout: 0.3, stuckReads: StuckReads())
+        let start = Date()
+        let stalled = try await QuickRescan.run(tree, options: stalledOptions)
+        XCTAssertEqual(stalled, QuickRescanResult.needsFullScan("the folder did not answer"))
+        XCTAssertLessThan(Date().timeIntervalSince(start), 1.5, "The rescan gave up at the deadline")
+    }
+
     func testTheCacheKeepsTheEventID() throws {
         let tree = ScanTree(rootPath: "/scan", size: 0, modified: 0)
         tree.journalID = 123_456_789

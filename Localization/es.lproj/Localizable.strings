@@ -1203,3 +1203,83 @@
 "This is a whole library or project. Remove it inside its app instead." = "Esta es una biblioteca o un proyecto completo. Elimínalo desde su app.";
 "This is inside a photo, music or project library. Remove it inside its app instead." = "Esto está dentro de una biblioteca de fotos, música o proyectos. Elimínalo desde su app.";
 "This is inside your Photo Booth library. Remove photos in Photo Booth instead." = "Esto está en tu biblioteca de Photo Booth. Elimina las fotos en Photo Booth.";
+
+/* Watch every drive: growth alerts for watched folders */
+"%@ is now %@, over the %@ you set." = "%@ ahora ocupa %@, más de los %@ que configuraste.";
+"%@ grew by %@ since %@." = "%@ creció %@ desde el %@.";
+
+/* Other drives in the sidebar */
+"Drives" = "Unidades";
+"Not answering" = "No responde";
+
+/* A drive that stops answering during a scan */
+"%@ stopped answering, so this scan is incomplete." = "%@ dejó de responder, así que este análisis está incompleto.";
+"This folder did not answer in time, so it was not read." = "Esta carpeta no respondió a tiempo, así que no se leyó.";
+
+/* Space Changes: what grew and shrank since last week */
+"Changes under %@ are left out." = "Los cambios menores de %@ no se muestran.";
+"+%@" = "+%@";
+"−%@" = "−%@";
+"No change" = "Sin cambios";
+"since %@" = "desde el %@";
+"since last week" = "desde la semana pasada";
+"Space Changes" = "Cambios de espacio";
+"Space Changes…" = "Cambios de espacio…";
+"See what grew and shrank in this folder since last week" = "Ver qué creció o se redujo en esta carpeta desde la semana pasada";
+"Scan a folder to see what changed" = "Analiza una carpeta para ver qué ha cambiado";
+"Nothing to compare yet" = "Todavía no hay nada que comparar";
+"Nothing saved yet. Each scan is kept, so a later scan can show what changed." = "Aún no hay nada guardado. Cada análisis se guarda para que uno posterior pueda mostrar los cambios.";
+"Scan again in a few days to see what changed." = "Vuelve a analizar dentro de unos días para ver qué ha cambiado.";
+"Back to all changes" = "Volver a todos los cambios";
+"Changes inside %@" = "Cambios dentro de %@";
+"Size over time" = "Tamaño a lo largo del tiempo";
+"%@ to %@" = "de %@ a %@";
+"Grew" = "Creció";
+"Shrank" = "Se redujo";
+"Nothing grew noticeably here." = "Aquí no creció nada de forma notable.";
+"Nothing shrank noticeably here." = "Aquí no se redujo nada de forma notable.";
+"Show the changes inside this folder" = "Mostrar los cambios dentro de esta carpeta";
+"Opens the changes inside this folder" = "Abre los cambios dentro de esta carpeta";
+"Show in Map" = "Mostrar en el mapa";
+"This folder is not in the current scan." = "Esta carpeta no está en el análisis actual.";
+
+/* Watched folders: growth alerts and their settings */
+"A watched folder changed" = "Cambió una carpeta vigilada";
+"No folders are watched yet. Add one to hear when it gets big or grows fast." = "Todavía no hay carpetas vigiladas. Añade una para recibir un aviso cuando crezca mucho o rápido.";
+"Add Folder…" = "Añadir carpeta…";
+"Watched folders" = "Carpetas vigiladas";
+"RoomyDisk checks each watched folder after a scan. It tells you when a folder is larger than the limit you set, or has grown by more than the amount you set in a week. Nothing is removed." = "RoomyDisk revisa cada carpeta vigilada después de un análisis. Te avisa cuando una carpeta supera el límite que fijaste o ha crecido más de la cantidad indicada en una semana. No se elimina nada.";
+"Choose a folder to watch." = "Elige una carpeta para vigilar.";
+"Watch" = "Vigilar";
+"Stop watching this folder" = "Dejar de vigilar esta carpeta";
+"Stop watching %@" = "Dejar de vigilar %@";
+"Alert when larger than %lld GB" = "Avisar si supera los %lld GB";
+"Sets the size that makes RoomyDisk alert about %@" = "Fija el tamaño a partir del cual RoomyDisk avisa sobre %@";
+"Also alert when it grows" = "Avisar también si crece";
+"Grows by more than %lld GB in a week" = "Crece más de %lld GB en una semana";
+"Watched Folders" = "Carpetas vigiladas";
+"Stop Watching This Folder" = "Dejar de vigilar esta carpeta";
+"Watch This Folder" = "Vigilar esta carpeta";
+
+/* Background checks: a launch agent that checks folders while RoomyDisk is closed */
+"Check in the background" = "Revisar en segundo plano";
+"Checks the last folder you scanned now and then, with low priority, and sends the alerts you set." = "Revisa de vez en cuando la última carpeta que analizaste, con baja prioridad, y envía los avisos que configuraste.";
+"Every day" = "Todos los días";
+"Every week" = "Cada semana";
+"How often" = "Frecuencia";
+"Open Login Items…" = "Abrir Elementos de inicio…";
+"The background check is on. It is listed under Login Items in System Settings." = "La revisión en segundo plano está activada. Aparece en Elementos de inicio de Ajustes del Sistema.";
+"Allow the background check under Login Items in System Settings to finish turning it on." = "Permite la revisión en segundo plano en Elementos de inicio de Ajustes del Sistema para terminar de activarla.";
+"This copy of RoomyDisk has no background check to turn on. Install RoomyDisk again and try once more." = "Esta copia de RoomyDisk no incluye la revisión en segundo plano. Vuelve a instalar RoomyDisk e inténtalo de nuevo.";
+"The background check is off." = "La revisión en segundo plano está desactivada.";
+"Last background check" = "Última revisión en segundo plano";
+"Not yet" = "Todavía no";
+"RoomyDisk could not change background checks: %@" = "RoomyDisk no pudo cambiar las revisiones en segundo plano: %@";
+"History kept" = "Historial guardado";
+"Background checks" = "Revisiones en segundo plano";
+"RoomyDisk can check the last folder you scanned while you are away, so growth alerts arrive without opening the app. It runs with low priority and removes nothing. You can also turn it off in System Settings, under General, then Login Items." = "RoomyDisk puede revisar la última carpeta que analizaste mientras no estás, para que los avisos de crecimiento lleguen sin abrir la app. Funciona con baja prioridad y no elimina nada. También puedes desactivarlo en Ajustes del Sistema, en General, y luego Elementos de inicio.";
+
+/* Round 4 fixes: a drive that does not answer, and changes too small to be measured exactly */
+"%@ is not answering." = "%@ no responde.";
+"at least +%@" = "al menos +%@";
+"at least −%@" = "al menos −%@";

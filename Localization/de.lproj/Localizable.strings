@@ -1203,3 +1203,83 @@
 "This is a whole library or project. Remove it inside its app instead." = "Das ist eine ganze Mediathek oder ein ganzes Projekt. Entferne es stattdessen in der App.";
 "This is inside a photo, music or project library. Remove it inside its app instead." = "Das liegt in einer Foto-, Musik- oder Projektmediathek. Entferne es stattdessen in der App.";
 "This is inside your Photo Booth library. Remove photos in Photo Booth instead." = "Das liegt in deiner Photo-Booth-Mediathek. Entferne Fotos stattdessen in Photo Booth.";
+
+/* Watch every drive: growth alerts for watched folders */
+"%@ is now %@, over the %@ you set." = "%@ ist jetzt %@, mehr als die %@, die du festgelegt hast.";
+"%@ grew by %@ since %@." = "%@ ist um %@ gewachsen seit %@.";
+
+/* Other drives in the sidebar */
+"Drives" = "Laufwerke";
+"Not answering" = "Antwortet nicht";
+
+/* A drive that stops answering during a scan */
+"%@ stopped answering, so this scan is incomplete." = "%@ antwortet nicht mehr, daher ist dieser Scan unvollständig.";
+"This folder did not answer in time, so it was not read." = "Dieser Ordner hat nicht rechtzeitig geantwortet und wurde deshalb nicht gelesen.";
+
+/* Space Changes: what grew and shrank since last week */
+"Changes under %@ are left out." = "Änderungen unter %@ werden ausgelassen.";
+"+%@" = "+%@";
+"−%@" = "−%@";
+"No change" = "Keine Änderung";
+"since %@" = "seit %@";
+"since last week" = "seit letzter Woche";
+"Space Changes" = "Speicheränderungen";
+"Space Changes…" = "Speicheränderungen…";
+"See what grew and shrank in this folder since last week" = "Sehen, was in diesem Ordner seit letzter Woche gewachsen oder geschrumpft ist";
+"Scan a folder to see what changed" = "Scannen Sie einen Ordner, um Änderungen zu sehen";
+"Nothing to compare yet" = "Noch nichts zum Vergleichen";
+"Nothing saved yet. Each scan is kept, so a later scan can show what changed." = "Noch nichts gespeichert. Jeder Scan wird aufbewahrt, damit ein späterer zeigen kann, was sich geändert hat.";
+"Scan again in a few days to see what changed." = "Scannen Sie in ein paar Tagen erneut, um Änderungen zu sehen.";
+"Back to all changes" = "Zurück zu allen Änderungen";
+"Changes inside %@" = "Änderungen in %@";
+"Size over time" = "Größe im Zeitverlauf";
+"%@ to %@" = "von %@ bis %@";
+"Grew" = "Gewachsen";
+"Shrank" = "Geschrumpft";
+"Nothing grew noticeably here." = "Hier ist nichts merklich gewachsen.";
+"Nothing shrank noticeably here." = "Hier ist nichts merklich geschrumpft.";
+"Show the changes inside this folder" = "Änderungen in diesem Ordner anzeigen";
+"Opens the changes inside this folder" = "Öffnet die Änderungen in diesem Ordner";
+"Show in Map" = "Auf der Karte zeigen";
+"This folder is not in the current scan." = "Dieser Ordner ist nicht im aktuellen Scan.";
+
+/* Watched folders: growth alerts and their settings */
+"A watched folder changed" = "Ein überwachter Ordner hat sich geändert";
+"No folders are watched yet. Add one to hear when it gets big or grows fast." = "Noch keine Ordner überwacht. Füge einen hinzu, um benachrichtigt zu werden, wenn er groß wird oder schnell wächst.";
+"Add Folder…" = "Ordner hinzufügen…";
+"Watched folders" = "Überwachte Ordner";
+"RoomyDisk checks each watched folder after a scan. It tells you when a folder is larger than the limit you set, or has grown by more than the amount you set in a week. Nothing is removed." = "RoomyDisk prüft jeden überwachten Ordner nach einem Scan. Es meldet sich, wenn ein Ordner größer als die eingestellte Grenze ist oder in einer Woche um mehr als den eingestellten Betrag gewachsen ist. Es wird nichts entfernt.";
+"Choose a folder to watch." = "Wähle einen Ordner zum Überwachen.";
+"Watch" = "Überwachen";
+"Stop watching this folder" = "Überwachung dieses Ordners beenden";
+"Stop watching %@" = "%@ nicht mehr überwachen";
+"Alert when larger than %lld GB" = "Warnen, wenn größer als %lld GB";
+"Sets the size that makes RoomyDisk alert about %@" = "Legt die Größe fest, ab der RoomyDisk zu %@ warnt";
+"Also alert when it grows" = "Auch warnen, wenn er wächst";
+"Grows by more than %lld GB in a week" = "Wächst um mehr als %lld GB in einer Woche";
+"Watched Folders" = "Überwachte Ordner";
+"Stop Watching This Folder" = "Diesen Ordner nicht mehr überwachen";
+"Watch This Folder" = "Diesen Ordner überwachen";
+
+/* Background checks: a launch agent that checks folders while RoomyDisk is closed */
+"Check in the background" = "Im Hintergrund prüfen";
+"Checks the last folder you scanned now and then, with low priority, and sends the alerts you set." = "Prüft ab und zu den zuletzt gescannten Ordner mit niedriger Priorität und sendet die eingestellten Warnungen.";
+"Every day" = "Jeden Tag";
+"Every week" = "Jede Woche";
+"How often" = "Häufigkeit";
+"Open Login Items…" = "Anmeldeobjekte öffnen…";
+"The background check is on. It is listed under Login Items in System Settings." = "Die Hintergrundprüfung ist an. Sie steht in den Anmeldeobjekten der Systemeinstellungen.";
+"Allow the background check under Login Items in System Settings to finish turning it on." = "Erlaube die Hintergrundprüfung unter Anmeldeobjekte in den Systemeinstellungen, um sie einzuschalten.";
+"This copy of RoomyDisk has no background check to turn on. Install RoomyDisk again and try once more." = "Diese Version von RoomyDisk hat keine Hintergrundprüfung zum Einschalten. Installiere RoomyDisk neu und versuche es noch einmal.";
+"The background check is off." = "Die Hintergrundprüfung ist aus.";
+"Last background check" = "Letzte Hintergrundprüfung";
+"Not yet" = "Noch nicht";
+"RoomyDisk could not change background checks: %@" = "RoomyDisk konnte die Hintergrundprüfung nicht ändern: %@";
+"History kept" = "Gespeicherter Verlauf";
+"Background checks" = "Hintergrundprüfungen";
+"RoomyDisk can check the last folder you scanned while you are away, so growth alerts arrive without opening the app. It runs with low priority and removes nothing. You can also turn it off in System Settings, under General, then Login Items." = "RoomyDisk kann den zuletzt gescannten Ordner prüfen, während du weg bist, damit Wachstumswarnungen ankommen, ohne dass du die App öffnest. Es läuft mit niedriger Priorität und entfernt nichts. Du kannst es auch in den Systemeinstellungen unter Allgemein und dann Anmeldeobjekte ausschalten.";
+
+/* Round 4 fixes: a drive that does not answer, and changes too small to be measured exactly */
+"%@ is not answering." = "%@ antwortet nicht.";
+"at least +%@" = "mindestens +%@";
+"at least −%@" = "mindestens −%@";

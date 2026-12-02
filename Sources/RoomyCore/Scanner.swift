@@ -10,6 +10,16 @@ public struct ScanProgress: Sendable, Equatable {
     public init() {}
 }
 
+/// When the scanner puts a time limit on each folder read.
+public enum ResponseLimit: Sendable, Equatable {
+    /// Only when the scanned folder is on a volume that is not local (a network share), as macOS reports it.
+    case nonLocalVolumes
+    /// On every read, wherever the folder is. For tests.
+    case always
+    /// Never. Reads wait as long as the system takes.
+    case never
+}
+
 public struct ScanOptions: Sendable {
     public var maxConcurrentReads: Int
     public var stayOnVolume: Bool
@@ -19,6 +29,15 @@ public struct ScanOptions: Sendable {
     public var detectClones: Bool
     /// Reads the folders. Cloud folders whose app does not answer are given up on after a short wait.
     public var reader: FolderReader
+    /// Which scans give each folder read a time limit (see `folderTimeout`). Local disks are never limited by default,
+    /// so their scans are not slowed down.
+    public var responseLimit: ResponseLimit
+    /// How long one folder read may take before the folder is recorded as not answering.
+    public var folderTimeout: TimeInterval
+    /// How many folders in a row may not answer before the scan stops early (`ScanCompletion.volumeNotResponding`).
+    public var timeoutsBeforeStop: Int
+    /// Counts the reads that passed their deadline per volume. While a volume has one stuck, its scans give up at once.
+    public var stuckReads: StuckReads
 
     public init(
         maxConcurrentReads: Int = max(4, ProcessInfo.processInfo.activeProcessorCount * 2),
@@ -26,7 +45,11 @@ public struct ScanOptions: Sendable {
         excludedPaths: Set<String> = [],
         progressInterval: Duration = .milliseconds(100),
         detectClones: Bool = true,
-        reader: FolderReader = .standard
+        reader: FolderReader = .standard,
+        responseLimit: ResponseLimit = .nonLocalVolumes,
+        folderTimeout: TimeInterval = 10,
+        timeoutsBeforeStop: Int = 3,
+        stuckReads: StuckReads = .shared
     ) {
         self.maxConcurrentReads = maxConcurrentReads
         self.stayOnVolume = stayOnVolume
@@ -34,17 +57,24 @@ public struct ScanOptions: Sendable {
         self.progressInterval = progressInterval
         self.detectClones = detectClones
         self.reader = reader
+        self.responseLimit = responseLimit
+        self.folderTimeout = folderTimeout
+        self.timeoutsBeforeStop = timeoutsBeforeStop
+        self.stuckReads = stuckReads
     }
 }
 
 public enum ScanError: Error, LocalizedError, Equatable {
     case notFound(String)
     case notADirectory(String)
+    /// The folder's disk did not answer in time, so nothing was read.
+    case notResponding(String)
 
     public var errorDescription: String? {
         switch self {
         case .notFound(let path): return String(format: String(localized: "%@ does not exist."), path)
         case .notADirectory(let path): return String(format: String(localized: "%@ is not a folder."), path)
+        case .notResponding(let path): return String(format: String(localized: "%@ is not answering."), path)
         }
     }
 }
@@ -65,15 +95,26 @@ public struct DiskScanner: Sendable {
         progress: (@Sendable (ScanProgress) -> Void)? = nil
     ) async throws -> ScanTree {
         let root = Self.standardize(rawRoot)
-        guard let rootEntry = DirectoryReader.entry(atPath: root) else { throw ScanError.notFound(root) }
-        guard rootEntry.kind == .directory else { throw ScanError.notADirectory(root) }
-
         // Taken first, so whatever changes while the scan runs is in the history a quick rescan reads.
         let journalID = ChangeJournal.currentEventID()
+        let volumeKey = VolumeInfo.mountKey(forPath: root)
+        guard let probe = await Self.probeRoot(root, volumeKey: volumeKey, options: options) else {
+            // Nil also means the task was cancelled before the look began: that is a cancellation, not a stalled disk.
+            try Task.checkCancellation()
+            throw ScanError.notResponding(root)
+        }
+        guard let rootEntry = probe.entry else { throw ScanError.notFound(root) }
+        guard rootEntry.kind == .directory else { throw ScanError.notADirectory(root) }
+
         let tree = ScanTree(rootPath: root, size: rootEntry.allocated, modified: rootEntry.modified)
         tree.journalID = journalID
-        tree.volumeID = ChangeJournal.volumeID(forPath: root)
+        tree.volumeID = probe.volumeID
         let rules = EntryRules(root: root, rootDevice: rootEntry.device, options: options)
+        // Only set for scans whose folder reads get a time limit (network shares); nil keeps local reads untouched.
+        let limit = Self.folderTimeLimit(isLocal: probe.isLocal, options: options)
+        let stuckReads = options.stuckReads
+        let stopAfter = max(1, options.timeoutsBeforeStop)
+        var unansweredInARow = 0
 
         let clock = ContinuousClock()
         let start = clock.now
@@ -88,10 +129,18 @@ public struct DiskScanner: Sendable {
             var pending: [(ScanTree.Index, String)] = [(ScanTree.root, root)]
             var running = 0
 
-            while true {
+            loop: while true {
                 while running < maxReads, let (node, path) = pending.popLast() {
                     group.addTask {
-                        Listing(node: node, path: path, outcome: reader.list(path, clones: clones))
+                        guard let limit else {
+                            return Listing(node: node, path: path, outcome: .read(reader.list(path, clones: clones)))
+                        }
+                        // The read runs on a thread of its own; a folder that does not answer in time is given up on.
+                        guard let read = await TimeLimit.run(seconds: limit, stuck: stuckReads, volume: volumeKey,
+                                                             { reader.list(path, clones: clones) }) else {
+                            return Listing(node: node, path: path, outcome: .notAnswering)
+                        }
+                        return Listing(node: node, path: path, outcome: .read(read))
                     }
                     running += 1
                 }
@@ -101,15 +150,29 @@ public struct DiskScanner: Sendable {
 
                 let entries: [RawEntry]
                 switch listing.outcome {
-                case .entries(let listed): entries = listed
-                case .unreadable:
-                    tree.insertFlags(.inaccessible, at: listing.node)
+                case .notAnswering:
+                    tree.markUnanswered(listing.node)
+                    unansweredInARow += 1
+                    if unansweredInARow >= stopAfter {
+                        // The volume has stopped answering: keep what was read and drop the reads still waiting.
+                        tree.completion = .volumeNotResponding
+                        group.cancelAll()
+                        break loop
+                    }
                     continue
-                case .unavailable:
+                case .read(.entries(let listed)):
+                    entries = listed
+                case .read(.unreadable):
+                    tree.insertFlags(.inaccessible, at: listing.node)
+                    unansweredInARow = 0
+                    continue
+                case .read(.unavailable):
                     // A cloud drive whose app is not running: nothing of it is counted, and the scan goes on.
                     tree.insertFlags(.unavailable, at: listing.node)
+                    unansweredInARow = 0
                     continue
                 }
+                unansweredInARow = 0
                 stats.directories += 1
                 let inCloud = CloudPlaceholder.isInCloudFolder(listing.path)
 
@@ -152,6 +215,33 @@ public struct DiskScanner: Sendable {
         return tree
     }
 
+    /// The time limit for each folder read of a scan whose root is on a local (`isLocal`) or other volume, or nil
+    /// when reads are not limited.
+    static func folderTimeLimit(isLocal: Bool, options: ScanOptions) -> TimeInterval? {
+        switch options.responseLimit {
+        case .never: return nil
+        case .always: return options.folderTimeout
+        case .nonLocalVolumes: return isLocal ? nil : options.folderTimeout
+        }
+    }
+
+    /// Reads the scan's root with the time limit that applies to its folder reads, so a share that does not answer
+    /// cannot hold the scan (nil: it did not answer in time). With `.never` the read waits as long as it takes.
+    static func probeRoot(_ root: String, volumeKey: String, options: ScanOptions) async -> RootProbe? {
+        let probe = options.reader.probe
+        if options.responseLimit == .never { return probe(root) }
+        // Every root is limited, local or not: a stuck disk must not stall the start of a scan either.
+        return await TimeLimit.run(seconds: options.folderTimeout, stuck: options.stuckReads, volume: volumeKey) {
+            probe(root)
+        }
+    }
+
+    /// True when `path` is `folder` itself or lies inside it. Compares whole path components, so `/a/Downloads2` is not
+    /// inside `/a/Downloads`.
+    public static func isInside(_ path: String, folder: String) -> Bool {
+        path == folder || path.hasPrefix(folder == "/" ? "/" : folder + "/")
+    }
+
     public static func standardize(_ path: String) -> String {
         var p = (path as NSString).expandingTildeInPath
         p = (p as NSString).standardizingPath
@@ -165,9 +255,15 @@ public struct DiskScanner: Sendable {
 }
 
 private struct Listing: Sendable {
+    /// What came back for a folder: its read, or nothing because the read did not answer in time.
+    enum Outcome: Sendable {
+        case read(GuardedListing)
+        case notAnswering
+    }
+
     let node: ScanTree.Index
     let path: String
-    let outcome: GuardedListing
+    let outcome: Outcome
 }
 
 struct InodeKey: Hashable {
@@ -274,5 +370,19 @@ public enum PackageTypes {
     public static func isPackage(name: String) -> Bool {
         guard let dot = name.lastIndex(of: "."), dot != name.startIndex else { return false }
         return extensions.contains(name[name.index(after: dot)...].lowercased())
+    }
+}
+
+/// What a scan learns about its root folder before reading it: the folder's entry, the disk it is on, and whether that
+/// disk is local. Read in one go, with a time limit, because each of these can block on a stalled network share.
+struct RootProbe: Sendable {
+    let entry: RawEntry?
+    let volumeID: String
+    let isLocal: Bool
+
+    static func read(path: String) -> RootProbe {
+        RootProbe(entry: DirectoryReader.entry(atPath: path),
+                  volumeID: ChangeJournal.volumeID(forPath: path),
+                  isLocal: VolumeInfo.isLocal(path: path))
     }
 }

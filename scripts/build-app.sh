@@ -13,6 +13,30 @@ if ! otool -l "$APP/Contents/MacOS/RoomyDisk" | grep -q "@executable_path/../Fra
     install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP/Contents/MacOS/RoomyDisk"
 fi
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+# The background check's launch agent: once a day it runs `RoomyDisk --background-check` from this bundle. The app
+# registers it with SMAppService only when the person turns background checks on in Settings.
+AGENT="$APP/Contents/Library/LaunchAgents/io.github.hoangtuanbs.Roomy.background.plist"
+mkdir -p "$(dirname "$AGENT")"
+cat > "$AGENT" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>io.github.hoangtuanbs.Roomy.background</string>
+    <key>BundleProgram</key><string>Contents/MacOS/RoomyDisk</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>RoomyDisk</string>
+        <string>--background-check</string>
+    </array>
+    <key>StartInterval</key><integer>86400</integer>
+    <key>ProcessType</key><string>Background</string>
+    <key>LowPriorityIO</key><true/>
+    <key>Nice</key><integer>10</integer>
+</dict>
+</plist>
+PLIST
+plutil -lint "$AGENT" > /dev/null
 [[ -f Resources/AppIcon.icns ]] || swift scripts/make-icon.swift
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 # Translations: one <lang>.lproj folder per language, read by SwiftUI and AppKit from the main bundle.

@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import UserNotifications
 
-@main
+/// The app. `main.swift` starts it, unless the background check runs instead.
 struct RoomyApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model = AppModel()
@@ -50,6 +50,8 @@ struct RoomyApp: App {
                     .keyboardShortcut("y", modifiers: [.command, .shift])
                 Button("Disk Health…") { model.openDiskHealth() }
                     .keyboardShortcut("i", modifiers: [.command, .shift])
+                Button("Space Changes…") { model.openSpaceChanges() }
+                    .keyboardShortcut("c", modifiers: [.command, .shift])
                 Button("Space Freed History…") { model.openHistory() }
                     .keyboardShortcut("t", modifiers: [.command, .shift])
             }
@@ -75,7 +77,7 @@ struct RoomyApp: App {
         }
         .windowResizability(.contentSize)
 
-        MenuBarExtra(isInserted: $showInMenuBar) {
+        MenuBarExtra(isInserted: AppEnvironment.isBackgroundCheck ? .constant(false) : $showInMenuBar) {
             MenuBarView()
                 .environment(model)
                 .environment(menuDisks)
@@ -136,6 +138,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     /// Where a click on the notification with this identifier leads.
     static func route(forNotification identifier: String) -> MainWindow.Route {
+        let growthPrefix = GrowthAlertNotifier.identifierPrefix
+        if identifier.hasPrefix(growthPrefix) {
+            return .watchedFolder(String(identifier.dropFirst(growthPrefix.count)))
+        }
         switch identifier {
         case LowSpaceNotifier.reclaimableIdentifier: return .smartClean
         case DiskHealthNotifier.identifier: return .diskHealth

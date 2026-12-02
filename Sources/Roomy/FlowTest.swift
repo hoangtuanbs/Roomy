@@ -90,6 +90,10 @@ final class FlowTest {
         await run("cloud-space") { try await self.cloudSpaceScenario() }
         await run("google-drive") { try await self.googleDriveScenario() }
         await run("cloud-backup") { try await self.cloudBackupScenario() }
+        await run("space-changes") { try await self.spaceChangesScenario() }
+        await run("drives") { try await self.drivesScenario() }
+        await run("growth-alerts") { try await self.growthAlertsScenario() }
+        await run("background-check") { try await self.backgroundCheckScenario() }
         await run("developer-space") { try await self.developerSpaceScenario() }
         await run("automatic-check") { try await self.automaticCheckScenario() }
         await run("quick-clean") { try await self.quickCleanScenario() }
@@ -360,6 +364,7 @@ final class FlowTest {
         model.showSpaceHunters = false
         model.showCloudSpace = false
         model.showCloudBackup = false
+        model.showSpaceChanges = false
         model.showDeveloperSpace = false
         model.showDiskHealth = false
         model.showHistory = false
@@ -1299,6 +1304,198 @@ final class FlowTest {
 
     /// Cloud Backup finds two big files nobody used for a year, moves the one left ticked into the fake iCloud Drive
     /// (next to a file with its name, with an alias in its old place and a record in the sandbox), then restores it.
+    /// Space Changes compares the newest saved sizes with the ones from about a week ago. A 30 MB file is added to
+    /// Movies after the first record was saved, so Movies grew by it and so did the whole folder. Showing a change on
+    /// the map selects its folder, and one saved record is not enough to compare.
+    private func spaceChangesScenario() async throws {
+        let store = AppEnvironment.scanHistory
+        try expect(isInSandbox(store.directory), "the history is at \(store.directory)")
+        let movies = home + "/Movies"
+        let file = try sandboxed(movies + "/space change.bin")
+        let pictures = home + "/Pictures"
+        defer {
+            try? FileManager.default.removeItem(atPath: file)
+            store.remove(root: pictures)
+        }
+        store.remove(root: home)
+
+        model.scan(path: home, useCache: false)
+        try await waitUntil("the first scan", limit: 60) { if case .ready = model.state { return !model.isRefreshing }; return false }
+        // The record is written off the main thread, so wait for it.
+        try await waitUntil("the saved size record", limit: 20) { !store.records(for: home).isEmpty }
+        guard let first = store.records(for: home).first else { throw Failure("the scan saved no size record") }
+        try expect(first.bytes(at: movies) != nil, "the saved record has no size for Movies")
+
+        // A record from eight days ago, as the folder was before the file was added.
+        try store.append(FolderSizes(rootPath: home, date: Date().addingTimeInterval(-8 * 86_400),
+                                     volumeID: first.volumeID, sizes: first.sizes))
+        try write("Movies/space change.bin", bytes: 30_000_000, fill: 31)
+        model.scan(path: home, useCache: false)
+        try await waitUntil("the second scan", limit: 60) { if case .ready = model.state { return !model.isRefreshing }; return false }
+        let movedOnDisk = first.bytes(at: movies).map { $0 + 30_000_000 } ?? .max
+        try await waitUntil("the second size record", limit: 20) {
+            (store.records(for: home).first?.bytes(at: movies) ?? 0) >= movedOnDisk
+        }
+        let records = store.records(for: home)
+        try expect(records.count == 2, "\(records.count) records were saved, expected 2 (today's and the one from eight days ago)")
+
+        model.openSpaceChanges()
+        try await expectSheet("Space Changes")
+        let changes = model.spaceChanges
+        try await waitUntil("the comparison", limit: 10) { changes.loaded }
+        guard let comparison = changes.comparison else { throw Failure("no comparison was made") }
+        try expect(!comparison.baseline.isFallback, "the eight-day-old record was not used as the week-ago record")
+        let old = comparison.baseline.record, new = comparison.newest
+        let moved = (new.bytes(at: movies) ?? 0) - (old.bytes(at: movies) ?? 0)
+        try expect(moved >= 30_000_000, "Movies grew by \(moved) bytes, expected at least 30 MB")
+        guard let entry = changes.grew.first(where: { $0.path == movies }) else {
+            throw Failure("Movies is not in Grew: \(changes.grew.map(\.path))")
+        }
+        try expect(entry.delta == moved, "Movies changed by \(entry.delta), the records say \(moved)")
+        let total = (new.rootBytes ?? 0) - (old.rootBytes ?? 0)
+        try expect(changes.totalDelta == total && total >= 30_000_000, "the total change is \(changes.totalDelta ?? 0), expected \(total)")
+
+        // Drilling in lists the changes inside the folder; going back shows the whole folder again.
+        changes.drill(into: movies)
+        try expect(changes.isDrilled && changes.focus == movies, "drilling into Movies did not work")
+        changes.showAll()
+        try expect(!changes.isDrilled, "going back did not show the whole folder")
+
+        // Show in Map selects the folder on the map and closes the sheet.
+        let tree = try self.tree
+        try expect(model.canShowInMap(movies), "Movies is not in the scan")
+        model.showInMap(movies)
+        try expect(!model.showSpaceChanges, "the sheet stayed open after Show in Map")
+        try expect(model.selection.map { tree.path(of: $0) } == movies, "the selection is \(model.selection.map { tree.path(of: $0) } ?? "none")")
+        try expect(tree.path(of: model.currentFolder) == home, "the map is in \(tree.path(of: model.currentFolder)), not the folder above Movies")
+
+        // One saved record is not enough to compare: there is nothing to show beyond the empty state.
+        store.remove(root: pictures)
+        try store.append(FolderSizes(rootPath: pictures, date: Date(), sizes: [pictures: 1_000_000]))
+        changes.open(root: pictures)
+        try await waitUntil("the single record", limit: 10) { changes.loaded }
+        try expect(changes.comparison == nil && changes.recordCount == 1,
+                   "one record gave comparison \(changes.comparison != nil), \(changes.recordCount) records")
+    }
+
+    /// The sidebar's Drives section lists the external drive and the network share, not the startup disk. The share
+    /// did not answer, so it is marked Not answering and cannot be opened. Names come from the drive that holds a path.
+    private func drivesScenario() async throws {
+        let drives = model.drives
+        try await waitUntil("the drive list", limit: 20) { drives.startup != nil && drives.others.count == 2 }
+        try expect(drives.startup?.path == "/", "the startup disk is \(drives.startup?.path ?? "missing")")
+        guard let backup = drives.others.first(where: { $0.path == "/Volumes/Flow Backup" }),
+              let nas = drives.others.first(where: { $0.path == "/Volumes/Flow NAS" }) else {
+            throw Failure("the drives are \(drives.others.map(\.path))")
+        }
+        try expect(backup.kind == .external && backup.isResponding, "Flow Backup is \(backup.kind), responding \(backup.isResponding)")
+        try expect(nas.kind == .network && !nas.isResponding, "Flow NAS is \(nas.kind), responding \(nas.isResponding)")
+        try expect(!Location(drive: nas).isAnswering && Location(drive: backup).isAnswering,
+                   "the sidebar rows do not show which drive is not answering")
+        try expect(drives.driveName(for: "/Volumes/Flow NAS/Projects") == "Flow NAS", "the name for a folder on the share is \(drives.driveName(for: "/Volumes/Flow NAS/Projects"))")
+        try expect(drives.driveName(for: home) == "Macintosh HD", "the name for the home folder is \(drives.driveName(for: home))")
+    }
+
+    /// A watched folder over its limit gets one notice when a rescan finds it, which the flow test records instead of
+    /// posting. A second rescan the same day posts none, and a click on the notice leads to Space Changes.
+    private func growthAlertsScenario() async throws {
+        let movies = home + "/Movies"
+        let defaults = AppEnvironment.defaults
+        let savedRules = defaults.data(forKey: GrowthAlertSettings.rulesKey)
+        let savedAlerts = defaults.object(forKey: GrowthAlertSettings.lastAlertsKey)
+        defer {
+            defaults.set(savedRules, forKey: GrowthAlertSettings.rulesKey)
+            defaults.set(savedAlerts, forKey: GrowthAlertSettings.lastAlertsKey)
+        }
+        GrowthAlertSettings.rules = GrowthAlertRules(folders: [WatchedFolder(path: movies, thresholdBytes: 1_000_000)])
+        GrowthAlertSettings.lastAlerts = [:]
+        func growthNotices() -> [String] {
+            Notices.recorded.filter { $0.hasPrefix(GrowthAlertNotifier.identifierPrefix) }
+        }
+        let before = growthNotices().count
+
+        let first = Date()
+        model.rescan()
+        try await waitUntil("the rescan", limit: 60) {
+            if case .ready = model.state { return !model.isRefreshing }
+            return false
+        }
+        try await waitUntil("the size record of the rescan", limit: 30) {
+            (AppEnvironment.scanHistory.records(for: home).first?.date ?? .distantPast) >= first
+        }
+        try await waitUntil("the growth notice", limit: 30) { growthNotices().count > before }
+        // The notice goes out before the alert time is saved, so wait for the save too.
+        try await waitUntil("the alert time for Movies", limit: 30) { GrowthAlertSettings.lastAlerts[movies] != nil }
+        let fresh = growthNotices()
+        try expect(fresh.count == before + 1, "the rescan posted \(fresh.count - before) growth notices, expected 1")
+        try expect(fresh.last == GrowthAlertNotifier.identifierPrefix + movies, "the notice is for \(fresh.last ?? "nothing")")
+        try expect(GrowthAlertSettings.lastAlerts[movies] != nil, "the alert time for Movies was not kept")
+        try expect(AppDelegate.route(forNotification: fresh.last ?? "") == .watchedFolder(movies), "the notice leads to the wrong place")
+
+        let second = Date()
+        model.rescan()
+        try await waitUntil("the second rescan", limit: 60) {
+            if case .ready = model.state { return !model.isRefreshing }
+            return false
+        }
+        try await waitUntil("the second size record", limit: 30) {
+            (AppEnvironment.scanHistory.records(for: home).first?.date ?? .distantPast) >= second
+        }
+        try? await Task.sleep(for: .seconds(1))
+        try expect(growthNotices().count == before + 1, "a second scan the same day posted another growth notice")
+
+        // The click opens Space Changes with Movies selected on the map.
+        MainWindow.show(.watchedFolder(movies))
+        try await expectSheet("Space Changes")
+        try expect(model.spaceChanges.focus == movies, "Space Changes shows \(model.spaceChanges.focus ?? "nothing") instead of Movies")
+        await closeSheets()
+    }
+
+    /// The background check, run in this process the way the launch agent would run it: it quick-rescans the last
+    /// scanned folder, records the sizes and the time, and never registers the launch agent (the flow test only logs).
+    private func backgroundCheckScenario() async throws {
+        let defaults = AppEnvironment.defaults
+        let store = AppEnvironment.scanHistory
+        let projects = home + "/Projects"
+        let before = store.records(for: home).first?.bytes(at: projects) ?? 0
+        defaults.removeObject(forKey: BackgroundCheckSettings.lastCheckKey)
+        // The event id of the saved scan: the change is the first thing after it.
+        let since = AppEnvironment.scanCache.load(root: home)?.journalID ?? 0
+        try expect(since > 0, "the saved scan has no FSEvents id to check from")
+        // A file added since the last scan, so the check has something to find.
+        try write("Projects/background.bin", bytes: 1_500_000, fill: 26)
+        defer { try? FileManager.default.removeItem(atPath: projects + "/background.bin") }
+        // Wait until FSEvents reports the new file, rather than sleeping and hoping it was written.
+        var reported = false
+        let deadline = Date().addingTimeInterval(60)
+        while !reported && Date() < deadline {
+            let history = await ChangeJournal.changes(under: home, since: since)
+            reported = history?.changes.contains { $0.path.hasPrefix(projects) } ?? false
+            if !reported { try? await Task.sleep(for: .milliseconds(200)) }
+        }
+        try expect(reported, "FSEvents did not report the new file in Projects")
+
+        let start = Date()
+        let result = await BackgroundChecker.run(root: home, now: start, timeLimit: 120)
+        guard case .checked(let quick, _) = result else { throw Failure("the background check gave \(result)") }
+        try expect(quick, "the background check scanned everything again although the saved scan was there")
+
+        let newest = store.records(for: home).first
+        try expect((newest?.date ?? .distantPast) >= start.addingTimeInterval(-1), "no size record from the check was saved")
+        let grown = (newest?.bytes(at: projects) ?? 0) - before
+        try expect(grown > 1_000_000, "the record shows Projects grew by \(grown) bytes, expected about 1.5 MB")
+        let stamp = defaults.double(forKey: BackgroundCheckSettings.lastCheckKey)
+        try expect(abs(stamp - start.timeIntervalSince1970) < 60, "the time of the check was not recorded")
+        try expect(BackgroundCheckSettings.lastCheck != nil, "the last check is not read back")
+
+        // A weekly check that ran a moment ago is not due again; turning the launch agent on only logs in the flow test.
+        try expect(!BackgroundCheckPolicy.isDue(.weekly, lastCheck: BackgroundCheckSettings.lastCheck, now: Date()),
+                   "a weekly check is due again the same day")
+        try BackgroundCheckAgent.setEnabled(true)
+        try expect(BackgroundCheckAgent.status == .notRegistered, "the flow test registered the launch agent")
+        say("flow: note background-check: quick \(quick), Projects grew by \(grown) bytes")
+    }
+
     private func cloudBackupScenario() async throws {
         let backup = model.cloudBackup
         let render = home + "/Documents/Renders/final render.mov"

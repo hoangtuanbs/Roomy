@@ -2,11 +2,11 @@ import AppKit
 import RoomyCore
 import SwiftUI
 
-/// The Settings window, in tabs: the menu bar icon, the background junk check with the alerts, and updates.
-/// Each tab has its own height, so the window fits it, and its form scrolls when a translation runs long.
+/// The Settings window, in tabs: the menu bar icon, the background junk check with the alerts, the watched folders,
+/// and updates. Each tab has its own height, so the window fits it, and its form scrolls when a translation runs long.
 struct AlertSettingsView: View {
     enum Tab: String {
-        case general, checks, updates
+        case general, checks, watch, updates
     }
 
     /// The chosen tab, kept between openings. The screenshot tour sets it to show each tab.
@@ -23,6 +23,10 @@ struct AlertSettingsView: View {
                 .frame(width: 480, height: 370)
                 .tabItem { Label("Checks & Alerts", systemImage: "bell.badge") }
                 .tag(Tab.checks)
+            WatchSettings()
+                .frame(width: 480, height: 460)
+                .tabItem { Label("Watched Folders", systemImage: "eye") }
+                .tag(Tab.watch)
             UpdateSettings()
                 .frame(width: 480, height: 160)
                 .tabItem { Label("Updates", systemImage: "arrow.triangle.2.circlepath") }

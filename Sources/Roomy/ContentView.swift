@@ -64,6 +64,9 @@ struct ContentView: View {
         .sheet(isPresented: $model.showHistory) {
             HistoryView().environment(model)
         }
+        .sheet(isPresented: $model.showSpaceChanges) {
+            SpaceChangesView().environment(model)
+        }
         .sheet(isPresented: $model.showExplain) {
             ExplainView().environment(model)
         }
@@ -95,7 +98,7 @@ extension AppModel {
     /// rather than its path. "RoomyDisk" before any scan.
     var locationName: String {
         guard let root = tree?.rootPath ?? selectedPath else { return "RoomyDisk" }
-        if let volume = volumes.first(where: { $0.path == root }) { return volume.name }
+        if let volume = drives.all.first(where: { $0.path == root }) { return volume.name }
         if let folder = folders.first(where: { $0.path == root }) { return folder.name }
         let name = (root as NSString).lastPathComponent
         return name.isEmpty ? root : name
@@ -532,6 +535,42 @@ struct DetailColumn: View {
                 .frame(height: 30)
         }
         .background(Palette.content)
+        .overlay(alignment: .top) {
+            if model.tree?.completion == .volumeNotResponding {
+                SlowDriveBanner()
+                    .padding(Space.l)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(Motion.spring.unless(reduceMotion), value: model.tree?.completion == .volumeNotResponding)
+    }
+}
+
+/// A calm note over the map when the drive being scanned stopped answering: the scan kept what it read, and Rescan
+/// tries the whole drive again.
+private struct SlowDriveBanner: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let name = model.drives.driveName(for: model.tree?.rootPath ?? "")
+        HStack(spacing: Space.m) {
+            Image(systemName: "wifi.exclamationmark")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.orange)
+                .accessibilityHidden(true)
+            Text(verbatim: String(format: String(localized: "%@ stopped answering, so this scan is incomplete."), name))
+                .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: Space.s)
+            Button("Rescan") { model.rescan() }
+                .controlSize(.small)
+        }
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.m)
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Palette.card))
+        .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(Color.orange.opacity(0.35), lineWidth: 1))
+        .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+        .accessibilityElement(children: .contain)
     }
 }
 

@@ -1203,3 +1203,83 @@
 "This is a whole library or project. Remove it inside its app instead." = "这是整个资料库或项目。请在对应的 App 中移除。";
 "This is inside a photo, music or project library. Remove it inside its app instead." = "这位于照片、音乐或项目资料库中。请在对应的 App 中移除。";
 "This is inside your Photo Booth library. Remove photos in Photo Booth instead." = "这位于你的 Photo Booth 资料库中。请在 Photo Booth 中删除照片。";
+
+/* Watch every drive: growth alerts for watched folders */
+"%@ is now %@, over the %@ you set." = "%@ 现在占用 %@，超过了你设置的 %@。";
+"%@ grew by %@ since %@." = "%@ 增加了 %@（自 %@ 以来）。";
+
+/* Other drives in the sidebar */
+"Drives" = "驱动器";
+"Not answering" = "无响应";
+
+/* A drive that stops answering during a scan */
+"%@ stopped answering, so this scan is incomplete." = "%@ 停止响应，因此本次扫描不完整。";
+"This folder did not answer in time, so it was not read." = "此文件夹未能及时响应，因此没有被读取。";
+
+/* Space Changes: what grew and shrank since last week */
+"Changes under %@ are left out." = "小于 %@ 的变化不会显示。";
+"+%@" = "+%@";
+"−%@" = "−%@";
+"No change" = "无变化";
+"since %@" = "自 %@ 起";
+"since last week" = "自上周以来";
+"Space Changes" = "空间变化";
+"Space Changes…" = "空间变化…";
+"See what grew and shrank in this folder since last week" = "查看此文件夹自上周以来增长和减少的内容";
+"Scan a folder to see what changed" = "扫描一个文件夹以查看变化";
+"Nothing to compare yet" = "暂无可比较的内容";
+"Nothing saved yet. Each scan is kept, so a later scan can show what changed." = "尚未保存任何记录。每次扫描都会保留，以便之后的扫描显示变化。";
+"Scan again in a few days to see what changed." = "几天后再次扫描，即可查看变化。";
+"Back to all changes" = "返回所有变化";
+"Changes inside %@" = "%@ 内的变化";
+"Size over time" = "大小随时间的变化";
+"%@ to %@" = "从 %@ 到 %@";
+"Grew" = "增长";
+"Shrank" = "减少";
+"Nothing grew noticeably here." = "这里没有明显增长的内容。";
+"Nothing shrank noticeably here." = "这里没有明显减少的内容。";
+"Show the changes inside this folder" = "显示此文件夹内的变化";
+"Opens the changes inside this folder" = "打开此文件夹内的变化";
+"Show in Map" = "在地图中显示";
+"This folder is not in the current scan." = "此文件夹不在当前扫描结果中。";
+
+/* Watched folders: growth alerts and their settings */
+"A watched folder changed" = "一个受监视的文件夹有变化";
+"No folders are watched yet. Add one to hear when it gets big or grows fast." = "还没有受监视的文件夹。添加一个后，它变大或快速增长时你就会收到提醒。";
+"Add Folder…" = "添加文件夹…";
+"Watched folders" = "受监视的文件夹";
+"RoomyDisk checks each watched folder after a scan. It tells you when a folder is larger than the limit you set, or has grown by more than the amount you set in a week. Nothing is removed." = "RoomyDisk 会在每次扫描后检查受监视的文件夹。文件夹超过你设定的大小，或一周内增长超过你设定的量时，它会提醒你。不会删除任何内容。";
+"Choose a folder to watch." = "选择要监视的文件夹。";
+"Watch" = "监视";
+"Stop watching this folder" = "停止监视此文件夹";
+"Stop watching %@" = "停止监视 %@";
+"Alert when larger than %lld GB" = "超过 %lld GB 时提醒";
+"Sets the size that makes RoomyDisk alert about %@" = "设置 RoomyDisk 就 %@ 发出提醒的大小";
+"Also alert when it grows" = "增长时也提醒";
+"Grows by more than %lld GB in a week" = "一周内增长超过 %lld GB";
+"Watched Folders" = "监视的文件夹";
+"Stop Watching This Folder" = "停止监视此文件夹";
+"Watch This Folder" = "监视此文件夹";
+
+/* Background checks: a launch agent that checks folders while RoomyDisk is closed */
+"Check in the background" = "在后台检查";
+"Checks the last folder you scanned now and then, with low priority, and sends the alerts you set." = "以低优先级定期检查你最近扫描的文件夹，并发送你设置的提醒。";
+"Every day" = "每天";
+"Every week" = "每周";
+"How often" = "频率";
+"Open Login Items…" = "打开登录项…";
+"The background check is on. It is listed under Login Items in System Settings." = "后台检查已开启。它列在“系统设置”的“登录项”中。";
+"Allow the background check under Login Items in System Settings to finish turning it on." = "请在“系统设置”的“登录项”中允许后台检查，以完成开启。";
+"This copy of RoomyDisk has no background check to turn on. Install RoomyDisk again and try once more." = "这个版本的 RoomyDisk 没有可开启的后台检查。请重新安装 RoomyDisk 后再试一次。";
+"The background check is off." = "后台检查已关闭。";
+"Last background check" = "上次后台检查";
+"Not yet" = "尚未进行";
+"RoomyDisk could not change background checks: %@" = "RoomyDisk 无法更改后台检查：%@";
+"History kept" = "已保存的历史记录";
+"Background checks" = "后台检查";
+"RoomyDisk can check the last folder you scanned while you are away, so growth alerts arrive without opening the app. It runs with low priority and removes nothing. You can also turn it off in System Settings, under General, then Login Items." = "你离开时，RoomyDisk 可以检查你最近扫描的文件夹，这样不打开应用也能收到增长提醒。它以低优先级运行，且不会删除任何内容。你也可以在“系统设置”的“通用”→“登录项”中关闭它。";
+
+/* Round 4 fixes: a drive that does not answer, and changes too small to be measured exactly */
+"%@ is not answering." = "%@ 没有响应。";
+"at least +%@" = "至少 +%@";
+"at least −%@" = "至少 −%@";

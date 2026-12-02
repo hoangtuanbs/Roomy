@@ -49,6 +49,9 @@ jobs:
           codesign --verify --deep --strict build/RoomyDisk.app
           plutil -lint build/RoomyDisk.app/Contents/Info.plist
           test -f build/RoomyDisk.app/Contents/Resources/AppIcon.icns
+          agent=build/RoomyDisk.app/Contents/Library/LaunchAgents/io.github.hoangtuanbs.Roomy.background.plist
+          test -f "$agent" || { echo "::error::The background check's launch agent is missing"; exit 1; }
+          plutil -lint "$agent"
 
       - name: Check the Homebrew cask
         run: |

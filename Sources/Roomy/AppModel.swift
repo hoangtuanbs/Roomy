@@ -67,12 +67,15 @@ struct Location: Identifiable, Hashable {
     let symbol: String
     var total: Int64? = nil
     var available: Int64? = nil
+    /// False for a drive that did not answer in time; the sidebar shows it dimmed and does not open it.
+    var isAnswering = true
 }
 
 @MainActor
 @Observable
 final class AppModel {
-    var volumes: [Location] = []
+    /// The mounted drives, read off the main thread; the sidebar's Disks and Drives sections show them.
+    let drives = DriveListModel()
     var folders: [Location] = []
     var selectedPath: String?
 
@@ -143,6 +146,9 @@ final class AppModel {
     /// What RoomyDisk freed over time, from the cleanup history.
     let history = HistoryModel()
     var showHistory = false
+    /// Space Changes: what grew and shrank in the scanned folder since about a week ago.
+    let spaceChanges = SpaceChangesModel()
+    var showSpaceChanges = false
     /// What Is This? for the chosen item.
     let explain = ExplainModel()
     var showExplain = false
@@ -179,7 +185,7 @@ final class AppModel {
     /// The launch sheets (welcome and What's new) are left out in the flow test and in the developer options that
     /// take a folder or save screenshots, so they never change the saved settings.
     static var presentsLaunchSheets: Bool {
-        let developerOptions = ["--scan", "--tour", "--snapshot"]
+        let developerOptions = ["--scan", "--tour", "--snapshot", "--background-check"]
         return !AppEnvironment.isFlowTest && !developerOptions.contains { CommandLine.arguments.contains($0) }
     }
 
@@ -206,6 +212,8 @@ final class AppModel {
             presentWhatsNewAtLaunch()
         }
 
+        // The background check (`--background-check`) runs its own check and never shows this window's state.
+        if AppEnvironment.isBackgroundCheck { return }
         installKeyMonitor()
         QuickLook.shared.onMove = { [weak self] delta in self?.moveSelection(by: delta) }
 
@@ -294,19 +302,8 @@ final class AppModel {
     }
 
     func refreshLocations() {
-        let keys: [URLResourceKey] = [.volumeNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]
-        let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) ?? []
-        volumes = urls.compactMap { url in
-            guard let values = try? url.resourceValues(forKeys: Set(keys)) else { return nil }
-            let isRoot = url.path == "/"
-            return Location(
-                path: url.path,
-                name: values.volumeName ?? url.lastPathComponent,
-                symbol: isRoot ? "internaldrive" : "externaldrive",
-                total: values.volumeTotalCapacity.map { Int64($0) },
-                available: values.volumeAvailableCapacityForImportantUsage
-            )
-        }
+        // The drives are read in the background: a share that does not answer must not hold up the main thread.
+        drives.refresh()
         let fm = FileManager.default
         let standard: [(String, String)] = [
             ("Desktop", "menubar.dock.rectangle"), ("Documents", "doc"), ("Downloads", "arrow.down.circle"),
@@ -404,7 +401,8 @@ final class AppModel {
     /// Brings the shown results of `path` up to date: a quick rescan of what changed since they were made when the
     /// FSEvents history allows it, otherwise a full scan.
     private func refresh(path: String) async {
-        if let shown = tree, shown.rootPath == DiskScanner.standardize(path) {
+        // A tree that did not answer in full is not patched: the full scan replaces it.
+        if let shown = tree, shown.isComplete, shown.rootPath == DiskScanner.standardize(path) {
             if await quickRescan(shown) { return }
         }
         guard !Task.isCancelled, selectedPath == path else { return }
@@ -430,7 +428,9 @@ final class AppModel {
             for removed in removedDuringRefresh {
                 if let node = outcome.tree.index(ofPath: removed) { outcome.tree.detach(node) }
             }
-            install(outcome.tree, scannedAt: Date(), keepPlace: true)
+            let date = Date()
+            install(outcome.tree, scannedAt: date, keepPlace: true)
+            recordHistory(of: outcome.tree, at: date)
             lastRefresh = .quick(report)
             saveCache()
             return true
@@ -454,8 +454,10 @@ final class AppModel {
             for removed in removedDuringRefresh {
                 if let node = result.index(ofPath: removed) { result.detach(node) }
             }
+            let date = Date()
             let keep = isRefreshing
-            install(result, scannedAt: Date(), keepPlace: keep)
+            install(result, scannedAt: date, keepPlace: keep)
+            recordHistory(of: result, at: date)
             switch lastRefresh {
             case .full?: break
             default: lastRefresh = .full(nil)
@@ -501,9 +503,23 @@ final class AppModel {
         state = .ready
     }
 
-    /// Saves the shown tree for next time, off the main thread.
+    /// Adds the folder sizes of a finished scan to the size history, built and saved off the main thread. A partial
+    /// scan (a drive or folder that did not answer) is not recorded, since its sizes are short.
+    private func recordHistory(of scanned: ScanTree, at date: Date) {
+        guard scanned.isComplete else { return }
+        let snapshot = scanned.snapshot(scannedAt: date)
+        let store = AppEnvironment.scanHistory
+        Task.detached(priority: .utility) {
+            let record = FolderSizes(tree: ScanTree(snapshot: snapshot), date: date,
+                                     alwaysInclude: GrowthAlertSettings.watchedPaths)
+            _ = await GrowthAlertChecker.record(record, in: store)
+        }
+    }
+
+    /// Saves the shown tree for next time, off the main thread. A partial tree is not saved: the cache keeps the last
+    /// complete one, since a restored scan cannot tell folders that did not answer from empty ones.
     private func saveCache() {
-        guard let tree, let scannedAt else { return }
+        guard let tree, tree.isComplete, let scannedAt else { return }
         let snapshot = tree.snapshot(scannedAt: scannedAt)
         let cache = scanCache
         Task.detached(priority: .utility) { try? cache.save(snapshot) }
@@ -714,7 +730,8 @@ final class AppModel {
 
     private var anySheetOpen: Bool {
         showReview || showCompress || showSmartClean || showDuplicates || showUninstaller || showSpaceHunters
-            || showCloudSpace || showCloudBackup || showDeveloperSpace || showDiskHealth || showHistory || showExplain || showOnboarding
+            || showCloudSpace || showCloudBackup || showDeveloperSpace || showDiskHealth || showHistory || showSpaceChanges
+            || showExplain || showOnboarding
             || showWhatsNew
     }
 
@@ -956,6 +973,54 @@ final class AppModel {
         showDeveloperSpace = true
         developerSpace.scanTree = tree
         if !developerSpace.isBusy { developerSpace.find(usingScan: true) }
+    }
+
+    /// Opens Space Changes for the scanned folder and reads its saved history again.
+    func openSpaceChanges() {
+        showSpaceChanges = true
+        spaceChanges.open(root: tree?.rootPath)
+    }
+
+    /// Opens Space Changes at a watched folder, and selects that folder on the map when the scan has it. Nothing closes.
+    /// With no scan that holds the folder, Space Changes opens on the saved history that does.
+    func openWatchedFolder(_ path: String) {
+        var root: String?
+        if let tree {
+            if DiskScanner.isInside(DiskScanner.standardize(path), folder: tree.rootPath) { root = tree.rootPath }
+            if let node = tree.index(ofPath: path) {
+                zoomingOut = false
+                currentFolder = tree.parent(node) ?? ScanTree.root
+                selection = node
+            }
+        }
+        if root == nil { root = historyRoot(containing: path) }
+        showSpaceChanges = true
+        spaceChanges.open(root: root)
+        spaceChanges.drill(into: path)
+    }
+
+    /// The folder whose saved history holds `path`: the last scanned folder or another one with history, the most
+    /// specific that contains it. Nil when none does.
+    private func historyRoot(containing path: String) -> String? {
+        var candidates = AppEnvironment.scanHistory.roots()
+        if let last = AppEnvironment.defaults.string(forKey: BackgroundCheckSettings.lastScanKey) { candidates.append(last) }
+        return ScanHistoryStore.root(containing: path, in: candidates)
+    }
+
+    /// Whether the folder at `path` is in the scan on show, so the map can select it.
+    func canShowInMap(_ path: String) -> Bool {
+        guard let tree else { return false }
+        return tree.index(ofPath: path) != nil
+    }
+
+    /// Closes Space Changes and selects the folder at `path` on the map, inside the folder that holds it.
+    func showInMap(_ path: String) {
+        guard let tree, let node = tree.index(ofPath: path) else { return }
+        showSpaceChanges = false
+        zoomingOut = false
+        currentFolder = tree.parent(node) ?? ScanTree.root
+        selection = node
+        hovered = nil
     }
 
     /// Opens Disk Health and reads the disks again, unless a read is already running.

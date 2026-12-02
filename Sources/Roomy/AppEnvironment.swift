@@ -26,12 +26,44 @@ enum AppEnvironment {
     } ?? .standard
     static let scanCache: ScanCache = flowSandbox.map { ScanCache(directory: $0 + "/state/Scans") }
         ?? .standard(bundleID: Bundle.main.bundleIdentifier ?? "io.github.hoangtuanbs.Roomy")
+    /// The mounted drives the sidebar lists. The flow test answers with made-up drives (`flowVolumeSource`), so it
+    /// never reads the real ones, and it gives a stalled drive half a second rather than three.
+    static let volumeLister = VolumeLister(source: flowSandbox == nil ? SystemVolumeSource() : flowVolumeSource,
+                                           responseTimeout: flowSandbox == nil ? 3 : 0.5)
+    static let flowVolumeSource = FakeVolumeSource(
+        records: [
+            MountRecord(path: "/", device: "/dev/disk3s1s1", fileSystem: "apfs", totalBytes: 500_000_000_000, freeBytes: 120_000_000_000),
+            MountRecord(path: "/Volumes/Flow Backup", device: "/dev/disk5s2", fileSystem: "apfs",
+                        totalBytes: 2_000_000_000, freeBytes: 1_200_000_000),
+            MountRecord(path: "/Volumes/Flow NAS", device: "//flow@nas.local/share", fileSystem: "smbfs", isLocal: false,
+                        totalBytes: 4_000_000_000, freeBytes: 2_000_000_000),
+        ],
+        properties: [
+            "/": VolumeProperties(name: "Macintosh HD", isInternal: true, isRemovable: false, isEjectable: false,
+                                  freeBytesForImportantUsage: 130_000_000_000),
+            "/Volumes/Flow Backup": VolumeProperties(name: "Flow Backup", isInternal: false, isRemovable: false,
+                                                     isEjectable: true, freeBytesForImportantUsage: 1_200_000_000),
+        ],
+        unresponsive: ["/Volumes/Flow NAS"]
+    )
+    /// Where the size history of each scan is kept, one record a day, for Space Changes. The flow test keeps it in
+    /// its sandbox, the screen tour in a temporary folder, and the app in Application Support.
+    static let scanHistory = ScanHistoryStore(directory: historyDirectory)
+    private static var historyDirectory: String {
+        if let flowSandbox { return flowSandbox + "/state/History" }
+        if isScreenTour { return NSTemporaryDirectory() + "RoomyTour/History" }
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
+        return support.appendingPathComponent("Roomy/History").path
+    }
     /// The list of files Cloud Backup moved to a cloud folder.
     static let cloudBackupManifest: BackupManifest = flowSandbox.map {
         BackupManifest(fileURL: URL(fileURLWithPath: $0 + "/state/cloud-backup.json"))
     } ?? .standard
     /// The screen tour runs with the same fake tools as the flow test, so it never runs Docker, Xcode or Homebrew.
     static let isScreenTour = CommandLine.arguments.contains("--tour")
+    /// The background check the launch agent starts (`RoomyDisk --background-check`): no window, one check, then quit.
+    static let isBackgroundCheck = CommandLine.arguments.contains("--background-check")
     /// True in the flow test and the screen tour: the developer tools are fakes there.
     static let usesFakeTools = flowSandbox != nil || isScreenTour
     /// Runs Docker, Xcode and Homebrew for Developer Space. The flow test and the tour answer from a made-up setup

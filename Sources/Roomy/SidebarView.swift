@@ -36,15 +36,29 @@ struct SidebarView: View {
                             help: "Clean up old project builds, Docker, Xcode simulators, Homebrew and virtual machines") { model.openDeveloperSpace() }
                     ToolRow(title: "Disk Health", symbol: "stethoscope", gradient: .diskHealth,
                             help: "See what your disks report about their own health") { model.openDiskHealth() }
+                    ToolRow(title: "Space Changes", symbol: "chart.line.uptrend.xyaxis", gradient: .spaceChanges,
+                            help: "See what grew and shrank in this folder since last week") { model.openSpaceChanges() }
                     ToolRow(title: "Space Freed", symbol: "clock.arrow.circlepath", gradient: .history,
                             help: "See how much space RoomyDisk freed, month by month and tool by tool") { model.openHistory() }
 
                     SidebarSection("Disks")
-                    ForEach(model.volumes) { volume in
-                        LocationRow(location: volume, tint: Color(red: 0.52, green: 0.56, blue: 0.64),
-                                    isSelected: isSelected(volume.path), isScanning: isScanning(volume.path),
+                    if let startup = model.drives.startup {
+                        LocationRow(location: Location(drive: startup), tint: Self.driveTint,
+                                    isSelected: isSelected(startup.path), isScanning: isScanning(startup.path),
                                     namespace: selectionSpace) {
-                            choose(volume.path)
+                            choose(startup.path)
+                        }
+                    }
+
+                    if !model.drives.others.isEmpty {
+                        SidebarSection("Drives")
+                        ForEach(model.drives.others) { drive in
+                            LocationRow(location: Location(drive: drive), tint: Self.driveTint,
+                                        isSelected: isSelected(drive.path), isScanning: isScanning(drive.path),
+                                        namespace: selectionSpace) {
+                                choose(drive.path)
+                            }
+                            .transition(.opacity.combined(with: .move(edge: .leading)))
                         }
                     }
 
@@ -85,7 +99,7 @@ struct SidebarView: View {
     }
 
     private func isListed(_ path: String) -> Bool {
-        model.volumes.contains { $0.path == path } || model.folders.contains { $0.path == path }
+        model.drives.all.contains { $0.path == path } || model.folders.contains { $0.path == path }
     }
 
     private func isSelected(_ path: String) -> Bool {
@@ -95,6 +109,9 @@ struct SidebarView: View {
     private func isScanning(_ path: String) -> Bool {
         model.selectedPath == path && (model.state.isScanning || model.isRefreshing)
     }
+
+    /// The grey of the disk and drive tiles.
+    static let driveTint = Color(red: 0.52, green: 0.56, blue: 0.64)
 
     /// A colour for each kind of standard folder, as Finder's sidebar would suggest it.
     static func tint(for symbol: String) -> Color {
@@ -259,6 +276,7 @@ private struct LocationRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 9) {
                     IconTile(symbol: location.symbol, gradient: .tile(tint), size: 22)
+                        .saturation(location.isAnswering ? 1 : 0)
                         .symbolEffect(.pulse, isActive: isScanning && !reduceMotion)
                     Text(location.name)
                         .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
@@ -270,7 +288,12 @@ private struct LocationRow: View {
                             .transition(.opacity)
                     }
                 }
-                if let total = location.total, let available = location.available, total > 0 {
+                if !location.isAnswering {
+                    Text("Not answering")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.secondary)
+                        .padding(.leading, 31)
+                } else if let total = location.total, let available = location.available, total > 0 {
                     let used = Double(total - available) / Double(total)
                     VStack(alignment: .leading, spacing: 3) {
                         SizeBar(fraction: used, color: used > 0.9 ? FileCategory.video.color : FileCategory.folder.color, height: 4)
@@ -297,13 +320,16 @@ private struct LocationRow: View {
                 }
             }
             .contentShape(Rectangle())
+            .opacity(location.isAnswering ? 1 : 0.5)
         }
         .buttonStyle(.plain)
-        .help(location.path)
+        .disabled(!location.isAnswering)
+        .help(location.isAnswering ? location.path : String(localized: "Not answering"))
         .onHover { inside in
             withAnimation(Motion.hover.unless(reduceMotion)) { hovering = inside }
         }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityValue(location.isAnswering ? "" : String(localized: "Not answering"))
     }
 }
 

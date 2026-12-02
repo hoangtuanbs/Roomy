@@ -13,7 +13,9 @@ enum LowSpaceNotifier {
     /// Clicking this one opens Smart Clean.
     nonisolated static let reclaimableIdentifier = "reclaimable"
 
-    static func checkStartupDisk(free: Int64) {
+    /// Posts the low-space notice when the startup disk is below the threshold and none was posted today. Returns once
+    /// the notice is handed to the system, so a process that exits right after (the background check) still sends it.
+    static func checkStartupDisk(free: Int64) async {
         let defaults = AppEnvironment.defaults
         guard defaults.object(forKey: enabledKey) as? Bool ?? true else { return }
         let gigabytes = defaults.object(forKey: thresholdKey) as? Int ?? 10
@@ -21,13 +23,15 @@ enum LowSpaceNotifier {
         let now = Date()
         guard LowSpaceAlert.shouldAlert(free: free, threshold: Int64(gigabytes) * 1_000_000_000,
                                         lastAlert: last, now: now) else { return }
-        Task { await LowSpaceNotifier.post(free: free, at: now) }
+        await post(free: free, at: now)
     }
 
     /// Asks for permission to send notifications when it has not been asked yet.
     /// Returns whether notifications are allowed now.
     @discardableResult
     static func requestPermission() async -> Bool {
+        // The flow test has no permission to ask for; its notices are recorded instead (see Notices).
+        if AppEnvironment.isFlowTest { return true }
         let center = UNUserNotificationCenter.current()
         if await center.notificationSettings().authorizationStatus == .notDetermined {
             _ = try? await center.requestAuthorization(options: [.alert, .sound])
@@ -42,9 +46,8 @@ enum LowSpaceNotifier {
         content.title = String(localized: "Your disk is almost full")
         content.body = String(format: String(localized: "%@ free. Open RoomyDisk to free up space."), ByteFormat.string(free))
         content.sound = .default
-        let request = UNNotificationRequest(identifier: requestIdentifier, content: content, trigger: nil)
         do {
-            try await UNUserNotificationCenter.current().add(request)
+            try await Notices.add(identifier: requestIdentifier, content: content)
             AppEnvironment.defaults.set(date.timeIntervalSince1970, forKey: lastAlertKey)
         } catch {
             // The next check tries again; nothing else to do.
@@ -57,9 +60,8 @@ enum LowSpaceNotifier {
         let content = UNMutableNotificationContent()
         content.title = String(format: String(localized: "RoomyDisk can free %@ of %@"), ByteFormat.string(summary.totalBytes), summary.phrase)
         content.body = String(localized: "Click to see what Smart Clean found. Nothing is removed until you choose.")
-        let request = UNNotificationRequest(identifier: reclaimableIdentifier, content: content, trigger: nil)
         do {
-            try await UNUserNotificationCenter.current().add(request)
+            try await Notices.add(identifier: reclaimableIdentifier, content: content)
             AppEnvironment.defaults.set(date.timeIntervalSince1970, forKey: AutoCheckSettings.lastNoticeKey)
         } catch {
             // The next check tries again.

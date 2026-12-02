@@ -42,17 +42,43 @@ final class DiskOverviewModel {
     var snapshotMountPoint: String? { volumePath.map(DiskSpace.snapshotMountPoint(forVolume:)) }
     var timeMachineSnapshots: [LocalSnapshot] { snapshots.filter(\.isTimeMachine) }
 
-    /// Reads the disk that holds `scanRoot`. Snapshots are listed again only when the disk changes.
+    /// Reads the disk that holds `scanRoot` off the main thread, since a share that does not answer can hold the
+    /// read for a long time. Snapshots are listed again only when the disk changes.
     func refresh(scanRoot: String, scanned: Int64) {
-        let volume = DiskSpace.volumePath(forPath: scanRoot)
-        let changed = volume != volumePath
-        volumePath = volume
-        isWholeDisk = DiskSpace.isWholeDisk(scanRoot: scanRoot, volumePath: volume)
-        space = DiskSpace.read(forPath: scanRoot, scanned: scanned)
-        let url = URL(fileURLWithPath: volume ?? scanRoot)
-        volumeName = (try? url.resourceValues(forKeys: [.volumeNameKey]).volumeName) ?? url.lastPathComponent
-        if changed || snapshotState == .idle { loadSnapshots() }
+        generation += 1
+        let current = generation
+        Task {
+            // Read with a time limit: a share that does not answer must not hold the read, or the window's refresh.
+            let reading = await TimeLimit.run(seconds: 5, stuck: StuckReads.shared,
+                                              volume: VolumeInfo.mountKey(forPath: scanRoot)) { () -> DiskReading in
+                let volume = DiskSpace.volumePath(forPath: scanRoot)
+                let url = URL(fileURLWithPath: volume ?? scanRoot)
+                return DiskReading(
+                    volume: volume,
+                    isWholeDisk: DiskSpace.isWholeDisk(scanRoot: scanRoot, volumePath: volume),
+                    space: DiskSpace.read(forPath: scanRoot, scanned: scanned),
+                    volumeName: (try? url.resourceValues(forKeys: [.volumeNameKey]).volumeName) ?? url.lastPathComponent
+                )
+            }
+            guard current == generation else { return }
+            // No answer: the disk is shown as unknown rather than with the last numbers.
+            let changed = reading?.volume != volumePath
+            volumePath = reading?.volume
+            isWholeDisk = reading?.isWholeDisk ?? false
+            space = reading?.space
+            volumeName = reading?.volumeName ?? (scanRoot as NSString).lastPathComponent
+            if changed || snapshotState == .idle { loadSnapshots() }
+        }
     }
+
+    /// What one read of the disk found, gathered off the main thread.
+    private struct DiskReading: Sendable {
+        let volume: String?
+        let isWholeDisk: Bool
+        let space: DiskSpace?
+        let volumeName: String
+    }
+    private var generation = 0
 
     func loadSnapshots() {
         guard let mount = snapshotMountPoint else { return }
@@ -155,9 +181,9 @@ final class RehearsalReleaser: PurgeableSpaceReleaser, @unchecked Sendable {
     }
 
     func release(mountPoint: String, bytes: Int64) async throws {
-        lock.lock()
-        requests += 1
-        freed = amount
-        lock.unlock()
+        lock.withLock {
+            requests += 1
+            freed = amount
+        }
     }
 }
