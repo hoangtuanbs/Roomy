@@ -1283,3 +1283,21 @@
 "%@ is not answering." = "%@ ne répond pas.";
 "at least +%@" = "au moins +%@";
 "at least −%@" = "au moins −%@";
+
+/* File Info panel and moving a file to the Trash from the lists */
+"Show Map" = "Afficher la carte";
+"Back to the map (Esc)" = "Revenir à la carte (Échap)";
+"File Info" = "Infos du fichier";
+"Size on Disk" = "Taille sur le disque";
+"Actual Size" = "Taille réelle";
+"Created" = "Créé le";
+"Modified" = "Modifié le";
+"Last Opened" = "Dernière ouverture";
+"Path" = "Chemin";
+"Not recorded" = "Non enregistré";
+"This file is no longer on disk." = "Ce fichier n’est plus sur le disque.";
+"Move to Trash?" = "Placer dans la corbeille ?";
+"“%1$@” takes %2$@. It moves to the Trash, where you can still put it back until you empty the Trash." = "« %1$@ » occupe %2$@. Il est placé dans la corbeille, où vous pouvez le remettre tant que vous ne videz pas la corbeille.";
+"%@ can’t be moved to the Trash. %@" = "%@ ne peut pas être placé dans la corbeille. %@";
+"Couldn’t move %@ to the Trash. %@" = "Impossible de placer %@ dans la corbeille. %@";
+"Move this file to the Trash" = "Placer ce fichier dans la corbeille";

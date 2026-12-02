@@ -209,6 +209,16 @@ private struct ResultsView: View {
             }
         }
         .task(id: model.treeVersion) { model.refreshDiskOverview() }
+        .confirmationDialog("Move to Trash?",
+                            isPresented: Binding(get: { model.trashCandidate != nil },
+                                                 set: { if !$0 { model.trashCandidate = nil } }),
+                            titleVisibility: .visible,
+                            presenting: model.trashCandidate) { node in
+            Button("Move to Trash", role: .destructive) { model.moveToTrash(node) }
+            Button("Cancel", role: .cancel) {}
+        } message: { node in
+            Text(verbatim: model.trashMessage(for: node))
+        }
     }
 }
 
@@ -518,14 +528,23 @@ struct DetailColumn: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack {
-                switch model.mapStyle {
-                case .treemap:
-                    TreemapView().transition(.opacity.combined(with: .scale(scale: 0.97)))
-                case .rings:
-                    RingsView().transition(.opacity.combined(with: .scale(scale: 0.97)))
+                if let node = model.infoNode {
+                    // Keyed by the file, so moving to another file crossfades to its info.
+                    FileInfoView(node: node)
+                        .id(node)
+                        .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                } else {
+                    switch model.mapStyle {
+                    case .treemap:
+                        TreemapView().transition(.opacity.combined(with: .scale(scale: 0.97)))
+                    case .rings:
+                        RingsView().transition(.opacity.combined(with: .scale(scale: 0.97)))
+                    }
                 }
             }
             .animation(Motion.smooth.unless(reduceMotion), value: model.mapStyle)
+            .animation(Motion.smooth.unless(reduceMotion), value: model.infoNode)
+            .frame(maxHeight: .infinity)
             .padding([.horizontal, .top], Space.m)
             .padding(.bottom, Space.s)
 
@@ -533,6 +552,8 @@ struct DetailColumn: View {
                 .padding(.horizontal, Space.l)
                 .padding(.bottom, Space.m)
                 .frame(height: 30)
+                .opacity(model.infoNode == nil ? 1 : 0)
+                .motion(Motion.smooth, value: model.infoNode == nil)
         }
         .background(Palette.content)
         .overlay(alignment: .top) {

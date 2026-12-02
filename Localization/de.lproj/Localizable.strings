@@ -1283,3 +1283,21 @@
 "%@ is not answering." = "%@ antwortet nicht.";
 "at least +%@" = "mindestens +%@";
 "at least −%@" = "mindestens −%@";
+
+/* File Info panel and moving a file to the Trash from the lists */
+"Show Map" = "Karte anzeigen";
+"Back to the map (Esc)" = "Zurück zur Karte (Esc)";
+"File Info" = "Dateiinfo";
+"Size on Disk" = "Größe auf dem Datenträger";
+"Actual Size" = "Tatsächliche Größe";
+"Created" = "Erstellt";
+"Modified" = "Geändert";
+"Last Opened" = "Zuletzt geöffnet";
+"Path" = "Pfad";
+"Not recorded" = "Nicht erfasst";
+"This file is no longer on disk." = "Diese Datei ist nicht mehr auf dem Datenträger.";
+"Move to Trash?" = "In den Papierkorb legen?";
+"“%1$@” takes %2$@. It moves to the Trash, where you can still put it back until you empty the Trash." = "„%1$@“ belegt %2$@. Die Datei wird in den Papierkorb gelegt, wo Sie sie wiederherstellen können, bis Sie den Papierkorb leeren.";
+"%@ can’t be moved to the Trash. %@" = "%@ kann nicht in den Papierkorb gelegt werden. %@";
+"Couldn’t move %@ to the Trash. %@" = "%@ konnte nicht in den Papierkorb gelegt werden. %@";
+"Move this file to the Trash" = "Diese Datei in den Papierkorb legen";

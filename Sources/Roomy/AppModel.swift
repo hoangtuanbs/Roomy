@@ -87,12 +87,29 @@ final class AppModel {
     var currentFolder: ScanTree.Index = ScanTree.root
     /// The item chosen in a list, the treemap or the rings. Space shows it in Quick Look.
     var selection: ScanTree.Index? {
-        didSet { if selection != oldValue { updateQuickLook() } }
+        didSet {
+            guard selection != oldValue else { return }
+            mapOverride = nil
+            updateQuickLook()
+        }
+    }
+    /// The file whose info the user closed with Show Map. The map stays until the selection changes.
+    private(set) var mapOverride: ScanTree.Index?
+    /// The selected file whose info the right panel shows, or nil while the map shows.
+    var infoNode: ScanTree.Index? {
+        _ = treeVersion
+        guard let tree, let selection, selection != mapOverride else { return nil }
+        let flags = tree.flags(selection)
+        return FileInfoPanel.showsInfo(kind: tree.kind(selection), removed: flags.contains(.removed)) ? selection : nil
     }
     /// True while the last move went to an enclosing folder, so the map zooms out instead of in.
     private(set) var zoomingOut = false
     var mapStyle: MapStyle = MapStyle(rawValue: AppEnvironment.defaults.string(forKey: "mapStyle") ?? "") ?? .treemap {
-        didSet { AppEnvironment.defaults.set(mapStyle.rawValue, forKey: "mapStyle") }
+        didSet {
+            AppEnvironment.defaults.set(mapStyle.rawValue, forKey: "mapStyle")
+            // Picking a map brings the map back over the file info.
+            if mapStyle != oldValue { mapOverride = selection }
+        }
     }
     var tab: ContentTab = .folders
     var searchText = ""
@@ -109,6 +126,8 @@ final class AppModel {
     var showReview = false
     var lastReport: CleanupReport?
     var isCleaning = false
+    /// The item waiting for the user to confirm that it goes to the Trash.
+    var trashCandidate: ScanTree.Index?
 
     var compressTargets: [ScanTree.Index] = []
     var showCompress = false
@@ -692,6 +711,61 @@ final class AppModel {
         NSPasteboard.general.setString(path(of: node), forType: .string)
     }
 
+    /// Goes back to the map from the file info, until another item is selected.
+    func showMap() {
+        mapOverride = selection
+    }
+
+    // MARK: Moving to the Trash
+
+    /// Asks the user to confirm that an item goes to the Trash. Items the policy blocks are only explained.
+    func requestTrash(_ node: ScanTree.Index) {
+        guard let tree, !isCleaning, !tree.flags(node).contains(.removed) else { return }
+        let verdict = verdict(for: node)
+        if verdict.isBlocked {
+            showTrayNotice(String(format: String(localized: "%@ can’t be moved to the Trash. %@"), tree.name(node), verdict.message ?? ""))
+            return
+        }
+        trashCandidate = node
+    }
+
+    /// The sentence under the confirmation: the name, its size, and any warning about it.
+    func trashMessage(for node: ScanTree.Index) -> String {
+        guard let tree else { return "" }
+        var text = String(format: String(localized: "“%1$@” takes %2$@. It moves to the Trash, where you can still put it back until you empty the Trash."),
+                          tree.name(node), tree.size(node).bytes)
+        for warning in warnings(for: node) {
+            text += "\n" + warning
+        }
+        return text
+    }
+
+    /// Moves one item to the Trash through the same cleanup the tray uses, and drops it from the scan. The tray keeps
+    /// its other items. Failures are noted in the tray.
+    func moveToTrash(_ node: ScanTree.Index) {
+        trashCandidate = nil
+        guard let tree, !isCleaning, !tree.flags(node).contains(.removed), !verdict(for: node).isBlocked else { return }
+        isCleaning = true
+        let path = tree.path(of: node)
+        let bytes = tree.size(node)
+        let name = tree.name(node)
+        let policy = self.policy
+
+        Task.detached {
+            let service = CleanupService(policy: policy, history: AppEnvironment.history, tool: .review)
+            let report = service.execute(service.plan(paths: [path], sizeOf: { _ in bytes }))
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.finishCleanup(report, clearsBasket: false)
+                if let failure = report.failed.first {
+                    self.showTrayNotice(String(format: String(localized: "Couldn’t move %@ to the Trash. %@"), name, failure.error ?? ""))
+                } else {
+                    self.showTrayNotice(Plural.movedToTrash(1))
+                }
+            }
+        }
+    }
+
     // MARK: Quick Look
 
     /// The items the arrow keys move through: the list on screen when it holds the selection, otherwise its siblings.
@@ -855,14 +929,20 @@ final class AppModel {
         }
     }
 
-    private func finishCleanup(_ report: CleanupReport) {
+    /// Drops the moved items from the scan. A full clean empties the tray and shows its result; a single item leaves
+    /// the rest of the tray as it was.
+    private func finishCleanup(_ report: CleanupReport, clearsBasket: Bool = true) {
         if let tree {
             for result in report.succeeded {
                 if let node = tree.index(ofPath: result.path) { tree.detach(node) }
             }
         }
-        basket = []
-        lastReport = report
+        if clearsBasket {
+            basket = []
+            lastReport = report
+        } else if let tree {
+            basket = basket.filter { !tree.flags($0).contains(.removed) }
+        }
         isCleaning = false
         if let selection, tree?.flags(selection).contains(.removed) == true { self.selection = nil }
         biggestFiles = tree?.largestFiles(limit: 500) ?? []

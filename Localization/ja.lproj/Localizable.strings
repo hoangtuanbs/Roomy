@@ -1283,3 +1283,21 @@
 "%@ is not answering." = "%@ が応答していません。";
 "at least +%@" = "少なくとも +%@";
 "at least −%@" = "少なくとも −%@";
+
+/* File Info panel and moving a file to the Trash from the lists */
+"Show Map" = "マップを表示";
+"Back to the map (Esc)" = "マップに戻る (Esc)";
+"File Info" = "ファイル情報";
+"Size on Disk" = "ディスク上のサイズ";
+"Actual Size" = "実際のサイズ";
+"Created" = "作成日";
+"Modified" = "変更日";
+"Last Opened" = "最後に開いた日";
+"Path" = "パス";
+"Not recorded" = "記録なし";
+"This file is no longer on disk." = "このファイルはディスクにありません。";
+"Move to Trash?" = "ゴミ箱に入れますか？";
+"“%1$@” takes %2$@. It moves to the Trash, where you can still put it back until you empty the Trash." = "“%1$@”は%2$@を使用しています。ゴミ箱に移動され、ゴミ箱を空にするまで元に戻せます。";
+"%@ can’t be moved to the Trash. %@" = "%@をゴミ箱に入れることはできません。%@";
+"Couldn’t move %@ to the Trash. %@" = "%@をゴミ箱に入れられませんでした。%@";
+"Move this file to the Trash" = "このファイルをゴミ箱に入れる";
