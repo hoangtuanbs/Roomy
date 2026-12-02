@@ -127,7 +127,13 @@ public struct FolderLimitRule: Codable, Identifiable, Equatable, Sendable {
         let folder = DiskScanner.standardize(rawFolder)
         // The standard folders of the home folder are fine: only what is inside them is moved.
         if case .blocked(let reason) = policy.folderVerdict(for: folder) { return reason }
-        if folder.lowercased() == (policy.homePath + "/Library").lowercased() {
+        // The home folder and its Library, written as given or with links resolved (/var and /private/var are one place).
+        let spellings = [folder, SafetyPolicy.realPath(folder) ?? folder].map { $0.lowercased() }
+        let homes = [policy.homePath, policy.resolvedHomePath].map { $0.lowercased() }
+        if spellings.contains(where: { homes.contains($0) }) {
+            return String(localized: "This is your home folder.")
+        }
+        if spellings.contains(where: { spelling in homes.contains { spelling == $0 + "/library" } }) {
             return String(localized: "This is your Library folder. Apps keep their settings and data here, so it cannot have a limit. Choose a folder inside it instead.")
         }
         guard let entry = DirectoryReader.entry(atPath: folder) else {
