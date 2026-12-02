@@ -164,6 +164,14 @@ A macOS app that shows what is using space on your disk and helps you free it up
   their health; they show **Unknown**. The menu bar popover shows a dot in the health's colour next to each disk.
   RoomyDisk reads the disks every 6 hours while it runs, and sends one notification if a disk turns **Failing**;
   clicking it opens Disk Health.
+- **Folder Limits** (below Cloud Backup in the sidebar, or ⇧⌘M, "Folder Limits…") keeps a folder such as Downloads or a
+  recordings folder under a size you choose. Give the folder a limit in MB or GB, then pick what to clean first: the
+  oldest or largest top-level items, or the oldest or largest files. Items newer than a number of days can be kept, and
+  "clean down to" leaves headroom under the limit. Over the limit, the sheet shows what would move to the Trash and how
+  much it frees, and nothing moves until you confirm. With **Clean automatically** on, RoomyDisk moves the planned items
+  to the Trash in the background and tells you what moved; without it, it sends one notice per time a folder goes over.
+  Every item is checked again just before it moves, symlinks are never followed out of the folder, and nothing is
+  deleted for good: **Put Back** restores anything that was moved.
 - **Space Freed** (below Disk Health in the sidebar, or ⇧⌘T, "Space Freed History…") shows what RoomyDisk has freed
   from the cleanup history it keeps (`~/Library/Application Support/Roomy/cleanup-history.jsonl`): the total, a bar for
   each of the last 12 months, and every clean by date or by tool (Smart Clean, Duplicates, Uninstaller, Space Hunters,
