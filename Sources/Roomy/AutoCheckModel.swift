@@ -112,6 +112,8 @@ final class AutoCheckModel {
     func check() {
         guard !isChecking, phase != .cleaning else { return }
         isChecking = true
+        // Folder limits are looked at on the same schedule as the junk.
+        Task { await FolderLimitWatch.check() }
         let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
         let finder = JunkFinder(homePath: AppEnvironment.home, skippedCacheNames: running)
         checkTask = Task.detached(priority: .background) {

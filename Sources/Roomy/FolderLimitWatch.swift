@@ -1,0 +1,92 @@
+import Foundation
+import RoomyCore
+import UserNotifications
+
+/// The background side of Folder Limits. Each check (the background check, and the automatic check while RoomyDisk
+/// runs) plans every rule. A folder over its limit gets one notice until it goes back under. A rule with "clean
+/// automatically" moves its planned items to the Trash and then says what moved. Nothing else is touched.
+@MainActor
+enum FolderLimitWatch {
+    /// Notice identifiers start with this, followed by the rule's id.
+    nonisolated static let identifierPrefix = "folderLimit:"
+    /// The ids of the rules told about while they stay over their limit.
+    static let notifiedKey = "folderLimitsNotified"
+
+    private static var notified: Set<UUID> {
+        get {
+            Set((AppEnvironment.defaults.stringArray(forKey: notifiedKey) ?? []).compactMap(UUID.init(uuidString:)))
+        }
+        set {
+            AppEnvironment.defaults.set(newValue.map(\.uuidString).sorted(), forKey: notifiedKey)
+        }
+    }
+
+    /// Checks every saved rule once, and does what each one asks for.
+    static func check(now: Date = Date()) async {
+        let store = AppEnvironment.folderLimitStore
+        let rules = store.load()
+        guard !rules.isEmpty else { return }
+        let policy = AppEnvironment.policy
+        var told = notified
+        for rule in rules {
+            let planner = FolderLimitPlanner(policy: policy, now: now)
+            let planned: FolderLimitPlan? = await Task.detached(priority: .utility) { try? planner.plan(for: rule) }.value
+            guard let plan = planned else {
+                // A folder that is gone (or cannot have a limit now) is not over anything.
+                told = FolderLimitAlerts.notifiedAfter(told, id: rule.id, action: .none)
+                continue
+            }
+            var action = FolderLimitAlerts.action(enabled: rule.enabled, overBy: plan.overBy, autoClean: rule.autoClean,
+                                                  wasNotified: told.contains(rule.id))
+            // Nothing to move but still over: say so, the same as a rule without auto clean.
+            if action == .clean, plan.picked.isEmpty {
+                action = told.contains(rule.id) ? .quiet : .notify
+            }
+            switch action {
+            case .none, .quiet:
+                break
+            case .notify:
+                await postOver(rule, plan)
+            case .clean:
+                let cleaner = FolderLimitCleaner(policy: policy, trasher: SystemTrasher(), history: AppEnvironment.history, now: now)
+                let report = await Task.detached(priority: .utility) { cleaner.clean(plan) }.value
+                await postCleaned(rule, plan: plan, report: report)
+            }
+            told = FolderLimitAlerts.notifiedAfter(told, id: rule.id, action: action)
+        }
+        notified = told
+    }
+
+    /// "Downloads is 3.2 GB over its 20 GB limit", once, until the folder is back under.
+    private static func postOver(_ rule: FolderLimitRule, _ plan: FolderLimitPlan) async {
+        guard await LowSpaceNotifier.requestPermission() else { return }
+        let content = UNMutableNotificationContent()
+        content.title = String(format: String(localized: "%@ is %@ over its %@ limit"), folderName(rule),
+                               ByteFormat.string(plan.overBy), ByteFormat.string(rule.limitBytes))
+        content.body = String(localized: "Click to see what would move to the Trash. Nothing moves until you choose.")
+        content.sound = .default
+        try? await Notices.add(identifier: identifierPrefix + rule.id.uuidString, content: content)
+    }
+
+    /// What an automatic clean moved, and how much space that freed.
+    private static func postCleaned(_ rule: FolderLimitRule, plan: FolderLimitPlan, report: CleanupReport) async {
+        guard await LowSpaceNotifier.requestPermission() else { return }
+        let content = UNMutableNotificationContent()
+        let moved = report.succeeded.count
+        content.title = String(format: String(localized: "RoomyDisk cleaned %@"), folderName(rule))
+        var body = String(format: String(localized: "Moved %lld %@ (%@) to the Trash to get under its %@ limit. Put Back in the Trash restores them."),
+                          moved, Plural.word(moved, "item", "items"), ByteFormat.string(report.freedBytes),
+                          ByteFormat.string(rule.limitBytes))
+        if plan.shortfall > 0 {
+            body += " " + String(format: String(localized: "Still %@ over: the items allowed were not enough."),
+                                 ByteFormat.string(plan.shortfall))
+        }
+        content.body = body
+        content.sound = .default
+        try? await Notices.add(identifier: identifierPrefix + rule.id.uuidString, content: content)
+    }
+
+    private static func folderName(_ rule: FolderLimitRule) -> String {
+        (rule.folderPath as NSString).lastPathComponent
+    }
+}

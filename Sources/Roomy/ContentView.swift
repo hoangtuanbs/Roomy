@@ -55,6 +55,9 @@ struct ContentView: View {
         .sheet(isPresented: $model.showCloudBackup) {
             CloudBackupView().environment(model)
         }
+        .sheet(isPresented: $model.showFolderLimits) {
+            FolderLimitsView().environment(model)
+        }
         .sheet(isPresented: $model.showDeveloperSpace) {
             DeveloperSpaceView().environment(model)
         }

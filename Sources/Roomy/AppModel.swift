@@ -138,6 +138,9 @@ final class AppModel {
     var showCloudSpace = false
     let cloudBackup = CloudBackupModel()
     var showCloudBackup = false
+    /// Folders kept under a size limit, and the plan for each.
+    let folderLimits = FolderLimitsModel()
+    var showFolderLimits = false
     let developerSpace = DeveloperSpaceModel()
     var showDeveloperSpace = false
     /// What each disk reports about its own health, shown in Disk Health and as dots in the menu bar.
@@ -730,7 +733,8 @@ final class AppModel {
 
     private var anySheetOpen: Bool {
         showReview || showCompress || showSmartClean || showDuplicates || showUninstaller || showSpaceHunters
-            || showCloudSpace || showCloudBackup || showDeveloperSpace || showDiskHealth || showHistory || showSpaceChanges
+            || showCloudSpace || showCloudBackup || showFolderLimits || showDeveloperSpace || showDiskHealth || showHistory
+            || showSpaceChanges
             || showExplain || showOnboarding
             || showWhatsNew
     }
@@ -965,6 +969,12 @@ final class AppModel {
     func openCloudBackup() {
         showCloudBackup = true
         if !cloudBackup.isBusy { cloudBackup.find() }
+    }
+
+    /// Opens Folder Limits and measures and plans every rule again, unless a look or a clean is running.
+    func openFolderLimits() {
+        showFolderLimits = true
+        if !folderLimits.isBusy { folderLimits.refreshAll() }
     }
 
     /// Opens Developer Space and looks at every section again, unless a look or a clean is running. The projects are

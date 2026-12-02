@@ -60,6 +60,14 @@ enum AppEnvironment {
     static let cloudBackupManifest: BackupManifest = flowSandbox.map {
         BackupManifest(fileURL: URL(fileURLWithPath: $0 + "/state/cloud-backup.json"))
     } ?? .standard
+    /// The folder limits. The flow test and the screen tour keep them away from the real settings.
+    static let folderLimitStore: FolderLimitStore = {
+        if let flowSandbox { return FolderLimitStore(fileURL: URL(fileURLWithPath: flowSandbox + "/state/folder-limits.json")) }
+        if isScreenTour {
+            return FolderLimitStore(fileURL: URL(fileURLWithPath: NSTemporaryDirectory() + "RoomyTour/folder-limits.json"))
+        }
+        return .standard
+    }()
     /// The screen tour runs with the same fake tools as the flow test, so it never runs Docker, Xcode or Homebrew.
     static let isScreenTour = CommandLine.arguments.contains("--tour")
     /// The background check the launch agent starts (`RoomyDisk --background-check`): no window, one check, then quit.

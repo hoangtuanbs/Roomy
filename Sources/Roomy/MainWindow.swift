@@ -9,6 +9,8 @@ enum MainWindow {
     /// Where a click on a RoomyDisk notification leads.
     enum Route: Sendable, Equatable {
         case main, smartClean, diskHealth
+        /// Folder Limits, from a notice about a folder over its limit.
+        case folderLimits
         /// The Uninstaller with this app chosen, from the Finder service.
         case uninstall(String)
         /// Space Changes, with the watched folder at this path selected.
@@ -24,6 +26,7 @@ enum MainWindow {
         case .main: break
         case .smartClean: model?.openSmartClean()
         case .diskHealth: model?.openDiskHealth()
+        case .folderLimits: model?.openFolderLimits()
         case .uninstall(let path): model?.openUninstaller(choosing: path)
         case .watchedFolder(let path): model?.openWatchedFolder(path)
         }
