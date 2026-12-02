@@ -167,11 +167,15 @@ A macOS app that shows what is using space on your disk and helps you free it up
 - **Folder Limits** (below Cloud Backup in the sidebar, or ⇧⌘M, "Folder Limits…") keeps a folder such as Downloads or a
   recordings folder under a size you choose. Give the folder a limit in MB or GB, then pick what to clean first: the
   oldest or largest top-level items, or the oldest or largest files. Items newer than a number of days can be kept, and
-  "clean down to" leaves headroom under the limit. Over the limit, the sheet shows what would move to the Trash and how
-  much it frees, and nothing moves until you confirm. With **Clean automatically** on, RoomyDisk moves the planned items
-  to the Trash in the background and tells you what moved; without it, it sends one notice per time a folder goes over.
-  Every item is checked again just before it moves, symlinks are never followed out of the folder, and nothing is
-  deleted for good: **Put Back** restores anything that was moved.
+  "clean down to" leaves headroom under the limit. Over the limit, the sheet shows what would happen and how much it
+  frees, and nothing changes until you confirm. Each rule picks its action: **Move to the Trash** (the default, where
+  **Put Back** restores anything), **Delete right away** (frees the space at once and cannot be put back; the sheet and
+  the automatic clean ask first), or **Compress**, which zips each item next to itself, checks the archive, then moves
+  the original to the Trash, or deletes it when you choose "Delete the original after compressing". Compressing skips
+  files that are already compressed, such as archives, images, video and PDFs, and plans by an estimate of what it
+  saves. With **Clean automatically** on, RoomyDisk does the action in the background and tells you what changed;
+  without it, it sends one notice per time a folder goes over. Every item is checked again just before it changes,
+  and symlinks are never followed out of the folder.
 - **Space Freed** (below Disk Health in the sidebar, or ⇧⌘T, "Space Freed History…") shows what RoomyDisk has freed
   from the cleanup history it keeps (`~/Library/Application Support/Roomy/cleanup-history.jsonl`): the total, a bar for
   each of the last 12 months, and every clean by date or by tool (Smart Clean, Duplicates, Uninstaller, Space Hunters,
