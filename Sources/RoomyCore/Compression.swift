@@ -39,10 +39,13 @@ public struct CompressionService: Sendable {
     /// A path next to the original that does not exist yet: `Name.zip`, `Name 2.zip`, …
     public static func archivePath(for rawPath: String) -> String {
         let path = DiskScanner.standardize(rawPath)
-        let fm = FileManager.default
+        // Checked without following links: a dangling link named like the archive must not be written through.
+        func taken(_ candidate: String) -> Bool {
+            (try? FileManager.default.attributesOfItem(atPath: candidate)) != nil
+        }
         var candidate = path + ".zip"
         var n = 2
-        while fm.fileExists(atPath: candidate) {
+        while taken(candidate) {
             candidate = path + " \(n).zip"
             n += 1
         }
@@ -69,7 +72,10 @@ public struct CompressionService: Sendable {
 
     /// Zips the item next to itself, checks the archive, then removes the original as `removal` says. The original is
     /// only touched after the archive has been verified and saves enough space. Nothing is written to the history.
-    public func compress(path rawPath: String, originalBytes: Int64, removing removal: OriginalRemoval) async -> CompressionResult {
+    /// `unchanged`, when given, is asked once the archive is checked: false means the item changed while it was being
+    /// zipped (the archive may miss what was added), so the archive is removed and the original kept.
+    public func compress(path rawPath: String, originalBytes: Int64, removing removal: OriginalRemoval,
+                         unchanged: (@Sendable () -> Bool)? = nil) async -> CompressionResult {
         let path = DiskScanner.standardize(rawPath)
         func failure(_ message: String, archive: String? = nil, archiveBytes: Int64 = 0) -> CompressionResult {
             CompressionResult(sourcePath: path, archivePath: archive, originalBytes: originalBytes,
@@ -109,11 +115,22 @@ public struct CompressionService: Sendable {
             return failure(String(format: String(localized: "%@ The original was not changed."), error.localizedDescription))
         }
 
-        let archiveBytes = DirectoryReader.entry(atPath: archive)?.allocated ?? 0
+        // The archive must be a real, non-empty file before the original is touched; a missing one must never read as
+        // "0 bytes, a big saving".
+        guard let archiveEntry = DirectoryReader.entry(atPath: archive), archiveEntry.kind == .file,
+              archiveEntry.length > 0 else {
+            discardArchive()
+            return failure(String(localized: "The archive did not pass its check, so it was removed. The original was not changed."))
+        }
+        let archiveBytes = archiveEntry.allocated
         if Double(archiveBytes) > Double(originalBytes) * (1 - minimumSaving) {
             discardArchive()
             let percent = Int((minimumSaving * 100).rounded())
             return failure(String(format: String(localized: "Compressing would save less than %lld%%, so RoomyDisk kept the original and removed the archive."), percent))
+        }
+        if let unchanged, !unchanged() {
+            discardArchive()
+            return failure(String(localized: "The item changed while it was being compressed, so the archive was removed. The original was not changed."))
         }
 
         do {

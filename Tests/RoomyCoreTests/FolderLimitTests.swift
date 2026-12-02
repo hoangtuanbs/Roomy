@@ -602,6 +602,36 @@ final class FolderLimitTests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: folder + "/other.bin"))
     }
 
+    /// A folder holding something the size leaves out (here a folder that cannot be read; cloud-only files and other
+    /// volumes count the same) is only ever trashed: deleting or zipping it would reach past what was measured.
+    func testFoldersWithContentLeftOutAreOnlyTrashed() async throws {
+        try file("Project/a.bin", modified: date(2019, 1, 1))
+        try file("Project/Locked/b.bin", bytes: 1_000, modified: date(2019, 1, 1))
+        try file("later.bin", modified: date(2024, 1, 1))
+        let locked = folder + "/Project/Locked"
+        try fm.setAttributes([.modificationDate: date(2019, 1, 1)], ofItemAtPath: locked)
+        try fm.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked)
+        defer { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked) }
+        let limit = try total() - mib / 2
+        func plan(_ action: FolderLimitAction) throws -> FolderLimitPlan {
+            try planner.plan(for: FolderLimitRule(folderPath: folder, limitBytes: limit, strategy: .oldestTopLevelFirst,
+                                                  action: action, compressThenDeleteOriginal: true))
+        }
+
+        XCTAssertEqual(picked(try plan(.trash)), ["Project"])
+        XCTAssertEqual(picked(try plan(.deletePermanently)), ["later.bin"])
+        XCTAssertEqual(picked(try plan(.compress)), ["later.bin"])
+
+        // A delete planned while the folder could be read is refused at the recheck once it cannot.
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked)
+        let readable = try plan(.deletePermanently)
+        XCTAssertEqual(picked(readable), ["Project"])
+        try fm.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked)
+        let report = await cleaner(TestTrasher(folder: base + "/trash")).clean(readable)
+        XCTAssertEqual(report.succeeded.count, 0)
+        XCTAssertTrue(fm.fileExists(atPath: folder + "/Project/a.bin"), "Nothing in the folder was deleted")
+    }
+
     func testRuleActionDecodesAndOldRulesMeanTrash() throws {
         let decoder = JSONDecoder()
         let old = try decoder.decode(FolderLimitRule.self, from: Data(#"{"folderPath":"/Users/someone/Movies","limitBytes":5}"#.utf8))

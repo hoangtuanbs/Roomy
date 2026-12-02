@@ -225,6 +225,10 @@ public struct FolderLimitCandidate: Sendable, Equatable, Identifiable {
     /// True for a symbolic link, which is counted and moved as the link itself.
     public let isLink: Bool
     public let verdict: SafetyVerdict
+    /// True when a folder holds something the size leaves out: cloud-only files, another volume mounted inside, or a
+    /// folder that cannot be read. Deleting or zipping such a folder would reach past what was measured (deleting
+    /// cloud files for good, downloading them, or walking into the other volume), so only the Trash takes it.
+    public var hasContentLeftOut: Bool = false
 }
 
 /// What cleaning a folder would move, and why it stops where it does. Nothing has moved when a plan is made.

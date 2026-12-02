@@ -1417,3 +1417,9 @@
 "Still over the limit by %@." = "仍超出限制 %@。";
 "Not done: %@. %@" = "未完成：%1$@。%2$@";
 "%lld left alone: already compressed." = "%lld 项已保留：已压缩过。";
+"This folder holds cloud-only files or another disk, so it can only be moved to the Trash." = "此文件夹包含仅存于云端的文件或另一个磁盘，因此只能移到废纸篓。";
+"The item changed while it was being compressed, so the archive was removed. The original was not changed." = "压缩期间该项目发生了变化，因此已移除归档。原始项目未被更改。";
+"Strategy: %@" = "策略：%@";
+"%lld items, %@, would go to the Trash." = "%1$lld 个项目（%2$@）将移到废纸篓。";
+"Moved %lld of %lld to the Trash, freeing %@. Use Put Back in Finder to restore anything." = "已将 %2$lld 个中的 %1$lld 个移到废纸篓，释放 %3$@。可在访达中使用“放回原处”恢复。";
+"Dry run: nothing was moved. Run again with --apply to move these to the Trash." = "试运行：没有移动任何内容。加上 --apply 再次运行即可将这些项目移到废纸篓。";

@@ -1417,3 +1417,9 @@
 "Still over the limit by %@." = "Immer noch über dem Limit um %@.";
 "Not done: %@. %@" = "Nicht erledigt: %1$@. %2$@";
 "%lld left alone: already compressed." = "%lld ausgelassen: bereits komprimiert.";
+"This folder holds cloud-only files or another disk, so it can only be moved to the Trash." = "Dieser Ordner enthält reine Cloud-Dateien oder ein anderes Laufwerk und kann daher nur in den Papierkorb gelegt werden.";
+"The item changed while it was being compressed, so the archive was removed. The original was not changed." = "Das Objekt hat sich beim Komprimieren geändert, daher wurde das Archiv entfernt. Das Original wurde nicht verändert.";
+"Strategy: %@" = "Strategie: %@";
+"%lld items, %@, would go to the Trash." = "%1$lld Objekte, %2$@, würden in den Papierkorb gelegt.";
+"Moved %lld of %lld to the Trash, freeing %@. Use Put Back in Finder to restore anything." = "%1$lld von %2$lld in den Papierkorb gelegt, %3$@ frei. Mit „Zurücklegen“ im Finder lässt sich alles wiederherstellen.";
+"Dry run: nothing was moved. Run again with --apply to move these to the Trash." = "Testlauf: Es wurde nichts verschoben. Starte den Befehl mit --apply erneut, um diese in den Papierkorb zu legen.";

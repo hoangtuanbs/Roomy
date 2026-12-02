@@ -1417,3 +1417,9 @@
 "Still over the limit by %@." = "Vẫn vượt giới hạn %@.";
 "Not done: %@. %@" = "Chưa xử lý: %1$@. %2$@";
 "%lld left alone: already compressed." = "%lld mục để nguyên: đã được nén.";
+"This folder holds cloud-only files or another disk, so it can only be moved to the Trash." = "Thư mục này chứa tệp chỉ có trên đám mây hoặc một ổ đĩa khác, nên chỉ có thể chuyển vào Thùng rác.";
+"The item changed while it was being compressed, so the archive was removed. The original was not changed." = "Mục đã thay đổi trong khi nén, nên bản lưu trữ đã bị xoá. Bản gốc không bị thay đổi.";
+"Strategy: %@" = "Chiến lược: %@";
+"%lld items, %@, would go to the Trash." = "%1$lld mục, %2$@, sẽ được chuyển vào Thùng rác.";
+"Moved %lld of %lld to the Trash, freeing %@. Use Put Back in Finder to restore anything." = "Đã chuyển %1$lld trên %2$lld mục vào Thùng rác, giải phóng %3$@. Dùng Đặt lại trong Finder để khôi phục.";
+"Dry run: nothing was moved. Run again with --apply to move these to the Trash." = "Chạy thử: chưa chuyển gì. Chạy lại với --apply để chuyển các mục này vào Thùng rác.";

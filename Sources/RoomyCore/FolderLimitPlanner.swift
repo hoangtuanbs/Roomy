@@ -16,6 +16,9 @@ struct FolderNode: Sendable {
     let verdict: SafetyVerdict
     /// The items inside a folder. Empty for files, links and packages.
     let children: [FolderNode]
+    /// True when something inside was left out of `bytes`: cloud-only content, another volume, or a folder that
+    /// could not be read. See `FolderLimitCandidate.hasContentLeftOut`.
+    var hasContentLeftOut = false
 }
 
 /// Walks folders the way the scanner does: links are never followed and counted as links, hard links and APFS
@@ -36,6 +39,13 @@ struct FolderWalker: Sendable {
     /// The items directly inside `folder`, in name order, each with what is inside it. Nil when the folder cannot
     /// be read.
     func items(in folder: String, rootDevice: UInt64, counter: inout SpaceCounter) -> [FolderNode]? {
+        var leftOut = false
+        return items(in: folder, rootDevice: rootDevice, counter: &counter, leftOut: &leftOut)
+    }
+
+    /// As above; `leftOut` turns true when an entry was left out (cloud-only or on another volume).
+    private func items(in folder: String, rootDevice: UInt64, counter: inout SpaceCounter,
+                       leftOut: inout Bool) -> [FolderNode]? {
         guard let entries = DirectoryReader.list(path: folder, clones: true) else { return nil }
         let inCloud = CloudPlaceholder.isInCloudFolder(folder)
         var nodes: [FolderNode] = []
@@ -43,6 +53,8 @@ struct FolderWalker: Sendable {
             let path = DiskScanner.join(folder, entry.name)
             if let node = node(for: entry, at: path, rootDevice: rootDevice, inCloudFolder: inCloud, counter: &counter) {
                 nodes.append(node)
+            } else {
+                leftOut = true
             }
         }
         return nodes
@@ -79,12 +91,15 @@ struct FolderWalker: Sendable {
 
         // Packages are looked inside, so their size and any blocked content count, but they are kept as one item.
         let isPackage = PackageTypes.isPackage(name: entry.name)
-        let inside = items(in: path, rootDevice: rootDevice, counter: &counter) ?? []
+        var leftOut = false
+        let listed = items(in: path, rootDevice: rootDevice, counter: &counter, leftOut: &leftOut)
+        let inside = listed ?? []
+        if listed == nil || inside.contains(where: \.hasContentLeftOut) { leftOut = true }
         let total = inside.reduce(bytes) { $0 + $1.bytes }
         let newest = inside.map(\.date).max() ?? date(for: entry, at: path)
         let combined = inside.reduce(verdict) { SafetyPolicy.stricter($0, $1.verdict) }
         return FolderNode(path: path, kind: isPackage ? .package : .folder, bytes: total, date: newest,
-                          verdict: combined, children: isPackage ? [] : inside)
+                          verdict: combined, children: isPackage ? [] : inside, hasContentLeftOut: leftOut)
     }
 
     /// The date of one item on the rule's basis. Where macOS does not know the asked-for date, the modification date
@@ -162,6 +177,9 @@ public struct FolderLimitPlanner: Sendable {
                 skippedBlocked += 1
                 continue
             }
+            // Deleting or zipping a folder with cloud-only files or another volume inside would reach past what was
+            // measured: cloud files deleted for good or downloaded, or the other volume walked. Only the Trash takes it.
+            if rule.action != .trash, candidate.hasContentLeftOut { continue }
             if let cutoff, candidate.date > cutoff {
                 skippedProtected += 1
                 continue
@@ -212,7 +230,8 @@ public struct FolderLimitPlanner: Sendable {
         }
         return nodes.map { node in
             FolderLimitCandidate(path: node.path, bytes: node.bytes, date: node.date,
-                                 isDirectory: node.kind == .folder, isLink: node.kind == .link, verdict: node.verdict)
+                                 isDirectory: node.kind == .folder, isLink: node.kind == .link, verdict: node.verdict,
+                                 hasContentLeftOut: node.hasContentLeftOut)
         }
     }
 
@@ -304,7 +323,16 @@ public struct FolderLimitCleaner: Sendable {
             }
         case .compress:
             let removal: CompressionService.OriginalRemoval = rule.compressThenDeleteOriginal ? .delete : .trash
-            let outcome = await compression.compress(path: item.path, originalBytes: item.bytes, removing: removal)
+            // Anything written into the item while it is zipped would not be in the archive, so the original is only
+            // removed when it is exactly as it was before zipping started.
+            let walker = FolderWalker(policy: policy, basis: .modified)
+            let before = walker.node(at: item.path)
+            let path = item.path
+            let outcome = await compression.compress(path: path, originalBytes: item.bytes, removing: removal) {
+                guard let before, let after = walker.node(at: path) else { return false }
+                return after.bytes == before.bytes && after.date == before.date
+                    && !after.hasContentLeftOut && !after.verdict.isBlocked
+            }
             return CleanupResult(path: item.path, bytes: outcome.savedBytes, trashedTo: outcome.trashedTo, error: outcome.error)
         }
     }
@@ -334,10 +362,17 @@ public struct FolderLimitCleaner: Sendable {
         guard (entry.kind == .symlink) == item.isLink, isPlainFolder == item.isDirectory else {
             return String(localized: "The item changed since it was planned.")
         }
+        // A disk mounted where the item was is not part of the folder.
+        if let folderEntry = DirectoryReader.entry(atPath: realFolder), folderEntry.device != entry.device {
+            return String(localized: "The item changed since it was planned.")
+        }
         guard let current = walker.node(at: item.path) else {
             return String(localized: "The item is no longer there.")
         }
         if case .blocked(let reason) = current.verdict { return reason }
+        if rule.action != .trash, current.hasContentLeftOut {
+            return String(localized: "This folder holds cloud-only files or another disk, so it can only be moved to the Trash.")
+        }
         if onlyAllowed, current.verdict != .allowed {
             return String(localized: "This needs a review before it moves, so it was not cleaned automatically.")
         }

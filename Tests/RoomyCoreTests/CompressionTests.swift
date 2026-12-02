@@ -266,6 +266,70 @@ final class CompressionTests: XCTestCase {
         XCTAssertEqual(zips(in: home + "/Logs"), [])
     }
 
+    // MARK: Deleting the original
+
+    /// Tools that "succeed" without writing an archive must never let the original be deleted: a missing archive is
+    /// not a 0-byte archive with a big saving.
+    func testDeleteKeepsTheOriginalWhenNoArchiveWasWritten() async throws {
+        let path = try file("Logs/server.log", data: zeros(500_000))
+        let trash = FolderBin(folder: bin)
+        var zipper = service(trash)
+        zipper.zipTool = "/usr/bin/true"
+        zipper.checkTool = "/usr/bin/true"
+
+        let result = await zipper.compress(path: path, originalBytes: size(path), removing: .delete)
+
+        XCTAssertFalse(result.succeeded)
+        XCTAssertTrue(fm.fileExists(atPath: path), "The original is kept when there is no archive")
+        XCTAssertTrue(trash.called.isEmpty)
+    }
+
+    func testDeleteKeepsTheOriginalWhenTheCheckFails() async throws {
+        let path = try file("Logs/server.log", data: zeros(500_000))
+        var zipper = service(FolderBin(folder: bin))
+        zipper.checkTool = "/usr/bin/false"
+
+        let result = await zipper.compress(path: path, originalBytes: size(path), removing: .delete)
+
+        XCTAssertFalse(result.succeeded)
+        XCTAssertTrue(fm.fileExists(atPath: path))
+        XCTAssertEqual(zips(in: home + "/Logs"), [])
+    }
+
+    /// When the item changed while it was zipped, the archive may miss the change: it is removed and the original kept.
+    func testAnItemChangedWhileZippingIsKept() async throws {
+        let path = try file("Logs/server.log", data: zeros(500_000))
+
+        let result = await service(FolderBin(folder: bin)).compress(path: path, originalBytes: size(path),
+                                                                     removing: .delete, unchanged: { false })
+
+        XCTAssertFalse(result.succeeded)
+        XCTAssertTrue(fm.fileExists(atPath: path))
+        XCTAssertEqual(zips(in: home + "/Logs"), [], "The archive that may miss the change is removed")
+    }
+
+    func testDeleteRemovesTheOriginalOnlyAfterAGoodArchive() async throws {
+        let path = try file("Logs/server.log", data: zeros(500_000))
+        let trash = FolderBin(folder: bin)
+
+        let result = await service(trash).compress(path: path, originalBytes: size(path), removing: .delete)
+
+        XCTAssertTrue(result.succeeded, result.error ?? "")
+        XCTAssertNil(result.trashedTo)
+        XCTAssertTrue(trash.called.isEmpty)
+        XCTAssertFalse(fm.fileExists(atPath: path))
+        XCTAssertEqual(try runTool("/usr/bin/unzip", ["-tqq", path + ".zip"]).status, 0)
+    }
+
+    /// A dangling link with the archive's name is a taken name: the archive is never written through it.
+    func testArchiveNameSkipsADanglingLink() throws {
+        let path = try file("Logs/server.log", data: zeros(10))
+        let outside = home + "/elsewhere.zip"
+        try fm.createSymbolicLink(atPath: path + ".zip", withDestinationPath: outside)
+
+        XCTAssertEqual(CompressionService.archivePath(for: path), path + " 2.zip")
+    }
+
     private func runTool(_ tool: String, _ arguments: [String]) throws -> (status: Int32, output: String) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: tool)

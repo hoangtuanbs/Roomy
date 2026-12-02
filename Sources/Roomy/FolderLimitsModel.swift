@@ -42,6 +42,9 @@ final class FolderLimitsModel {
     private(set) var cleanReport: CleanupReport?
     /// The folder's name and what was still over after the picks, for the sentence after a clean.
     private(set) var cleanedFolderName = ""
+    /// The rule as it was when the last clean ran, so the result speaks of the action that really ran even if the
+    /// rule is changed or removed afterwards.
+    private(set) var cleanedRule: FolderLimitRule?
     private(set) var cleanedShortfall: Int64?
 
     @ObservationIgnored let store: FolderLimitStore
@@ -183,6 +186,7 @@ final class FolderLimitsModel {
         cleanedBytes = 0
         cleanReport = nil
         cleanedFolderName = (plan.rule.folderPath as NSString).lastPathComponent
+        cleanedRule = plan.rule
         cleanedShortfall = nil
         let cleaner = FolderLimitCleaner(policy: policy, trasher: trasher, history: AppEnvironment.history, now: now())
         Task.detached(priority: .userInitiated) {

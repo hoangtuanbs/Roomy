@@ -234,10 +234,9 @@ struct FolderLimitsView: View {
         }
     }
 
-    /// The action that ran last, from the rule that was cleaned. Trash when that rule is gone.
+    /// The action that ran last, from the rule as it was when the clean ran.
     private var cleanedAction: FolderLimitAction {
-        let limits = model.folderLimits
-        return limits.cleaningRule.flatMap { limits.rule($0) }?.action ?? .trash
+        model.folderLimits.cleanedRule?.action ?? .trash
     }
 
     private func cleanedMessage(count: Int, folderName: String) -> String {
@@ -248,7 +247,7 @@ struct FolderLimitsView: View {
         case .deletePermanently:
             return String(format: String(localized: "Deleted %lld %@ from %@. They can't be put back."), count, noun, folderName)
         case .compress:
-            let deleted = model.folderLimits.cleaningRule.flatMap { model.folderLimits.rule($0) }?.compressThenDeleteOriginal ?? false
+            let deleted = model.folderLimits.cleanedRule?.compressThenDeleteOriginal ?? false
             if deleted {
                 return String(format: String(localized: "Compressed %lld %@ in %@. The originals were deleted."), count, noun, folderName)
             }
@@ -600,6 +599,18 @@ private struct ActionSection: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let rule: FolderLimitRule
+    /// A change that would make an automatic clean remove items for good, waiting for the person to confirm it.
+    @State private var pending: FolderLimitRule?
+
+    /// Saves `copy`, but asks first when "clean automatically" is on and the change makes the background clean
+    /// remove items for good, so nothing is ever deleted in the background without the person having said yes.
+    private func apply(_ copy: FolderLimitRule) {
+        if copy.autoClean && copy.removesForGood && !rule.removesForGood {
+            pending = copy
+        } else {
+            model.folderLimits.update(copy)
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -608,7 +619,7 @@ private struct ActionSection: View {
                 Picker("When over the limit", selection: Binding(get: { rule.action }, set: { value in
                     var copy = rule
                     copy.action = value
-                    model.folderLimits.update(copy)
+                    apply(copy)
                 })) {
                     ForEach(FolderLimitAction.allCases, id: \.self) { action in
                         Label(action.label, systemImage: action.symbol).tag(action)
@@ -633,6 +644,16 @@ private struct ActionSection: View {
             }
         }
         .animation(Motion.smooth.unless(reduceMotion), value: rule.action)
+        .alert(String(localized: "Turn on automatic deleting?"),
+               isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {
+            Button(String(localized: "Turn On"), role: .destructive) {
+                if let pending { model.folderLimits.update(pending) }
+                pending = nil
+            }
+            Button("Cancel", role: .cancel) { pending = nil }
+        } message: {
+            Text(String(localized: "Whenever the folder goes over its limit, RoomyDisk deletes items by itself, right away. Deleted items can't be put back."))
+        }
     }
 
     private var compressOptions: some View {
@@ -640,7 +661,7 @@ private struct ActionSection: View {
             Toggle(isOn: Binding(get: { rule.compressThenDeleteOriginal }, set: { value in
                 var copy = rule
                 copy.compressThenDeleteOriginal = value
-                model.folderLimits.update(copy)
+                apply(copy)
             })) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Delete the original after compressing")

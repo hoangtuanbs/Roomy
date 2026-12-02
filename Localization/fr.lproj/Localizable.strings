@@ -1417,3 +1417,9 @@
 "Still over the limit by %@." = "Toujours au-dessus de la limite de %@.";
 "Not done: %@. %@" = "Non traité : %1$@. %2$@";
 "%lld left alone: already compressed." = "%lld laissés de côté : déjà compressés.";
+"This folder holds cloud-only files or another disk, so it can only be moved to the Trash." = "Ce dossier contient des fichiers uniquement dans le nuage ou un autre disque : il ne peut être que placé dans la corbeille.";
+"The item changed while it was being compressed, so the archive was removed. The original was not changed." = "L’élément a changé pendant sa compression, l’archive a donc été supprimée. L’original n’a pas été modifié.";
+"Strategy: %@" = "Stratégie : %@";
+"%lld items, %@, would go to the Trash." = "%1$lld éléments, %2$@, iraient à la corbeille.";
+"Moved %lld of %lld to the Trash, freeing %@. Use Put Back in Finder to restore anything." = "%1$lld sur %2$lld placés dans la corbeille, %3$@ libérés. Utilisez Remettre à sa place dans le Finder pour restaurer.";
+"Dry run: nothing was moved. Run again with --apply to move these to the Trash." = "Simulation : rien n’a été déplacé. Relancez avec --apply pour placer ces éléments dans la corbeille.";

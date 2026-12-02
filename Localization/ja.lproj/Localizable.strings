@@ -1417,3 +1417,9 @@
 "Still over the limit by %@." = "まだ %@ 上限を超えています。";
 "Not done: %@. %@" = "未処理: %1$@。%2$@";
 "%lld left alone: already compressed." = "%lld 件は圧縮済みのため対象外です。";
+"This folder holds cloud-only files or another disk, so it can only be moved to the Trash." = "このフォルダにはクラウドのみのファイルまたは別のディスクが含まれているため、ゴミ箱に入れることしかできません。";
+"The item changed while it was being compressed, so the archive was removed. The original was not changed." = "圧縮中に項目が変更されたため、アーカイブを削除しました。元の項目は変更されていません。";
+"Strategy: %@" = "方法: %@";
+"%lld items, %@, would go to the Trash." = "%1$lld 項目（%2$@）がゴミ箱に入ります。";
+"Moved %lld of %lld to the Trash, freeing %@. Use Put Back in Finder to restore anything." = "%2$lld 項目中 %1$lld 項目をゴミ箱に入れ、%3$@ を解放しました。Finder の「戻す」で元に戻せます。";
+"Dry run: nothing was moved. Run again with --apply to move these to the Trash." = "テスト実行: 何も移動していません。ゴミ箱に入れるには --apply を付けてもう一度実行してください。";
