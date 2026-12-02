@@ -4,10 +4,63 @@ import SwiftUI
 
 /// The File Info panel: a preview of the selected file, where it is, when it was made, changed and opened, and what
 /// can be done with it. It takes the map's place while a file is selected. Show Map, or Esc, brings the map back.
+///
+/// The header stays put while the details below cross-fade from one file to the next. Only the file the panel opened
+/// with rises in piece by piece, so moving through a list with the arrow keys stays calm.
 struct FileInfoView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let node: ScanTree.Index
+    /// The file the panel opened with. Its details come in staggered; later files just cross-fade.
+    @State private var firstNode: ScanTree.Index?
+
+    init(node: ScanTree.Index) {
+        self.node = node
+        _firstNode = State(initialValue: node)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            ZStack(alignment: .top) {
+                FileInfoDetails(node: node, staggered: node == firstNode)
+                    .id(node)
+                    .transition(.opacity)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .animation(Motion.quick.unless(reduceMotion), value: node)
+        }
+        // Coming back to the first file later cross-fades too.
+        .onChange(of: node) { firstNode = nil }
+    }
+
+    private var header: some View {
+        HStack {
+            Button {
+                model.showMap()
+            } label: {
+                Label("Show Map", systemImage: "chevron.left")
+            }
+            .buttonStyle(.borderless)
+            // Esc is handled by the app's key monitor, so a search field or a sheet keeps its own Esc.
+            .help("Back to the map (Esc)")
+            Spacer()
+            Text("File Info")
+                .font(Typo.sectionLabel)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.s)
+    }
+}
+
+/// The details of one file under the File Info header. Each file gets its own, so what is read from the disk for one
+/// file can never show under another.
+private struct FileInfoDetails: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let node: ScanTree.Index
+    let staggered: Bool
 
     /// What was read from the disk. The panel starts loading, then shows the details or that the file is gone.
     private enum Load: Equatable {
@@ -25,24 +78,25 @@ struct FileInfoView: View {
             let category = model.category(of: node)
             let verdict = model.verdict(for: node)
 
-            VStack(alignment: .leading, spacing: 0) {
-                header
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Space.l) {
-                        FileInfoPreview(path: path)
-                            .entrance(offset: 8, scale: 0.98)
-                        titleBlock(tree, category: category)
-                            .entrance(index: 1, offset: 8)
-                        if case .missing = load { missingNote }
-                        detailsCard(tree, path: path)
-                            .entrance(index: 2, offset: 8)
-                        notesBlock(tree, path: path)
-                        actions(verdict: verdict)
-                            .entrance(index: 6, offset: 8)
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.l) {
+                    FileInfoPreview(path: path)
+                        .entrance(staggered, index: 0, scale: 0.96)
+                    titleBlock(tree, category: category)
+                        .entrance(staggered, index: 1)
+                    if case .missing = load {
+                        missingNote
+                            .transition(.opacity.combined(with: .move(edge: .top)))
                     }
-                    .padding(.horizontal, Space.l)
-                    .padding(.bottom, Space.l)
+                    detailsCard(tree, path: path)
+                        .entrance(staggered, index: 2)
+                    notesBlock(tree, path: path)
+                        .entrance(staggered, index: 3)
+                    actions(verdict: verdict)
+                        .entrance(staggered, index: 4)
                 }
+                .padding(.horizontal, Space.l)
+                .padding(.bottom, Space.l)
             }
             .task(id: path) {
                 let loaded = await Task.detached(priority: .utility) { FileDetails.load(path: path) }.value
@@ -57,25 +111,6 @@ struct FileInfoView: View {
                 copied = false
             }
         }
-    }
-
-    private var header: some View {
-        HStack {
-            Button {
-                model.showMap()
-            } label: {
-                Label("Show Map", systemImage: "chevron.left")
-            }
-            .buttonStyle(.borderless)
-            .keyboardShortcut(.escape, modifiers: [])
-            .help("Back to the map (Esc)")
-            Spacer()
-            Text("File Info")
-                .font(Typo.sectionLabel)
-                .foregroundStyle(.secondary)
-        }
-        .padding(.horizontal, Space.l)
-        .padding(.vertical, Space.s)
     }
 
     /// The name, then the kind with its icon and the size on disk.
@@ -296,5 +331,17 @@ private struct InfoRow: View {
         }
         .font(.callout)
         .padding(.vertical, 7)
+    }
+}
+
+private extension View {
+    /// The panel's staggered rise for the file it opened with; other files come in with the cross-fade alone.
+    @ViewBuilder
+    func entrance(_ staggered: Bool, index: Int, scale: CGFloat = 0.98) -> some View {
+        if staggered {
+            entrance(index: index, offset: 10, scale: scale)
+        } else {
+            self
+        }
     }
 }

@@ -529,10 +529,10 @@ struct DetailColumn: View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack {
                 if let node = model.infoNode {
-                    // Keyed by the file, so moving to another file crossfades to its info.
+                    // The info slides in a little from the side while the map sinks back; from one file to the next
+                    // the panel stays and only its details cross-fade.
                     FileInfoView(node: node)
-                        .id(node)
-                        .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                        .transition(.opacity.combined(with: .offset(x: 28)))
                 } else {
                     switch model.mapStyle {
                     case .treemap:
@@ -543,10 +543,12 @@ struct DetailColumn: View {
                 }
             }
             .animation(Motion.smooth.unless(reduceMotion), value: model.mapStyle)
-            .animation(Motion.smooth.unless(reduceMotion), value: model.infoNode)
+            .animation(Motion.spring.unless(reduceMotion), value: model.infoNode != nil)
             .frame(maxHeight: .infinity)
             .padding([.horizontal, .top], Space.m)
             .padding(.bottom, Space.s)
+            // The info slides in from the side; it does not draw over the list while it does.
+            .clipped()
 
             HoverCaption()
                 .padding(.horizontal, Space.l)
