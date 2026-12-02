@@ -259,7 +259,79 @@ final class FolderLimitTests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: outsideFolder + "/x.bin"))
     }
 
+    /// A plan item in a sibling folder whose name starts with the folder's name (watch-old next to watch) is not
+    /// inside the folder, and is never moved.
+    func testCleanerRefusesItemInSiblingFolderWithTheSamePrefix() throws {
+        try file("a.bin", modified: date(2019, 1, 1))
+        let plan = try makePlan(.oldestFilesFirst, limit: mib / 2)
+        let sibling = folder + "-old/a.bin"
+        try fm.createDirectory(atPath: folder + "-old", withIntermediateDirectories: true)
+        try Data(repeating: 7, count: Int(mib)).write(to: URL(fileURLWithPath: sibling))
+        try fm.setAttributes([.modificationDate: date(2019, 1, 1)], ofItemAtPath: sibling)
+        let original = plan.picked[0]
+        let moved = FolderLimitCandidate(path: sibling, bytes: original.bytes, date: original.date,
+                                         isDirectory: false, isLink: false, verdict: .allowed)
+        let tampered = FolderLimitPlan(rule: plan.rule, totalBytes: plan.totalBytes, targetBytes: plan.targetBytes,
+                                       overBy: plan.overBy, bytesToFree: plan.bytesToFree, picked: [moved],
+                                       shortfall: 0, skippedBlocked: 0, skippedProtected: 0)
+        let trasher = TestTrasher(folder: base + "/trash")
+        let report = cleaner(trasher).clean(tampered)
+        XCTAssertNotNil(report.results[0].error)
+        XCTAssertEqual(trasher.moved, [])
+        XCTAssertTrue(fm.fileExists(atPath: sibling))
+    }
+
+    /// A link inside the folder counts as the link, not what it points to, and only the link moves.
+    func testLinkToABigFileOutsideCountsAsTheLink() throws {
+        let outside = base + "/big-outside.bin"
+        try Data(repeating: 1, count: Int(mib * 8)).write(to: URL(fileURLWithPath: outside))
+        try fm.createSymbolicLink(atPath: folder + "/link.bin", withDestinationPath: outside)
+        try file("a.bin", modified: date(2019, 1, 1))
+        XCTAssertLessThan(try total(), mib * 2, "the link's target was counted")
+        let plan = try makePlan(.largestFilesFirst, limit: 1)
+        // A link may take no space of its own, and then it is not worth picking.
+        for link in plan.picked where link.path == folder + "/link.bin" {
+            XCTAssertTrue(link.isLink)
+            XCTAssertLessThan(link.bytes, mib)
+        }
+        let trasher = TestTrasher(folder: base + "/trash")
+        _ = cleaner(trasher).clean(plan)
+        XCTAssertTrue(fm.fileExists(atPath: outside), "the link's target was moved")
+    }
+
+    /// A file opened or changed after the plan was made is left where it is.
+    func testCleanerSkipsItemChangedAfterPlanning() throws {
+        try file("a.bin", modified: date(2019, 1, 1))
+        try file("b.bin", modified: date(2020, 1, 1))
+        let plan = try makePlan(.oldestFilesFirst, limit: try total() - mib * 3 / 2)
+        try fm.setAttributes([.modificationDate: date(2025, 1, 1)], ofItemAtPath: folder + "/a.bin")
+        let trasher = TestTrasher(folder: base + "/trash")
+        let report = cleaner(trasher).clean(plan)
+        XCTAssertNotNil(report.results[0].error)
+        XCTAssertEqual(trasher.moved, [folder + "/b.bin"])
+    }
+
+    /// Allowing standard home folders as limit folders did not loosen the rules every other tool uses.
+    func testStandardHomeFoldersAreStillBlockedForEveryOtherTool() throws {
+        for name in ["Downloads", "Desktop", "Documents", "Library", "Pictures", "Movies", "Music", "Applications", "Public"] {
+            let path = home + "/" + name
+            try fm.createDirectory(atPath: path, withIntermediateDirectories: true)
+            XCTAssertTrue(policy.verdict(for: path).isBlocked, "\(name) can be moved")
+            XCTAssertFalse(policy.verdict(for: path + "/file.bin").isBlocked, "inside \(name)")
+        }
+        XCTAssertTrue(policy.folderVerdict(for: home).isBlocked)
+        XCTAssertTrue(policy.folderVerdict(for: home + "/Library/Keychains").isBlocked)
+        XCTAssertTrue(policy.folderVerdict(for: "/System").isBlocked)
+    }
+
     // MARK: Rules
+
+    func testValidateRefusesAnotherUsersHomeFolder() {
+        XCTAssertEqual(FolderLimitRule.validate(folder: "/Users/someone-else", policy: policy),
+                       String(localized: "This is another user's home folder."))
+        XCTAssertNotEqual(FolderLimitRule.validate(folder: "/Users/Shared", policy: policy),
+                          String(localized: "This is another user's home folder."))
+    }
 
     func testValidateRefusesTheWholeDiskTheHomeFolderAndSystemFolders() throws {
         try file("a.bin", modified: date(2019, 1, 1))
@@ -303,6 +375,16 @@ final class FolderLimitTests: XCTestCase {
         XCTAssertTrue(notified.contains(id), "still over: no second notice")
         notified = FolderLimitAlerts.notifiedAfter(notified, id: id, action: .none)
         XCTAssertFalse(notified.contains(id), "back under: it may notify again later")
+    }
+
+    /// An automatic clean that moved nothing is told about once, not after every check.
+    func testAutoCleanThatMovedNothingTellsOnce() {
+        XCTAssertEqual(FolderLimitAlerts.afterClean(moved: 2, wasNotified: true), .clean)
+        XCTAssertEqual(FolderLimitAlerts.afterClean(moved: 0, wasNotified: false), .notify)
+        XCTAssertEqual(FolderLimitAlerts.afterClean(moved: 0, wasNotified: true), .quiet)
+        let id = UUID()
+        let told = FolderLimitAlerts.notifiedAfter([], id: id, action: FolderLimitAlerts.afterClean(moved: 0, wasNotified: false))
+        XCTAssertTrue(told.contains(id))
     }
 
     func testStoreRoundTripsRules() throws {

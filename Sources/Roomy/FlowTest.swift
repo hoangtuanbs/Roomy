@@ -1653,6 +1653,17 @@ final class FlowTest {
         try await waitUntil("the oldest-files plan", limit: 60) { limits.plans[rule.id]?.rule.strategy == .oldestFilesFirst && !limits.checking.contains(rule.id) }
         try expect(picked(rule.id) == ["old-installer.dmg", "old-archive/a.bin"], "oldest files picked \(picked(rule.id))")
 
+        // Settings changed quickly, one look after another: the plan shown is always the one for the last settings,
+        // never an older look that finished late.
+        for days in [30, 0, 365] {
+            var quick = rule
+            quick.keepNewerThanDays = days
+            limits.update(quick)
+        }
+        try await waitUntil("the plan after quick changes", limit: 60) { !limits.checking.contains(rule.id) }
+        try expect(limits.plans[rule.id]?.rule == limits.rule(rule.id),
+                   "the plan is for older settings (keep \(limits.plans[rule.id]?.rule.keepNewerThanDays ?? -1) days)")
+
         // The clean: back to the oldest top-level plan, confirmed, then moved to the test Trash.
         rule.strategy = .oldestTopLevelFirst
         limits.update(rule)

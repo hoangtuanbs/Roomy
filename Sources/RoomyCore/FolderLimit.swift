@@ -136,6 +136,12 @@ public struct FolderLimitRule: Codable, Identifiable, Equatable, Sendable {
         if spellings.contains(where: { spelling in homes.contains { spelling == $0 + "/library" } }) {
             return String(localized: "This is your Library folder. Apps keep their settings and data here, so it cannot have a limit. Choose a folder inside it instead.")
         }
+        // Another account's home folder: the safety rules only know this user's Library, Keychains and so on.
+        if spellings.contains(where: { spelling in
+            (spelling as NSString).deletingLastPathComponent == "/users" && spelling != "/users/shared"
+        }) {
+            return String(localized: "This is another user's home folder.")
+        }
         guard let entry = DirectoryReader.entry(atPath: folder) else {
             return String(localized: "This folder does not exist.")
         }

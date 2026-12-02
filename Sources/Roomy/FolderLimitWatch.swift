@@ -27,6 +27,20 @@ enum FolderLimitWatch {
     static func check(now: Date = Date()) async -> [CleanupReport] {
         // The screen tour never posts notices or moves anything.
         guard !AppEnvironment.isScreenTour else { return [] }
+        // One check at a time: a check of a big folder can outlast the next timer, and two at once would both read
+        // the "told" list before either saves it (two notices) and clean the same plan twice.
+        let previous = running
+        let task = Task { @MainActor in
+            _ = await previous?.value
+            return await runCheck(now: now)
+        }
+        running = task
+        return await task.value
+    }
+
+    private static var running: Task<[CleanupReport], Never>?
+
+    private static func runCheck(now: Date) async -> [CleanupReport] {
         let store = AppEnvironment.folderLimitStore
         let rules = store.load()
         guard !rules.isEmpty else { return [] }
@@ -55,8 +69,13 @@ enum FolderLimitWatch {
             case .clean:
                 let cleaner = FolderLimitCleaner(policy: policy, trasher: SystemTrasher(), history: AppEnvironment.history, now: now)
                 let report = await Task.detached(priority: .utility) { cleaner.clean(plan) }.value
-                await postCleaned(rule, plan: plan, report: report)
                 cleans.append(report)
+                action = FolderLimitAlerts.afterClean(moved: report.succeeded.count, wasNotified: told.contains(rule.id))
+                switch action {
+                case .clean: await postCleaned(rule, plan: plan, report: report)
+                case .notify: await postOver(rule, plan)
+                case .none, .quiet: break
+                }
             }
             told = FolderLimitAlerts.notifiedAfter(told, id: rule.id, action: action)
         }

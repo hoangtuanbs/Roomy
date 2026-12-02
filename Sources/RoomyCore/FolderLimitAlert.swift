@@ -22,6 +22,13 @@ public enum FolderLimitAlerts {
         return wasNotified ? .quiet : .notify
     }
 
+    /// What an automatic clean counts as once it ran. When nothing moved (every item changed or failed to move), the
+    /// folder is still over, so it is told about once like a rule without auto clean, rather than after every check.
+    public static func afterClean(moved: Int, wasNotified: Bool) -> FolderLimitAction {
+        if moved > 0 { return .clean }
+        return wasNotified ? .quiet : .notify
+    }
+
     /// The rule ids that were over their limit and told about it, after a check. A rule that is not over any more
     /// is dropped, so it can be told again when it goes over later.
     public static func notifiedAfter(_ previous: Set<UUID>, id: UUID, action: FolderLimitAction) -> Set<UUID> {

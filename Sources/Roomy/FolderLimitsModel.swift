@@ -79,14 +79,24 @@ final class FolderLimitsModel {
         look([rule])
     }
 
+    /// The latest look started for each rule. A look that finishes after a newer one started is dropped, so a plan
+    /// made with old settings (such as before "keep newer than" was raised) never replaces the current one.
+    @ObservationIgnored private var lookGeneration: [UUID: Int] = [:]
+
     private func look(_ toLook: [FolderLimitRule]) {
         guard !toLook.isEmpty else { return }
         checking.formUnion(toLook.map(\.id))
+        var generations: [UUID: Int] = [:]
+        for rule in toLook {
+            let next = (lookGeneration[rule.id] ?? 0) + 1
+            lookGeneration[rule.id] = next
+            generations[rule.id] = next
+        }
         let planner = FolderLimitPlanner(policy: policy, now: now())
         Task.detached(priority: .userInitiated) {
             for rule in toLook {
                 let result = FolderLimitsModel.plan(rule, planner: planner)
-                await self.finishLook(rule.id, result)
+                await self.finishLook(rule, generation: generations[rule.id] ?? 0, result)
             }
         }
     }
@@ -95,8 +105,12 @@ final class FolderLimitsModel {
         Result { try planner.plan(for: rule) }
     }
 
-    private func finishLook(_ id: UUID, _ result: Result<FolderLimitPlan, Error>) {
+    private func finishLook(_ looked: FolderLimitRule, generation: Int, _ result: Result<FolderLimitPlan, Error>) {
+        let id = looked.id
+        // A newer look is still running, or the rule was changed or removed since: this result is stale.
+        guard lookGeneration[id] == generation else { return }
         checking.remove(id)
+        guard rule(id) == looked else { return }
         switch result {
         case .success(let plan):
             usage[id] = plan.totalBytes
@@ -140,6 +154,8 @@ final class FolderLimitsModel {
     /// Removes a limit. Nothing in the folder is touched.
     func remove(_ id: UUID) {
         rules.removeAll { $0.id == id }
+        checking.remove(id)
+        lookGeneration[id] = nil
         usage[id] = nil
         plans[id] = nil
         problems[id] = nil
@@ -156,7 +172,9 @@ final class FolderLimitsModel {
 
     /// Moves the items of the rule's plan to the Trash. Each is checked again first (see `FolderLimitCleaner`).
     func clean(_ id: UUID) {
-        guard cleanPhase != .cleaning, let plan = plans[id], !plan.picked.isEmpty else { return }
+        // Only a plan made with the rule as it is now, and not while a newer look is running.
+        guard cleanPhase != .cleaning, !checking.contains(id), let plan = plans[id], !plan.picked.isEmpty,
+              plan.rule == rule(id) else { return }
         confirming = nil
         cleanPhase = .cleaning
         cleaningRule = id
@@ -177,13 +195,16 @@ final class FolderLimitsModel {
     }
 
     private func advanceClean(_ result: CleanupResult) {
-        cleanedCount += 1
+        // Progress hops to the main actor one item at a time; one that arrives after the end changes nothing.
+        guard cleanPhase == .cleaning else { return }
+        cleanedCount = min(cleanedCount + 1, cleaningTotal)
         if result.succeeded { cleanedBytes += result.bytes }
     }
 
     private func finishClean(_ id: UUID, _ report: CleanupReport) {
         cleanReport = report
         cleanedCount = report.results.count
+        cleanedBytes = report.freedBytes
         cleanPhase = .cleaned
         plans[id] = nil
         replan(id)
