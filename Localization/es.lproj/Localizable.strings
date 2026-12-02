@@ -1286,3 +1286,4 @@
 "The password prompt was cancelled." = "Se canceló la solicitud de contraseña.";
 "RoomyDisk is not allowed to ask Finder: turn it on in System Settings › Privacy & Security › Automation." = "RoomyDisk no tiene permiso para usar el Finder: actívalo en Ajustes del Sistema › Privacidad y seguridad › Automatización.";
 "Finder could not move it either." = "El Finder tampoco pudo moverlo.";
+"%@ could not be moved to the Trash: %@" = "No se pudo mover %@ a la Papelera: %@";

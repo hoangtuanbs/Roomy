@@ -172,9 +172,9 @@ enum AppEnvironment {
     /// Moves items to the Trash under these rules, and notes each clean in the history.
     static func cleanupService(_ tool: CleanupTool) -> CleanupService {
         // The Uninstaller hands what the Trash refuses (apps installed by an administrator, protected app
-        // containers) to Finder, which asks for a password once for all of them. Never in the flow test.
+        // containers) to Finder, which asks for a password once for all of them. Never in the flow test or the screen tour.
         CleanupService(policy: policy, history: history, tool: tool,
-                       fallback: tool == .uninstaller && !isFlowTest ? FinderTrasher() : nil)
+                       fallback: tool == .uninstaller && !usesFakeTools ? FinderTrasher() : nil)
     }
 
     private static func readFlowSandbox() -> String? {

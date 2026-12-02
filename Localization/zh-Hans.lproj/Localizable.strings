@@ -1286,3 +1286,4 @@
 "The password prompt was cancelled." = "已取消密码输入。";
 "RoomyDisk is not allowed to ask Finder: turn it on in System Settings › Privacy & Security › Automation." = "RoomyDisk 未被允许控制访达：请在“系统设置 › 隐私与安全性 › 自动化”中开启。";
 "Finder could not move it either." = "访达也无法移动它。";
+"%@ could not be moved to the Trash: %@" = "无法将 %@ 移到废纸篓：%@";

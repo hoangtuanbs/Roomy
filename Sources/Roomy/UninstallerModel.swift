@@ -200,7 +200,7 @@ final class UninstallerModel {
     // MARK: Keeping the list current
 
     private func startWatching() {
-        guard watchers.isEmpty, !AppEnvironment.isScreenTour else { return }
+        guard activeObserver == nil, !AppEnvironment.isScreenTour else { return }
         for folder in uninstaller.appFolders {
             let fd = open(folder, O_EVTONLY)
             guard fd >= 0 else { continue }
@@ -490,7 +490,9 @@ final class UninstallerModel {
 
         Task.detached {
             let service = AppEnvironment.cleanupService(.uninstaller)
-            // Leftovers go first and the app last, so if something fails the app is still there to try again.
+            // Leftovers go first and the app last. Items that need an administrator go to Finder together after
+            // the rest, so a cancelled password prompt can leave a protected leftover behind a removed app; it then
+            // shows among the leftovers of removed apps.
             let appPath = app?.path
             let rest = paths.filter { $0 != appPath }
             // One run, so whatever needs an administrator goes to Finder together and the password is asked once.
@@ -519,7 +521,11 @@ final class UninstallerModel {
         let removed = Set(report.succeeded.map(\.path))
 
         if let app = removingApp, let failure = report.failed.first(where: { $0.path == app.path }) {
-            appFailure = String(format: String(localized: "%@ could not be moved to the Trash: %@ Press Uninstall again to retry, and allow RoomyDisk to use Finder and enter your password when macOS asks."), app.name, failure.error ?? String(localized: "unknown error"))
+            let error = failure.error ?? String(localized: "unknown error")
+            // Retrying helps when the password prompt was cancelled, not when Finder may not be asked at all.
+            appFailure = error.contains(FinderTrasher.automationDenied)
+                ? String(format: String(localized: "%@ could not be moved to the Trash: %@"), app.name, error)
+                : String(format: String(localized: "%@ could not be moved to the Trash: %@ Press Uninstall again to retry, and allow RoomyDisk to use Finder and enter your password when macOS asks."), app.name, error)
         }
         apps.removeAll { removed.contains($0.path) }
         allApps.removeAll { removed.contains($0.path) }

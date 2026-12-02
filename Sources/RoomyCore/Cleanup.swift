@@ -209,6 +209,8 @@ public struct FinderTrasher: BatchTrasher {
         "set end of targets to (POSIX file (contents of p)) as alias",
         "end repeat",
         "set out to \"\"",
+        // Finder may wait for a password; the default two-minute wait would report a move that still happens.
+        "with timeout of 3600 seconds",
         "tell application \"Finder\"",
         "set trashed to delete targets",
         "if class of trashed is not list then set trashed to {trashed}",
@@ -216,6 +218,7 @@ public struct FinderTrasher: BatchTrasher {
         "set out to out & (POSIX path of (t as alias)) & linefeed",
         "end repeat",
         "end tell",
+        "end timeout",
         "return out",
         "end run",
     ]
@@ -266,11 +269,12 @@ public struct FinderTrasher: BatchTrasher {
         return result
     }
 
+    /// Why Finder did not move the items. `automationDenied` is the one a retry cannot fix.
+    public static let automationDenied = String(localized: "RoomyDisk is not allowed to ask Finder: turn it on in System Settings › Privacy & Security › Automation.")
+
     static func reason(status: Int32, message: String) -> String {
         if message.contains("-128") { return String(localized: "The password prompt was cancelled.") }
-        if message.contains("-1743") {
-            return String(localized: "RoomyDisk is not allowed to ask Finder: turn it on in System Settings › Privacy & Security › Automation.")
-        }
+        if message.contains("-1743") { return automationDenied }
         return String(localized: "Finder could not move it either.")
     }
 }

@@ -1286,3 +1286,4 @@
 "The password prompt was cancelled." = "パスワードの入力がキャンセルされました。";
 "RoomyDisk is not allowed to ask Finder: turn it on in System Settings › Privacy & Security › Automation." = "RoomyDisk は Finder を操作できません。システム設定 › プライバシーとセキュリティ › オートメーション でオンにしてください。";
 "Finder could not move it either." = "Finder でも移動できませんでした。";
+"%@ could not be moved to the Trash: %@" = "%@ をゴミ箱に移動できませんでした: %@";

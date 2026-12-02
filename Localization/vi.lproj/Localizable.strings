@@ -1286,3 +1286,4 @@
 "The password prompt was cancelled." = "Đã huỷ hộp nhập mật khẩu.";
 "RoomyDisk is not allowed to ask Finder: turn it on in System Settings › Privacy & Security › Automation." = "RoomyDisk chưa được phép điều khiển Finder: hãy bật trong Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Tự động hoá.";
 "Finder could not move it either." = "Finder cũng không chuyển được.";
+"%@ could not be moved to the Trash: %@" = "Không thể chuyển %@ vào Thùng rác: %@";
