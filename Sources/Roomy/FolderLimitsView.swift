@@ -124,9 +124,11 @@ struct FolderLimitsView: View {
         let limits = model.folderLimits
         return ScrollView {
             LazyVStack(spacing: 14) {
-                ForEach(limits.rules.indices, id: \.self) { index in
-                    FolderLimitCard(rule: limits.rules[index])
-                        .entrance(index: index, offset: 12)
+                // Iterates the rules themselves: indexing the array in the body can read a stale index
+                // when a rule is removed while the sheet is still on screen.
+                ForEach(limits.rules) { rule in
+                    FolderLimitCard(rule: rule)
+                        .entrance(index: limits.rules.firstIndex { $0.id == rule.id } ?? 0, offset: 12)
                 }
             }
             .padding(Space.xl)

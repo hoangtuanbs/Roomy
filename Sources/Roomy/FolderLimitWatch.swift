@@ -21,13 +21,18 @@ enum FolderLimitWatch {
         }
     }
 
-    /// Checks every saved rule once, and does what each one asks for.
-    static func check(now: Date = Date()) async {
+    /// Checks every saved rule once, and does what each one asks for. Returns the cleans it made, so the caller can
+    /// see what moved.
+    @discardableResult
+    static func check(now: Date = Date()) async -> [CleanupReport] {
+        // The screen tour never posts notices or moves anything.
+        guard !AppEnvironment.isScreenTour else { return [] }
         let store = AppEnvironment.folderLimitStore
         let rules = store.load()
-        guard !rules.isEmpty else { return }
+        guard !rules.isEmpty else { return [] }
         let policy = AppEnvironment.policy
         var told = notified
+        var cleans: [CleanupReport] = []
         for rule in rules {
             let planner = FolderLimitPlanner(policy: policy, now: now)
             let planned: FolderLimitPlan? = await Task.detached(priority: .utility) { try? planner.plan(for: rule) }.value
@@ -51,10 +56,12 @@ enum FolderLimitWatch {
                 let cleaner = FolderLimitCleaner(policy: policy, trasher: SystemTrasher(), history: AppEnvironment.history, now: now)
                 let report = await Task.detached(priority: .utility) { cleaner.clean(plan) }.value
                 await postCleaned(rule, plan: plan, report: report)
+                cleans.append(report)
             }
             told = FolderLimitAlerts.notifiedAfter(told, id: rule.id, action: action)
         }
         notified = told
+        return cleans
     }
 
     /// "Downloads is 3.2 GB over its 20 GB limit", once, until the folder is back under.

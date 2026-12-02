@@ -90,6 +90,7 @@ final class FlowTest {
         await run("cloud-space") { try await self.cloudSpaceScenario() }
         await run("google-drive") { try await self.googleDriveScenario() }
         await run("cloud-backup") { try await self.cloudBackupScenario() }
+        await run("folder-limits") { try await self.folderLimitsScenario() }
         await run("space-changes") { try await self.spaceChangesScenario() }
         await run("drives") { try await self.drivesScenario() }
         await run("growth-alerts") { try await self.growthAlertsScenario() }
@@ -292,7 +293,15 @@ final class FlowTest {
     }
 
     private func isInSandbox(_ path: String) -> Bool {
-        (path as NSString).standardizingPath.hasPrefix(sandbox + "/")
+        Self.resolved(path).hasPrefix(Self.resolved(sandbox) + "/")
+    }
+
+    /// The path with its links resolved and any /private prefix dropped, so /var/... and /private/var/... compare equal
+    /// whether or not the path exists yet.
+    static func resolved(_ path: String) -> String {
+        var canonical = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
+        if canonical.hasPrefix("/private/") { canonical.removeFirst("/private".count) }
+        return canonical
     }
 
     private func exists(_ path: String) -> Bool { FileManager.default.fileExists(atPath: path) }
@@ -364,6 +373,7 @@ final class FlowTest {
         model.showSpaceHunters = false
         model.showCloudSpace = false
         model.showCloudBackup = false
+        model.showFolderLimits = false
         model.showSpaceChanges = false
         model.showDeveloperSpace = false
         model.showDiskHealth = false
@@ -1577,6 +1587,115 @@ final class FlowTest {
         backup.tab = .review
         backup.minimumSize = .standard
         backup.cancel()
+    }
+
+    /// Folder Limits, in a folder under Downloads with a 4 MB limit: an old installer, an old archive folder (its files
+    /// all 390 days old), a recent photo folder and a new note. Oldest top-level items first picks the installer and
+    /// then the archive; oldest files first picks the installer and one archive file. The first plan is cleaned, the
+    /// picks go to the test Trash and the folder ends under its limit. Then a new 3 MB file, 60 days old, goes over: the
+    /// background check tells once and not again; with clean automatically on, the next check moves it.
+    private func folderLimitsScenario() async throws {
+        let limits = model.folderLimits
+        for rule in limits.rules { limits.remove(rule.id) }
+        defer {
+            for rule in limits.rules { limits.remove(rule.id) }
+            model.showFolderLimits = false
+        }
+        // Standardized, as the rules store them (/private/var is written /var there).
+        let folder = DiskScanner.standardize(home + "/Downloads/Flow Limit")
+        let installer = folder + "/old-installer.dmg"
+        let archive = folder + "/old-archive"
+        let photos = folder + "/recent-photos"
+        let note = folder + "/new-note.txt"
+        let big = folder + "/big-download.bin"
+        try write("Downloads/Flow Limit/old-installer.dmg", bytes: 1_000_000, fill: 41)
+        try write("Downloads/Flow Limit/old-archive/a.bin", bytes: 1_500_000, fill: 42)
+        try write("Downloads/Flow Limit/old-archive/b.bin", bytes: 1_500_000, fill: 43)
+        try write("Downloads/Flow Limit/recent-photos/c.bin", bytes: 1_200_000, fill: 44)
+        try write("Downloads/Flow Limit/new-note.txt", bytes: 300_000, fill: 45)
+        try age(installer, days: 500)
+        try age(archive, days: 390)
+        try age(photos, days: 2)
+        try age(note, days: 1)
+
+        // Library is refused with a reason; a standard folder such as Downloads is accepted.
+        let libraryAdded = limits.add(folder: home + "/Library")
+        try expect(!libraryAdded && limits.addRefusal != nil,
+                   "Library was accepted (added \(libraryAdded), refusal \(limits.addRefusal ?? "none"), rules \(limits.rules.map(\.folderPath)))")
+        limits.addRefusal = nil
+        try expect(limits.add(folder: home + "/Downloads"), "Downloads was refused: \(limits.addRefusal ?? "")")
+        // Rules keep the folder as the system spells it, so the lookups compare with links resolved.
+        func ruleAt(_ path: String) -> FolderLimitRule? {
+            limits.rules.first { Self.resolved($0.folderPath) == Self.resolved(path) }
+        }
+        if let added = ruleAt(home + "/Downloads") { limits.remove(added.id) }
+
+        try expect(limits.add(folder: folder), "the folder was refused: \(limits.addRefusal ?? "")")
+        guard var rule = ruleAt(folder) else {
+            throw Failure("the rule is missing: rules \(limits.rules.map(\.folderPath)), folder \(folder)")
+        }
+        rule.limitBytes = 4_000_000
+        rule.strategy = .oldestTopLevelFirst
+        limits.update(rule)
+        model.openFolderLimits()
+        try await expectSheet("Folder Limits")
+        try await waitUntil("the plan of the folder", limit: 60) { limits.plans[rule.id]?.rule.strategy == .oldestTopLevelFirst && !limits.checking.contains(rule.id) }
+        func picked(_ id: UUID) -> [String] {
+            (limits.plans[id]?.picked ?? []).map { ($0.path.components(separatedBy: "/Flow Limit/").last ?? $0.path) }
+        }
+        guard let plan = limits.plans[rule.id] else { throw Failure("there is no plan") }
+        try expect(plan.isOverLimit && plan.shortfall == 0, "the folder is not over, or cannot be cleaned: \(plan.overBy) over, short \(plan.shortfall)")
+        try expect(picked(rule.id) == ["old-installer.dmg", "old-archive"], "oldest top-level picked \(picked(rule.id))")
+        try expect(plan.skippedBlocked == 0 && plan.skippedProtected == 0, "something was left alone")
+
+        rule.strategy = .oldestFilesFirst
+        limits.update(rule)
+        try await waitUntil("the oldest-files plan", limit: 60) { limits.plans[rule.id]?.rule.strategy == .oldestFilesFirst && !limits.checking.contains(rule.id) }
+        try expect(picked(rule.id) == ["old-installer.dmg", "old-archive/a.bin"], "oldest files picked \(picked(rule.id))")
+
+        // The clean: back to the oldest top-level plan, confirmed, then moved to the test Trash.
+        rule.strategy = .oldestTopLevelFirst
+        limits.update(rule)
+        try await waitUntil("the oldest top-level plan again", limit: 60) { limits.plans[rule.id]?.rule.strategy == .oldestTopLevelFirst && !limits.checking.contains(rule.id) }
+        limits.reviewing = rule.id
+        limits.clean(rule.id)
+        try await waitUntil("the clean", limit: 60) { limits.cleanPhase == .cleaned }
+        guard let report = limits.cleanReport else { throw Failure("the clean made no report") }
+        try expect(report.succeeded.count == 2 && report.failed.isEmpty, "the clean moved \(report.succeeded.count), failed \(report.failed.map(\.error))")
+        try checkTrashed(report.results)
+        try expect(!exists(installer) && !exists(archive), "the planned items are still in the folder")
+        try expect(exists(photos) && exists(note), "a recent item was moved")
+        try expect(limits.cleanedBytes >= 4_000_000, "the clean freed \(limits.cleanedBytes) bytes")
+        limits.showList()
+        try await waitUntil("the folder after the clean", limit: 60) { !limits.checking.contains(rule.id) && (limits.usage[rule.id] ?? .max) <= 4_000_000 }
+        try expect(limits.plans[rule.id]?.isOverLimit == false, "the folder is still over its limit")
+
+        // The background check: a new file over the limit is told about once, and with clean automatically it moves.
+        try write("Downloads/Flow Limit/big-download.bin", bytes: 3_000_000, fill: 46)
+        try age(big, days: 60)
+        let identifier = FolderLimitWatch.identifierPrefix + rule.id.uuidString
+        let noticesBefore = Notices.recorded.filter { $0 == identifier }.count
+        _ = await FolderLimitWatch.check()
+        try expect(Notices.recorded.filter { $0 == identifier }.count == noticesBefore + 1, "no notice for the file over the limit")
+        _ = await FolderLimitWatch.check()
+        try expect(Notices.recorded.filter { $0 == identifier }.count == noticesBefore + 1, "the same folder was told twice")
+
+        var automatic = rule
+        automatic.autoClean = true
+        limits.update(automatic)
+        try await waitUntil("the plan with clean automatically", limit: 60) { !limits.checking.contains(rule.id) }
+        let cleans = await FolderLimitWatch.check()
+        try expect(cleans.count == 1, "the automatic check made \(cleans.count) cleans")
+        if let cleaned = cleans.first {
+            try checkTrashed(cleaned.results)
+            try expect(cleaned.results.map { ($0.path as NSString).lastPathComponent } == ["big-download.bin"], "auto clean moved \(cleaned.results.map(\.path))")
+        }
+        try expect(!exists(big), "the file over the limit is still in the folder")
+        try expect(Notices.recorded.filter { $0 == identifier }.count == noticesBefore + 2, "the automatic clean said nothing")
+        let total = try FolderLimitPlanner(policy: AppEnvironment.policy).measure(folder)
+        try expect(total <= 4_000_000, "the folder is still \(total) bytes")
+
+        try? FileManager.default.removeItem(atPath: folder)
     }
 
     /// Developer Space: the old project's node_modules is ticked and the recent project is not listed; the virtual
