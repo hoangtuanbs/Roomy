@@ -482,7 +482,7 @@
 "Device support files" = "デバイスサポートファイル";
 "Disk images and installer packages in Downloads that are more than 30 days old. Once an app is installed, you rarely need its installer again." = "ダウンロードフォルダにある 30 日より古いディスクイメージとインストーラパッケージ。App をインストールした後は、インストーラを使うことはほとんどありません。";
 "Double-click to preview" = "ダブルクリックしてプレビュー";
-"Downloads that npm, Yarn, pnpm, pip, Homebrew, CocoaPods, Gradle and Cargo keep so they can install packages again without downloading them. They download what they need on the next install." = "npm、Yarn、pnpm、pip、Homebrew、CocoaPods、Gradle、Cargo が、パッケージを再ダウンロードせずに再インストールできるよう保存しているダウンロード。次回のインストール時に必要なものを取得します。";
+"Downloads that package managers such as npm, pip, Homebrew, Cargo and Go keep so they can install packages again without downloading them. They download what they need on the next install." = "npm、pip、Homebrew、Cargo、Go などのパッケージマネージャが、ダウンロードせずにパッケージを再インストールできるように保存しているダウンロードです。次回のインストール時に必要なものをダウンロードし直します。";
 "Every 6 hours" = "6 時間ごと";
 "Every hour" = "1 時間ごと";
 "Everything in Downloads was used in the last 90 days." = "ダウンロードフォルダの中身はすべて、過去 90 日以内に使用されています。";
@@ -1062,3 +1062,79 @@
 /* Duplicates: the labels VoiceOver reads for each group and its selection */
 "%@, %lld copies, %@ each" = "%@、コピー %lld 件、それぞれ %@";
 "%@ of %@ can be freed" = "%@（全 %@ のうち）を解放できます";
+
+/* Developer Space: old projects and virtual machines */
+"Docker Desktop keeps its disk here. Shrink or reset it in Docker Desktop instead of removing it here." = "Docker Desktop のディスクはここにあります。ここで削除せず、Docker Desktop で縮小またはリセットしてください。";
+
+/* Developer Space: the tool sheet, its sections, the confirmations and the menu item */
+"%@ in %@, %@" = "%@（%@、%@）";
+"%@ to free" = "%@ を解放可能";
+"%@, %@ can be freed" = "%@、%@ を解放可能";
+"%@, %@, %@" = "%@、%@、%@";
+"%lld of %lld in use" = "%lld / %lld 使用中";
+"%lld selected · %@" = "%lld 件を選択中 · %@";
+"Build cache" = "ビルドキャッシュ";
+"Clean Up" = "クリーンアップ";
+"Clean Up…" = "クリーンアップ…";
+"Clean up %lld %@?" = "%lld 件をクリーンアップしますか？";
+"Clean up Homebrew" = "Homebrew をクリーンアップ";
+"Clean up Homebrew?" = "Homebrew をクリーンアップしますか？";
+"Containers" = "コンテナ";
+"Developer Space" = "開発者向けスペース";
+"Developer Space…" = "開発者向けスペース…";
+"Docker could not be cleaned." = "Docker をクリーンアップできませんでした。";
+"Docker could not remove %@." = "Docker は %@ を削除できませんでした。";
+"Docker deletes its selected data permanently, %@ in all. It can't go to the Trash." = "Docker は選択したデータを完全に削除します（合計 %@）。ゴミ箱には移動できません。";
+"Docker is not installed." = "Docker はインストールされていません。";
+"Done. Project builds and virtual machines are in the Trash. Docker, Xcode and Homebrew removed their own data." = "完了しました。プロジェクトのビルドと仮想マシンはゴミ箱に入りました。Docker、Xcode、Homebrew は自身のデータを削除しました。";
+"Homebrew did not answer, so it was not read." = "Homebrew が応答しなかったため、読み取れませんでした。";
+"Homebrew freed %@ last time." = "前回 Homebrew は %@ を解放しました。";
+"Homebrew is not installed." = "Homebrew はインストールされていません。";
+"Homebrew removes old versions and downloads for good. The versions you use stay." = "Homebrew は古いバージョンとダウンロードを完全に削除します。使用中のバージョンは残ります。";
+"In use" = "使用中";
+"Last touched %@" = "最終更新: %@";
+"Looking…" = "確認中…";
+"Never selected for you. Tick only the ones you no longer use; they go to the Trash." = "自動では選択されません。不要なものだけチェックしてください。ゴミ箱に移動します。";
+"No old projects with build outputs were found." = "ビルド結果を含む古いプロジェクトは見つかりませんでした。";
+"No old runtimes." = "古いランタイムはありません。";
+"No unavailable simulators." = "利用できないシミュレータはありません。";
+"No virtual machines were found." = "仮想マシンは見つかりませんでした。";
+"Nothing old to clean up." = "クリーンアップする古いものはありません。";
+"Old builds, Docker, simulators and virtual machines" = "古いビルド、Docker、シミュレータ、仮想マシン";
+"Old projects" = "古いプロジェクト";
+"Old runtime %@, %@" = "古いランタイム %@、%@";
+"Old versions and downloads that Homebrew keeps. Your current versions stay." = "Homebrew が保持している古いバージョンとダウンロード。現在のバージョンは残ります。";
+"Open Docker" = "Docker を開く";
+"Project builds and virtual machines move to the Trash, so you can put them back. Rebuild project outputs with npm install, cargo build and similar commands." = "プロジェクトのビルドと仮想マシンはゴミ箱に移動するので、元に戻せます。プロジェクトの成果物は npm install や cargo build などで再構築できます。";
+"Remove %lld %@" = "%lld 件を削除";
+"Runtimes can be downloaded again in Xcode › Settings › Components." = "ランタイムは Xcode の Settings › Components から再ダウンロードできます。";
+"Simulators Xcode can no longer use, and old runtimes. Xcode removes them for good." = "Xcode が使えなくなったシミュレータと古いランタイム。Xcode が完全に削除します。";
+"Start Docker to see its space." = "Docker を起動すると容量を確認できます。";
+"Try Again" = "再試行";
+"Untouched for 90 days or more. Their build outputs can be rebuilt, so they are safe to move to the Trash." = "90 日以上変更されていないプロジェクトです。ビルド結果は再構築できるため、ゴミ箱に移動しても安全です。";
+"Unused images, stopped containers, build cache and volumes. Docker deletes these for good." = "未使用のイメージ、停止中のコンテナ、ビルドキャッシュ、ボリューム。Docker が完全に削除します。";
+"Virtual machines" = "仮想マシン";
+"Volumes" = "ボリューム";
+"Volumes can hold databases and other data. Docker removes them for good." = "ボリュームにはデータベースなどのデータが入っている場合があります。Docker が完全に削除します。";
+"Xcode could not remove %@." = "Xcode は %@ を削除できませんでした。";
+"Xcode could not remove the unavailable simulators." = "Xcode は利用できないシミュレータを削除できませんでした。";
+"Xcode did not answer, so its simulators were not read." = "Xcode が応答しなかったため、シミュレータを読み取れませんでした。";
+"Xcode is not installed." = "Xcode はインストールされていません。";
+"Xcode removes simulators for good. Runtimes can be downloaded again in Xcode › Settings › Components." = "Xcode はシミュレータを完全に削除します。ランタイムは Xcode の Settings › Components から再ダウンロードできます。";
+"Xcode simulators" = "Xcode シミュレータ";
+"and %lld more projects" = "ほか %lld 件のプロジェクト";
+"build cache" = "ビルドキャッシュ";
+"old item" = "古い項目";
+"old items" = "古い項目";
+"stopped containers" = "停止中のコンテナ";
+"unavailable simulator" = "利用できないシミュレータ";
+"unavailable simulators" = "利用できないシミュレータ";
+"unused images" = "未使用のイメージ";
+"unused volumes" = "未使用のボリューム";
+"Clean up old project builds, Docker, Xcode simulators, Homebrew and virtual machines" = "古いプロジェクトのビルド、Docker、Xcode シミュレータ、Homebrew、仮想マシンを整理";
+
+/* Developer Space: a running virtual machine, Docker on another computer, the selected total and a note */
+"Running now. Shut it down before removing it." = "実行中です。削除する前にシャットダウンしてください。";
+"Docker is set up to use another computer, so its data is left alone here." = "Docker は別のコンピュータを使うよう設定されているため、ここではそのデータに触れません。";
+"selected" = "選択中";
+"Smart Clean also offers package caches." = "Smart Clean にはパッケージのキャッシュもあります。";

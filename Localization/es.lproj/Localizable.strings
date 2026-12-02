@@ -483,7 +483,7 @@
 "Device support files" = "Archivos de soporte de dispositivos";
 "Disk images and installer packages in Downloads that are more than 30 days old. Once an app is installed, you rarely need its installer again." = "Imágenes de disco y paquetes de instalación en Descargas con más de 30 días. Una vez instalada una app, rara vez necesitas su instalador.";
 "Double-click to preview" = "Doble clic para previsualizar";
-"Downloads that npm, Yarn, pnpm, pip, Homebrew, CocoaPods, Gradle and Cargo keep so they can install packages again without downloading them. They download what they need on the next install." = "Descargas que npm, Yarn, pnpm, pip, Homebrew, CocoaPods, Gradle y Cargo guardan para volver a instalar paquetes sin descargarlos. Descargan lo que necesitan en la próxima instalación.";
+"Downloads that package managers such as npm, pip, Homebrew, Cargo and Go keep so they can install packages again without downloading them. They download what they need on the next install." = "Descargas que gestores de paquetes como npm, pip, Homebrew, Cargo y Go guardan para volver a instalar paquetes sin descargarlos. En la siguiente instalación descargan lo que necesitan.";
 "Every 6 hours" = "Cada 6 horas";
 "Every hour" = "Cada hora";
 "Everything in Downloads was used in the last 90 days." = "Todo lo de Descargas se ha usado en los últimos 90 días.";
@@ -1062,3 +1062,79 @@
 /* Duplicates: the labels VoiceOver reads for each group and its selection */
 "%@, %lld copies, %@ each" = "%@, %lld copias, %@ cada una";
 "%@ of %@ can be freed" = "%@ de %@ se pueden liberar";
+
+/* Developer Space: old projects and virtual machines */
+"Docker Desktop keeps its disk here. Shrink or reset it in Docker Desktop instead of removing it here." = "Docker Desktop guarda aquí su disco. Redúcelo o restablécelo desde Docker Desktop en lugar de eliminarlo aquí.";
+
+/* Developer Space: the tool sheet, its sections, the confirmations and the menu item */
+"%@ in %@, %@" = "%@ en %@, %@";
+"%@ to free" = "%@ por liberar";
+"%@, %@ can be freed" = "%@, %@ por liberar";
+"%@, %@, %@" = "%@, %@, %@";
+"%lld of %lld in use" = "%lld de %lld en uso";
+"%lld selected · %@" = "%lld seleccionados · %@";
+"Build cache" = "Caché de compilación";
+"Clean Up" = "Limpiar";
+"Clean Up…" = "Limpiar…";
+"Clean up %lld %@?" = "¿Limpiar %lld %@?";
+"Clean up Homebrew" = "Limpiar Homebrew";
+"Clean up Homebrew?" = "¿Limpiar Homebrew?";
+"Containers" = "Contenedores";
+"Developer Space" = "Espacio para desarrolladores";
+"Developer Space…" = "Espacio para desarrolladores…";
+"Docker could not be cleaned." = "No se pudo limpiar Docker.";
+"Docker could not remove %@." = "Docker no pudo eliminar %@.";
+"Docker deletes its selected data permanently, %@ in all. It can't go to the Trash." = "Docker elimina permanentemente los datos seleccionados, %@ en total. No pueden ir a la papelera.";
+"Docker is not installed." = "Docker no está instalado.";
+"Done. Project builds and virtual machines are in the Trash. Docker, Xcode and Homebrew removed their own data." = "Listo. Las compilaciones de proyectos y las máquinas virtuales están en la papelera. Docker, Xcode y Homebrew eliminaron sus propios datos.";
+"Homebrew did not answer, so it was not read." = "Homebrew no respondió, así que no se leyó.";
+"Homebrew freed %@ last time." = "La última vez, Homebrew liberó %@.";
+"Homebrew is not installed." = "Homebrew no está instalado.";
+"Homebrew removes old versions and downloads for good. The versions you use stay." = "Homebrew elimina para siempre las versiones y descargas antiguas. Las versiones que usas se mantienen.";
+"In use" = "En uso";
+"Last touched %@" = "Última modificación: %@";
+"Looking…" = "Buscando…";
+"Never selected for you. Tick only the ones you no longer use; they go to the Trash." = "Nunca se seleccionan por ti. Marca solo las que ya no uses; van a la papelera.";
+"No old projects with build outputs were found." = "No se encontraron proyectos antiguos con archivos de compilación.";
+"No old runtimes." = "No hay runtimes antiguos.";
+"No unavailable simulators." = "No hay simuladores no disponibles.";
+"No virtual machines were found." = "No se encontraron máquinas virtuales.";
+"Nothing old to clean up." = "Nada antiguo que limpiar.";
+"Old builds, Docker, simulators and virtual machines" = "Compilaciones antiguas, Docker, simuladores y máquinas virtuales";
+"Old projects" = "Proyectos antiguos";
+"Old runtime %@, %@" = "Runtime antiguo %@, %@";
+"Old versions and downloads that Homebrew keeps. Your current versions stay." = "Versiones y descargas antiguas que Homebrew conserva. Tus versiones actuales se mantienen.";
+"Open Docker" = "Abrir Docker";
+"Project builds and virtual machines move to the Trash, so you can put them back. Rebuild project outputs with npm install, cargo build and similar commands." = "Las compilaciones de proyectos y las máquinas virtuales van a la papelera, así que puedes recuperarlas. Vuelve a compilar los resultados con npm install, cargo build y comandos similares.";
+"Remove %lld %@" = "Eliminar %lld %@";
+"Runtimes can be downloaded again in Xcode › Settings › Components." = "Los runtimes se pueden volver a descargar en Xcode › Settings › Components.";
+"Simulators Xcode can no longer use, and old runtimes. Xcode removes them for good." = "Simuladores que Xcode ya no puede usar, y runtimes antiguos. Xcode los elimina para siempre.";
+"Start Docker to see its space." = "Inicia Docker para ver su espacio.";
+"Try Again" = "Intentar de nuevo";
+"Untouched for 90 days or more. Their build outputs can be rebuilt, so they are safe to move to the Trash." = "Sin tocar desde hace 90 días o más. Sus compilaciones se pueden regenerar, así que es seguro moverlas a la papelera.";
+"Unused images, stopped containers, build cache and volumes. Docker deletes these for good." = "Imágenes sin usar, contenedores detenidos, caché de compilación y volúmenes. Docker los elimina para siempre.";
+"Virtual machines" = "Máquinas virtuales";
+"Volumes" = "Volúmenes";
+"Volumes can hold databases and other data. Docker removes them for good." = "Los volúmenes pueden contener bases de datos y otros datos. Docker los elimina para siempre.";
+"Xcode could not remove %@." = "Xcode no pudo eliminar %@.";
+"Xcode could not remove the unavailable simulators." = "Xcode no pudo eliminar los simuladores no disponibles.";
+"Xcode did not answer, so its simulators were not read." = "Xcode no respondió, así que sus simuladores no se leyeron.";
+"Xcode is not installed." = "Xcode no está instalado.";
+"Xcode removes simulators for good. Runtimes can be downloaded again in Xcode › Settings › Components." = "Xcode elimina los simuladores para siempre. Los runtimes se pueden volver a descargar en Xcode › Settings › Components.";
+"Xcode simulators" = "Simuladores de Xcode";
+"and %lld more projects" = "y %lld proyectos más";
+"build cache" = "caché de compilación";
+"old item" = "elemento antiguo";
+"old items" = "elementos antiguos";
+"stopped containers" = "contenedores detenidos";
+"unavailable simulator" = "simulador no disponible";
+"unavailable simulators" = "simuladores no disponibles";
+"unused images" = "imágenes sin usar";
+"unused volumes" = "volúmenes sin usar";
+"Clean up old project builds, Docker, Xcode simulators, Homebrew and virtual machines" = "Limpia compilaciones de proyectos antiguas, Docker, simuladores de Xcode, Homebrew y máquinas virtuales";
+
+/* Developer Space: a running virtual machine, Docker on another computer, the selected total and a note */
+"Running now. Shut it down before removing it." = "Se está ejecutando. Apágala antes de quitarla.";
+"Docker is set up to use another computer, so its data is left alone here." = "Docker está configurado para usar otro equipo, así que sus datos se dejan intactos aquí.";
+"selected" = "seleccionado";
+"Smart Clean also offers package caches." = "Smart Clean también ofrece las cachés de paquetes.";

@@ -143,6 +143,30 @@ final class JunkFinderTests: XCTestCase {
         XCTAssertFalse(simulators.preselected)
     }
 
+    func testNewPackageManagerCachesAreFound() async throws {
+        try file("go/pkg/mod/cache/download/example/@v/v1.0.0.zip")
+        try file("Library/Caches/go-build/ab/cd1234")
+        try file("Library/Caches/composer/cache/file.php")
+        try file("Library/Caches/deno/deps/file")
+        try file(".bun/install/cache/left-pad@1.0.0/index.js")
+        try file(".cargo/git/checkouts/repo-1234/abc/src/lib.rs")
+        try file("miniconda3/pkgs/numpy-1.0/lib.so")
+        try file(".conda/pkgs/six-1.0/six.py")
+        try file("Library/Caches/com.example.app/data.bin")
+
+        let found = byID(await finder().find())
+
+        let packages = try XCTUnwrap(found["packageCaches"])
+        // Conda's pkgs folders are linked into environments, so they are never offered here.
+        XCTAssertEqual(packages.items.count, 6)
+        XCTAssertEqual(Set(packages.items.map(\.name)), ["Go build", "Go modules", "Bun", "Composer", "Deno", "Cargo git"])
+        XCTAssertFalse(packages.items.contains { $0.path.contains("/pkgs/") }, "conda pkgs must not be offered")
+        XCTAssertTrue(packages.explanation.contains("package managers"))
+
+        // The Go, Composer and Deno caches live in Library/Caches, but belong with the package managers.
+        XCTAssertEqual(found["caches"]?.items.map(\.name), ["com.example.app"])
+    }
+
     func testNames() {
         XCTAssertEqual(JunkFinder.runtimeName("com.apple.CoreSimulator.SimRuntime.iOS-17-0"), "iOS 17.0")
         XCTAssertEqual(JunkFinder.runtimeName("com.apple.CoreSimulator.SimRuntime.watchOS-10-2"), "watchOS 10.2")

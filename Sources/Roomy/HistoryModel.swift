@@ -115,6 +115,7 @@ extension Optional where Wrapped == CleanupTool {
         case .loginItems?: return String(localized: "Login Items")
         case .shortcuts?: return String(localized: "Shortcuts")
         case .commandLine?: return String(localized: "Command Line")
+        case .developerSpace?: return String(localized: "Developer Space")
         case nil: return String(localized: "Earlier cleans")
         }
     }
@@ -131,6 +132,7 @@ extension Optional where Wrapped == CleanupTool {
         case .loginItems?: return "power"
         case .shortcuts?: return "square.2.layers.3d.fill"
         case .commandLine?: return "terminal.fill"
+        case .developerSpace?: return "hammer.fill"
         case nil: return "clock.fill"
         }
     }
@@ -145,6 +147,7 @@ extension Optional where Wrapped == CleanupTool {
         case .compress?: return .tile(FileCategory.archive.color)
         case .shortcuts?: return .tile(FileCategory.video.color)
         case .commandLine?: return .tile(Color(red: 0.36, green: 0.40, blue: 0.48))
+        case .developerSpace?: return .developerSpace
         case nil: return .tile(FileCategory.other.color)
         }
     }
@@ -159,6 +162,7 @@ extension Optional where Wrapped == CleanupTool {
         case .compress?: return FileCategory.archive.color
         case .shortcuts?: return FileCategory.video.color
         case .commandLine?: return Color(red: 0.36, green: 0.40, blue: 0.48)
+        case .developerSpace?: return Color(red: 0.70, green: 0.36, blue: 0.86)
         case nil: return FileCategory.other.color
         }
     }

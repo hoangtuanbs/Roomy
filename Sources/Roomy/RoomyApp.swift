@@ -46,6 +46,8 @@ struct RoomyApp: App {
                     .keyboardShortcut("l", modifiers: [.command, .shift])
                 Button("Back Up Old Files to the Cloud…") { model.openCloudBackup() }
                     .keyboardShortcut("b", modifiers: [.command, .shift])
+                Button("Developer Space…") { model.openDeveloperSpace() }
+                    .keyboardShortcut("y", modifiers: [.command, .shift])
                 Button("Disk Health…") { model.openDiskHealth() }
                     .keyboardShortcut("i", modifiers: [.command, .shift])
                 Button("Space Freed History…") { model.openHistory() }

@@ -32,6 +32,8 @@ struct SidebarView: View {
                             help: "Free space by removing downloaded copies of cloud files; they stay in the cloud") { model.openCloudSpace() }
                     ToolRow(title: "Cloud Backup", symbol: "icloud.and.arrow.up.fill", gradient: .cloudBackup,
                             help: "Move big files you haven't used for months to iCloud Drive or another cloud folder") { model.openCloudBackup() }
+                    ToolRow(title: "Developer Space", symbol: "hammer.fill", gradient: .developerSpace,
+                            help: "Clean up old project builds, Docker, Xcode simulators, Homebrew and virtual machines") { model.openDeveloperSpace() }
                     ToolRow(title: "Disk Health", symbol: "stethoscope", gradient: .diskHealth,
                             help: "See what your disks report about their own health") { model.openDiskHealth() }
                     ToolRow(title: "Space Freed", symbol: "clock.arrow.circlepath", gradient: .history,

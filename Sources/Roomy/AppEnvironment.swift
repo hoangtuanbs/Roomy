@@ -30,6 +30,55 @@ enum AppEnvironment {
     static let cloudBackupManifest: BackupManifest = flowSandbox.map {
         BackupManifest(fileURL: URL(fileURLWithPath: $0 + "/state/cloud-backup.json"))
     } ?? .standard
+    /// The screen tour runs with the same fake tools as the flow test, so it never runs Docker, Xcode or Homebrew.
+    static let isScreenTour = CommandLine.arguments.contains("--tour")
+    /// True in the flow test and the screen tour: the developer tools are fakes there.
+    static let usesFakeTools = flowSandbox != nil || isScreenTour
+    /// Runs Docker, Xcode and Homebrew for Developer Space. The flow test and the tour answer from a made-up setup
+    /// (see `flowToolRunner`), so no real tool runs there.
+    static let toolRunner: any ToolRunning = flowToolRunner ?? SystemToolRunner()
+    /// The fake tools of the flow test and the screen tour, with the replies they expect. Nil in normal use.
+    static let flowToolRunner: FakeToolRunner? = usesFakeTools ? FakeToolRunner(replies: fakeToolReplies) : nil
+    /// Docker's current context in the fake setup, and the socket it points at inside the fake home folder.
+    static let fakeDockerContext = "desktop-linux"
+    static let fakeDockerSocket = "unix://" + home + "/.docker/run/docker.sock"
+    static let fakeToolReplies: [String: Command.Output] = [
+        "docker context show": FakeToolRunner.reply(fakeDockerContext + "\n"),
+        "docker context inspect \(fakeDockerContext) --format {{.Endpoints.docker.Host}}": FakeToolRunner.reply(fakeDockerSocket + "\n"),
+        "docker --context \(fakeDockerContext) system df --format {{json .}}": FakeToolRunner.reply("""
+            {"Type":"Images","TotalCount":"5","Active":"2","Size":"3.2GB","Reclaimable":"2.1GB (65%)"}
+            {"Type":"Containers","TotalCount":"3","Active":"1","Size":"120MB","Reclaimable":"80MB (66%)"}
+            {"Type":"Local Volumes","TotalCount":"4","Active":"2","Size":"900MB","Reclaimable":"450MB (50%)"}
+            {"Type":"Build Cache","TotalCount":"22","Active":"0","Size":"1.4GB","Reclaimable":"1.4GB"}
+            """),
+        "docker --context \(fakeDockerContext) image prune -a -f": FakeToolRunner.reply("Deleted Images:\n\nTotal reclaimed space: 2.1GB\n"),
+        "xcrun --find simctl": FakeToolRunner.reply("/Applications/Xcode.app/Contents/Developer/usr/bin/simctl\n"),
+        "xcrun simctl list devices unavailable -j": FakeToolRunner.reply("""
+            {"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-17-0":[{"name":"iPhone 14","udid":"0F1E2D3C-FLOW-0001","isAvailable":false}]}}
+            """),
+        "xcrun simctl runtime list -j": FakeToolRunner.reply("{}"),
+        "brew cleanup --prune=all --dry-run": FakeToolRunner.reply("""
+            Would remove: /Users/flow/Library/Caches/Homebrew/downloads/old-tool--1.2.tar.gz (1 files, 46.5MB)
+            ==> This operation would free approximately 46.5MB of disk space.
+            """),
+    ]
+    /// Checks for the tools' installed files in the flow test: only the fake tools' paths exist there.
+    static let flowToolPaths: Set<String> = [
+        "/usr/bin/xcrun", "/Library/Developer/CommandLineTools", "/usr/local/bin/docker", "/opt/homebrew/bin/brew",
+    ]
+    /// Whether a command-line tool is installed; the flow test and the tour report only their fake tools as installed.
+    static let toolExists: @Sendable (String) -> Bool = { path in
+        usesFakeTools ? flowToolPaths.contains(path) : ToolLocator.defaultExists(path)
+    }
+    /// Where the selected developer folder link points. The fake setup has none.
+    static let xcodeSelectLinkTarget: @Sendable (String) -> String? = { path in
+        usesFakeTools ? nil : try? FileManager.default.destinationOfSymbolicLink(atPath: path)
+    }
+    /// Whether a file or folder exists, for the developer tools' folders. The flow test knows only its fake ones.
+    static let pathExists: @Sendable (String) -> Bool = { path in
+        usesFakeTools ? flowToolPaths.contains(path) : FileManager.default.fileExists(atPath: path)
+    }
+
     /// Where the Uninstaller looks for apps; nil for the usual app folders.
     static let appFolders: [String]? = flowSandbox.map { _ in [home + "/Applications"] }
 

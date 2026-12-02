@@ -62,6 +62,7 @@ public struct CleanupResult: Codable, Sendable, Equatable {
 /// The part of RoomyDisk that made a clean, kept in the history. Older history lines have none.
 public enum CleanupTool: String, Codable, Sendable, CaseIterable {
     case smartClean, duplicates, uninstaller, spaceHunters, review, quickClean, compress, loginItems, shortcuts, commandLine
+    case developerSpace
 }
 
 public struct CleanupReport: Codable, Sendable, Equatable {

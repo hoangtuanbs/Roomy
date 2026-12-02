@@ -482,7 +482,7 @@
 "Device support files" = "Tệp hỗ trợ thiết bị";
 "Disk images and installer packages in Downloads that are more than 30 days old. Once an app is installed, you rarely need its installer again." = "Ảnh đĩa và gói cài đặt trong Tải xuống đã hơn 30 ngày. Sau khi ứng dụng đã được cài, bạn hiếm khi cần lại gói cài đặt.";
 "Double-click to preview" = "Nhấp đúp để xem trước";
-"Downloads that npm, Yarn, pnpm, pip, Homebrew, CocoaPods, Gradle and Cargo keep so they can install packages again without downloading them. They download what they need on the next install." = "Các bản tải xuống mà npm, Yarn, pnpm, pip, Homebrew, CocoaPods, Gradle và Cargo giữ lại để cài gói mà không cần tải lại. Chúng sẽ tải những gì cần khi cài lần sau.";
+"Downloads that package managers such as npm, pip, Homebrew, Cargo and Go keep so they can install packages again without downloading them. They download what they need on the next install." = "Các tệp tải về mà trình quản lý gói như npm, pip, Homebrew, Cargo và Go giữ lại để cài lại gói mà không cần tải lại. Lần cài sau, chúng sẽ tải những gì cần.";
 "Every 6 hours" = "Mỗi 6 giờ";
 "Every hour" = "Mỗi giờ";
 "Everything in Downloads was used in the last 90 days." = "Mọi thứ trong Tải xuống đều đã được dùng trong 90 ngày qua.";
@@ -1062,3 +1062,79 @@
 /* Duplicates: the labels VoiceOver reads for each group and its selection */
 "%@, %lld copies, %@ each" = "%@, %lld bản sao, mỗi bản %@";
 "%@ of %@ can be freed" = "%@ trên %@ có thể được giải phóng";
+
+/* Developer Space: old projects and virtual machines */
+"Docker Desktop keeps its disk here. Shrink or reset it in Docker Desktop instead of removing it here." = "Docker Desktop lưu đĩa của nó ở đây. Hãy thu nhỏ hoặc đặt lại trong Docker Desktop thay vì xóa tại đây.";
+
+/* Developer Space: the tool sheet, its sections, the confirmations and the menu item */
+"%@ in %@, %@" = "%@ trong %@, %@";
+"%@ to free" = "%@ có thể giải phóng";
+"%@, %@ can be freed" = "%@, %@ có thể giải phóng";
+"%@, %@, %@" = "%@, %@, %@";
+"%lld of %lld in use" = "%lld trên %lld đang dùng";
+"%lld selected · %@" = "%lld mục đã chọn · %@";
+"Build cache" = "Bộ nhớ đệm bản dựng";
+"Clean Up" = "Dọn dẹp";
+"Clean Up…" = "Dọn dẹp…";
+"Clean up %lld %@?" = "Dọn dẹp %lld %@?";
+"Clean up Homebrew" = "Dọn dẹp Homebrew";
+"Clean up Homebrew?" = "Dọn dẹp Homebrew?";
+"Containers" = "Container";
+"Developer Space" = "Không gian nhà phát triển";
+"Developer Space…" = "Không gian nhà phát triển…";
+"Docker could not be cleaned." = "Không thể dọn dẹp Docker.";
+"Docker could not remove %@." = "Docker không thể xóa %@.";
+"Docker deletes its selected data permanently, %@ in all. It can't go to the Trash." = "Docker xóa vĩnh viễn dữ liệu đã chọn, tổng cộng %@. Dữ liệu này không thể vào Thùng rác.";
+"Docker is not installed." = "Chưa cài Docker.";
+"Done. Project builds and virtual machines are in the Trash. Docker, Xcode and Homebrew removed their own data." = "Xong. Bản dựng dự án và máy ảo đã nằm trong Thùng rác. Docker, Xcode và Homebrew đã tự xóa dữ liệu của họ.";
+"Homebrew did not answer, so it was not read." = "Homebrew không phản hồi nên chưa đọc được.";
+"Homebrew freed %@ last time." = "Lần trước Homebrew đã giải phóng %@.";
+"Homebrew is not installed." = "Chưa cài Homebrew.";
+"Homebrew removes old versions and downloads for good. The versions you use stay." = "Homebrew xóa vĩnh viễn các phiên bản và tệp tải về cũ. Các phiên bản bạn đang dùng vẫn giữ nguyên.";
+"In use" = "Đang dùng";
+"Last touched %@" = "Chỉnh sửa lần cuối: %@";
+"Looking…" = "Đang xem…";
+"Never selected for you. Tick only the ones you no longer use; they go to the Trash." = "Không bao giờ được chọn sẵn. Chỉ đánh dấu máy ảo bạn không dùng nữa; chúng sẽ vào Thùng rác.";
+"No old projects with build outputs were found." = "Không tìm thấy dự án cũ nào có thư mục bản dựng.";
+"No old runtimes." = "Không có runtime cũ.";
+"No unavailable simulators." = "Không có trình giả lập nào không dùng được.";
+"No virtual machines were found." = "Không tìm thấy máy ảo nào.";
+"Nothing old to clean up." = "Không có gì cũ để dọn dẹp.";
+"Old builds, Docker, simulators and virtual machines" = "Bản dựng cũ, Docker, trình giả lập và máy ảo";
+"Old projects" = "Dự án cũ";
+"Old runtime %@, %@" = "Runtime cũ %@, %@";
+"Old versions and downloads that Homebrew keeps. Your current versions stay." = "Các phiên bản và tệp tải về cũ mà Homebrew giữ lại. Phiên bản hiện tại vẫn giữ nguyên.";
+"Open Docker" = "Mở Docker";
+"Project builds and virtual machines move to the Trash, so you can put them back. Rebuild project outputs with npm install, cargo build and similar commands." = "Bản dựng dự án và máy ảo sẽ vào Thùng rác để bạn có thể khôi phục. Hãy build lại kết quả dự án bằng npm install, cargo build và các lệnh tương tự.";
+"Remove %lld %@" = "Xóa %lld %@";
+"Runtimes can be downloaded again in Xcode › Settings › Components." = "Có thể tải lại runtime trong Xcode › Settings › Components.";
+"Simulators Xcode can no longer use, and old runtimes. Xcode removes them for good." = "Trình giả lập Xcode không còn dùng được và các runtime cũ. Xcode xóa vĩnh viễn chúng.";
+"Start Docker to see its space." = "Hãy mở Docker để xem dung lượng.";
+"Try Again" = "Thử lại";
+"Untouched for 90 days or more. Their build outputs can be rebuilt, so they are safe to move to the Trash." = "Không đụng đến từ 90 ngày trở lên. Kết quả bản dựng có thể build lại nên an toàn khi chuyển vào Thùng rác.";
+"Unused images, stopped containers, build cache and volumes. Docker deletes these for good." = "Ảnh, container đã dừng, bộ nhớ đệm bản dựng và volume không dùng. Docker xóa vĩnh viễn các mục này.";
+"Virtual machines" = "Máy ảo";
+"Volumes" = "Volume";
+"Volumes can hold databases and other data. Docker removes them for good." = "Volume có thể chứa cơ sở dữ liệu và dữ liệu khác. Docker xóa chúng vĩnh viễn.";
+"Xcode could not remove %@." = "Xcode không thể xóa %@.";
+"Xcode could not remove the unavailable simulators." = "Xcode không thể xóa các trình giả lập không dùng được.";
+"Xcode did not answer, so its simulators were not read." = "Xcode không phản hồi nên chưa đọc được trình giả lập.";
+"Xcode is not installed." = "Chưa cài Xcode.";
+"Xcode removes simulators for good. Runtimes can be downloaded again in Xcode › Settings › Components." = "Xcode xóa vĩnh viễn các trình giả lập. Có thể tải lại runtime trong Xcode › Settings › Components.";
+"Xcode simulators" = "Trình giả lập Xcode";
+"and %lld more projects" = "và %lld dự án khác";
+"build cache" = "bộ nhớ đệm bản dựng";
+"old item" = "mục cũ";
+"old items" = "mục cũ";
+"stopped containers" = "container đã dừng";
+"unavailable simulator" = "trình giả lập không dùng được";
+"unavailable simulators" = "trình giả lập không dùng được";
+"unused images" = "ảnh không dùng";
+"unused volumes" = "volume không dùng";
+"Clean up old project builds, Docker, Xcode simulators, Homebrew and virtual machines" = "Dọn bản dựng dự án cũ, Docker, trình giả lập Xcode, Homebrew và máy ảo";
+
+/* Developer Space: a running virtual machine, Docker on another computer, the selected total and a note */
+"Running now. Shut it down before removing it." = "Đang chạy. Hãy tắt máy ảo trước khi xóa.";
+"Docker is set up to use another computer, so its data is left alone here." = "Docker đang dùng một máy tính khác, nên dữ liệu của nó được giữ nguyên ở đây.";
+"selected" = "đã chọn";
+"Smart Clean also offers package caches." = "Smart Clean cũng đề xuất dọn bộ nhớ đệm của trình quản lý gói.";

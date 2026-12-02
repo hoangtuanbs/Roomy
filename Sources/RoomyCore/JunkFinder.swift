@@ -68,8 +68,12 @@ public struct JunkFinder: Sendable {
     public var simulatorAge: TimeInterval = 180 * 86_400
 
     /// Caches that belong to package managers. They are listed with the package caches instead of app caches.
-    static let packageCacheNames: Set<String> = ["Homebrew", "pip", "Yarn", "CocoaPods", "pnpm"]
+    static let packageCacheNames: Set<String> = [
+        "Homebrew", "pip", "Yarn", "CocoaPods", "pnpm", "go-build", "composer", "deno",
+    ]
 
+    /// Package manager downloads, by the folder they live in under home. Each is only listed when it exists.
+    /// Conda's `pkgs` folders are left out: environments are hard or soft links into them, so only `conda clean` is safe.
     static let packageCaches: [(path: String, name: String)] = [
         (".npm/_cacache", "npm"),
         ("Library/Caches/Yarn", "Yarn"),
@@ -79,6 +83,12 @@ public struct JunkFinder: Sendable {
         ("Library/Caches/CocoaPods", "CocoaPods"),
         (".gradle/caches", "Gradle"),
         (".cargo/registry/cache", "Cargo"),
+        (".cargo/git/checkouts", "Cargo git"),
+        ("Library/Caches/go-build", "Go build"),
+        ("go/pkg/mod/cache/download", "Go modules"),
+        (".bun/install/cache", "Bun"),
+        ("Library/Caches/composer", "Composer"),
+        ("Library/Caches/deno", "Deno"),
     ]
 
     static let installerExtensions: Set<String> = ["dmg", "pkg", "mpkg"]
@@ -231,7 +241,7 @@ public struct JunkFinder: Sendable {
         }
         groups.append(CandidateGroup(
             id: "packageCaches", category: .packages, title: String(localized: "Package manager caches"),
-            explanation: String(localized: "Downloads that npm, Yarn, pnpm, pip, Homebrew, CocoaPods, Gradle and Cargo keep so they can install packages again without downloading them. They download what they need on the next install."),
+            explanation: String(localized: "Downloads that package managers such as npm, pip, Homebrew, Cargo and Go keep so they can install packages again without downloading them. They download what they need on the next install."),
             preselected: true, candidates: packageItems
         ))
 

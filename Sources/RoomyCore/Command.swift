@@ -5,15 +5,23 @@ public enum Command {
     public struct Output: Sendable {
         public let status: Int32
         public let stdout: Data
+        public init(status: Int32, stdout: Data) {
+            self.status = status
+            self.stdout = stdout
+        }
         public var text: String { String(decoding: stdout, as: UTF8.self) }
     }
 
     /// What the tool printed and its exit status, or nil when it could not start or took longer than `timeout`
-    /// seconds, in which case it is stopped.
-    public static func run(_ executable: String, _ arguments: [String], timeout: TimeInterval) -> Output? {
+    /// seconds, in which case it is stopped. `environment` is merged onto the app's own environment (its values win).
+    public static func run(_ executable: String, _ arguments: [String], timeout: TimeInterval,
+                           environment: [String: String]? = nil) -> Output? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
+        if let environment {
+            process.environment = ProcessInfo.processInfo.environment.merging(environment) { _, new in new }
+        }
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
