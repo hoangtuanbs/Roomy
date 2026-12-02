@@ -71,6 +71,14 @@ struct Location: Identifiable, Hashable {
     var isAnswering = true
 }
 
+/// An item waiting for the user to confirm that it goes to the Trash. It holds the path and the words the user was
+/// shown, not a place in the scan, so a scan that changes while the question is up can never send another item.
+struct TrashRequest: Identifiable, Equatable {
+    let id = UUID()
+    let path: String
+    let message: String
+}
+
 @MainActor
 @Observable
 final class AppModel {
@@ -127,7 +135,7 @@ final class AppModel {
     var lastReport: CleanupReport?
     var isCleaning = false
     /// The item waiting for the user to confirm that it goes to the Trash.
-    var trashCandidate: ScanTree.Index?
+    var trashRequest: TrashRequest?
 
     var compressTargets: [ScanTree.Index] = []
     var showCompress = false
@@ -383,6 +391,7 @@ final class AppModel {
         currentFolder = ScanTree.root
         selection = nil
         hovered = nil
+        trashRequest = nil
         lastReport = nil
         scannedAt = nil
         isRefreshing = false
@@ -720,33 +729,53 @@ final class AppModel {
 
     /// Asks the user to confirm that an item goes to the Trash. Items the policy blocks are only explained.
     func requestTrash(_ node: ScanTree.Index) {
-        guard let tree, !isCleaning, !tree.flags(node).contains(.removed) else { return }
+        guard let tree, !tree.flags(node).contains(.removed) else { return }
+        if isCleaning {
+            showTrayNotice(String(localized: "Wait for the items being moved to the Trash."))
+            return
+        }
         let verdict = verdict(for: node)
         if verdict.isBlocked {
             showTrayNotice(String(format: String(localized: "%@ can’t be moved to the Trash. %@"), tree.name(node), verdict.message ?? ""))
             return
         }
-        trashCandidate = node
-    }
-
-    /// The sentence under the confirmation: the name, its size, and any warning about it.
-    func trashMessage(for node: ScanTree.Index) -> String {
-        guard let tree else { return "" }
-        var text = String(format: String(localized: "“%1$@” takes %2$@. It moves to the Trash, where you can still put it back until you empty the Trash."),
-                          tree.name(node), tree.size(node).bytes)
+        var message = String(format: String(localized: "“%1$@” takes %2$@. It moves to the Trash, where you can still put it back until you empty the Trash."),
+                             tree.name(node), tree.size(node).bytes)
         for warning in warnings(for: node) {
-            text += "\n" + warning
+            message += "\n\n" + warning
         }
-        return text
+        trashRequest = TrashRequest(path: tree.path(of: node), message: message)
     }
 
-    /// Moves one item to the Trash through the same cleanup the tray uses, and drops it from the scan. The tray keeps
-    /// its other items. Failures are noted in the tray.
-    func moveToTrash(_ node: ScanTree.Index) {
-        trashCandidate = nil
-        guard let tree, !isCleaning, !tree.flags(node).contains(.removed), !verdict(for: node).isBlocked else { return }
+    /// True when ⌘⌫ can ask to move the selection to the Trash.
+    var canTrashSelection: Bool {
+        guard let tree, let selection, !tree.flags(selection).contains(.removed) else { return false }
+        return !verdict(for: selection).isBlocked
+    }
+
+    /// File > Move to Trash (⌘⌫): asks to move the selected item to the Trash, as Finder does. While text is being
+    /// edited the keys keep deleting to the start of the line, and other windows and sheets are left alone.
+    func trashSelection() {
+        let window = NSApp.keyWindow
+        if let text = window?.firstResponder as? NSTextView {
+            text.deleteToBeginningOfLine(nil)
+            return
+        }
+        guard window?.identifier?.rawValue.hasPrefix("main") == true, window?.attachedSheet == nil, !anySheetOpen,
+              case .ready = state, let selection else { return }
+        requestTrash(selection)
+    }
+
+    /// Moves the item the user confirmed to the Trash through the same cleanup the tray uses, and drops it from the
+    /// scan. The item is looked up again by its path, so a scan that changed meanwhile can never send another item;
+    /// the cleanup checks the safety policy once more right before it moves anything. The tray keeps its other items.
+    /// Failures are noted in the tray.
+    func moveToTrash(_ request: TrashRequest) {
+        trashRequest = nil
+        guard let tree, !isCleaning, let node = tree.index(ofPath: request.path), !tree.flags(node).contains(.removed),
+              !verdict(for: node).isBlocked else { return }
         isCleaning = true
-        let path = tree.path(of: node)
+        let path = request.path
         let bytes = tree.size(node)
         let name = tree.name(node)
         let policy = self.policy
@@ -809,16 +838,23 @@ final class AppModel {
             || showWhatsNew
     }
 
-    /// Space opens and closes Quick Look for the selection, unless a text field is being edited.
+    /// Space opens and closes Quick Look for the selection, and Esc goes back from the file info to the map, unless a
+    /// text field is being edited or a sheet is open.
     private func installKeyMonitor() {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let handled = MainActor.assumeIsolated { () -> Bool in
-                guard let self, event.keyCode == 49,
+                guard let self, event.keyCode == 49 || event.keyCode == 53,
                       event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
                       let window = event.window, !(window is NSPanel), window.attachedSheet == nil,
                       !(window.firstResponder is NSText), !self.anySheetOpen,
                       self.selection != nil, case .ready = self.state else { return false }
-                self.toggleQuickLook()
+                if event.keyCode == 53 {
+                    // Esc leaves the file info for the map. A text field or a sheet keeps its own Esc.
+                    guard self.infoNode != nil else { return false }
+                    self.showMap()
+                } else {
+                    self.toggleQuickLook()
+                }
                 return true
             }
             return handled ? nil : event

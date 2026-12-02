@@ -210,14 +210,14 @@ private struct ResultsView: View {
         }
         .task(id: model.treeVersion) { model.refreshDiskOverview() }
         .confirmationDialog("Move to Trash?",
-                            isPresented: Binding(get: { model.trashCandidate != nil },
-                                                 set: { if !$0 { model.trashCandidate = nil } }),
+                            isPresented: Binding(get: { model.trashRequest != nil },
+                                                 set: { if !$0 { model.trashRequest = nil } }),
                             titleVisibility: .visible,
-                            presenting: model.trashCandidate) { node in
-            Button("Move to Trash", role: .destructive) { model.moveToTrash(node) }
+                            presenting: model.trashRequest) { request in
+            Button("Move to Trash", role: .destructive) { model.moveToTrash(request) }
             Button("Cancel", role: .cancel) {}
-        } message: { node in
-            Text(verbatim: model.trashMessage(for: node))
+        } message: { request in
+            Text(verbatim: request.message)
         }
     }
 }

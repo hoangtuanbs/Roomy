@@ -1301,3 +1301,4 @@
 "%@ can’t be moved to the Trash. %@" = "%@ no se puede mover a la papelera. %@";
 "Couldn’t move %@ to the Trash. %@" = "No se pudo mover %@ a la papelera. %@";
 "Move this file to the Trash" = "Mover este archivo a la Papelera";
+"Wait for the items being moved to the Trash." = "Espera a que los ítems terminen de moverse a la Papelera.";

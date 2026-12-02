@@ -1301,3 +1301,4 @@
 "%@ can’t be moved to the Trash. %@" = "%@をゴミ箱に入れることはできません。%@";
 "Couldn’t move %@ to the Trash. %@" = "%@をゴミ箱に入れられませんでした。%@";
 "Move this file to the Trash" = "このファイルをゴミ箱に入れる";
+"Wait for the items being moved to the Trash." = "ゴミ箱への移動が終わるまでお待ちください。";

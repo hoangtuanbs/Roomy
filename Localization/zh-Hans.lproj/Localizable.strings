@@ -1301,3 +1301,4 @@
 "%@ can’t be moved to the Trash. %@" = "%@无法移到废纸篓。%@";
 "Couldn’t move %@ to the Trash. %@" = "无法将%@移到废纸篓。%@";
 "Move this file to the Trash" = "将此文件移到废纸篓";
+"Wait for the items being moved to the Trash." = "请等待项目移到废纸篓。";

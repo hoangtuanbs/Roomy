@@ -1301,3 +1301,4 @@
 "%@ can’t be moved to the Trash. %@" = "%@ ne peut pas être placé dans la corbeille. %@";
 "Couldn’t move %@ to the Trash. %@" = "Impossible de placer %@ dans la corbeille. %@";
 "Move this file to the Trash" = "Placer ce fichier dans la corbeille";
+"Wait for the items being moved to the Trash." = "Patientez pendant que les éléments sont placés dans la corbeille.";

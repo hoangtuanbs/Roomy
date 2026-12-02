@@ -32,6 +32,11 @@ struct RoomyApp: App {
                     .keyboardShortcut("e", modifiers: [.command, .shift])
                     .disabled(model.tree == nil)
                 Divider()
+                // Like Finder: ⌘⌫ asks to move the selected item to the Trash.
+                Button("Move to Trash") { model.trashSelection() }
+                    .keyboardShortcut(.delete, modifiers: .command)
+                    .disabled(!model.canTrashSelection)
+                Divider()
                 Button("Smart Clean…") { model.openSmartClean() }
                     .keyboardShortcut("k", modifiers: [.command, .shift])
                 Button("Find Duplicates…") { model.openDuplicates() }

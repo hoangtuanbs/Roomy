@@ -1297,7 +1297,8 @@
 "Not recorded" = "Chưa ghi nhận";
 "This file is no longer on disk." = "Tệp này không còn trên đĩa nữa.";
 "Move to Trash?" = "Chuyển vào Thùng rác?";
-"“%1$@” takes %2$@. It moves to the Trash, where you can still put it back until you empty the Trash." = "“%1$@” chiếm %2$@. Tệp sẽ được chuyển vào Thùng rác, nơi bạn vẫn có thể khôi phục cho đến khi làm rỗng Thùng rác.";
+"“%1$@” takes %2$@. It moves to the Trash, where you can still put it back until you empty the Trash." = "“%1$@” chiếm %2$@. Mục này sẽ được chuyển vào Thùng rác, nơi bạn vẫn có thể khôi phục cho đến khi làm rỗng Thùng rác.";
 "%@ can’t be moved to the Trash. %@" = "Không thể chuyển %@ vào Thùng rác. %@";
 "Couldn’t move %@ to the Trash. %@" = "Không thể chuyển %@ vào Thùng rác. %@";
 "Move this file to the Trash" = "Chuyển tệp này vào Thùng rác";
+"Wait for the items being moved to the Trash." = "Hãy đợi các mục được chuyển vào Thùng rác xong.";
