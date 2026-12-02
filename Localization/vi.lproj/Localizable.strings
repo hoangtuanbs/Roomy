@@ -1341,3 +1341,25 @@
 " moved to the Trash" = " đã chuyển vào Thùng rác";
 "folder" = "thư mục";
 "folders" = "thư mục";
+
+/* Folder Limits: strategies, date bases and the checks before a move */
+"Oldest top-level items first" = "Mục cấp cao nhất cũ nhất trước";
+"Oldest files first" = "Tệp cũ nhất trước";
+"Largest files first" = "Tệp lớn nhất trước";
+"Largest top-level items first" = "Mục cấp cao nhất lớn nhất trước";
+"Date modified" = "Ngày sửa đổi";
+"Date added to folder" = "Ngày thêm vào thư mục";
+"Date last opened" = "Ngày mở lần cuối";
+"The limit must be more than zero." = "Giới hạn phải lớn hơn 0.";
+"This folder does not exist." = "Thư mục này không tồn tại.";
+"This is a link. Choose the folder it points to." = "Đây là liên kết. Hãy chọn thư mục mà nó trỏ tới.";
+"This is a package, such as an app or a library. Choose the folder that holds it." = "Đây là gói, chẳng hạn ứng dụng hoặc thư viện. Hãy chọn thư mục chứa nó.";
+"This is not a folder." = "Đây không phải là thư mục.";
+"This is another user's home folder." = "Đây là thư mục cá nhân của người dùng khác.";
+"%@ cannot be read." = "Không thể đọc %@.";
+"The item changed since it was planned." = "Mục đã thay đổi kể từ khi lập kế hoạch.";
+"The item changed size since it was planned." = "Kích thước của mục đã thay đổi kể từ khi lập kế hoạch.";
+"The item is newer than the rule keeps." = "Mục mới hơn khoảng thời gian quy tắc giữ lại.";
+"The item is no longer inside the folder." = "Mục không còn nằm trong thư mục.";
+"The item is no longer there." = "Mục không còn ở đó.";
+"The item was used since it was planned." = "Mục đã được dùng kể từ khi lập kế hoạch.";

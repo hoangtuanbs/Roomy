@@ -1341,3 +1341,25 @@
 " moved to the Trash" = " をゴミ箱へ移動しました";
 "folder" = "フォルダ";
 "folders" = "フォルダ";
+
+/* Folder Limits: strategies, date bases and the checks before a move */
+"Oldest top-level items first" = "古いトップレベル項目から";
+"Oldest files first" = "古いファイルから";
+"Largest files first" = "大きいファイルから";
+"Largest top-level items first" = "大きいトップレベル項目から";
+"Date modified" = "変更日";
+"Date added to folder" = "フォルダに追加した日";
+"Date last opened" = "最後に開いた日";
+"The limit must be more than zero." = "上限は0より大きくしてください。";
+"This folder does not exist." = "このフォルダは存在しません。";
+"This is a link. Choose the folder it points to." = "これはリンクです。リンク先のフォルダを選んでください。";
+"This is a package, such as an app or a library. Choose the folder that holds it." = "これはアプリやライブラリなどのパッケージです。それを含むフォルダを選んでください。";
+"This is not a folder." = "これはフォルダではありません。";
+"This is another user's home folder." = "これは別のユーザのホームフォルダです。";
+"%@ cannot be read." = "%@ を読み込めません。";
+"The item changed since it was planned." = "計画後に項目が変わりました。";
+"The item changed size since it was planned." = "計画後に項目のサイズが変わりました。";
+"The item is newer than the rule keeps." = "項目がルールで残す期間より新しいです。";
+"The item is no longer inside the folder." = "項目はもうフォルダ内にありません。";
+"The item is no longer there." = "項目はもうありません。";
+"The item was used since it was planned." = "計画後に項目が使用されました。";

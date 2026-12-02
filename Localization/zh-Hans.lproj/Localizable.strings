@@ -1341,3 +1341,25 @@
 " moved to the Trash" = " 已移到废纸篓";
 "folder" = "文件夹";
 "folders" = "文件夹";
+
+/* Folder Limits: strategies, date bases and the checks before a move */
+"Oldest top-level items first" = "最旧的顶层项目优先";
+"Oldest files first" = "最旧的文件优先";
+"Largest files first" = "最大的文件优先";
+"Largest top-level items first" = "最大的顶层项目优先";
+"Date modified" = "修改日期";
+"Date added to folder" = "添加到文件夹的日期";
+"Date last opened" = "上次打开日期";
+"The limit must be more than zero." = "限制必须大于零。";
+"This folder does not exist." = "此文件夹不存在。";
+"This is a link. Choose the folder it points to." = "这是一个链接。请选择它指向的文件夹。";
+"This is a package, such as an app or a library. Choose the folder that holds it." = "这是一个包，例如应用或资料库。请选择包含它的文件夹。";
+"This is not a folder." = "这不是文件夹。";
+"This is another user's home folder." = "这是另一个用户的个人文件夹。";
+"%@ cannot be read." = "无法读取 %@。";
+"The item changed since it was planned." = "项目在规划后已更改。";
+"The item changed size since it was planned." = "项目的大小在规划后已更改。";
+"The item is newer than the rule keeps." = "项目比规则保留的期限更新。";
+"The item is no longer inside the folder." = "项目已不在文件夹内。";
+"The item is no longer there." = "项目已不存在。";
+"The item was used since it was planned." = "项目在规划后被使用过。";

@@ -1341,3 +1341,25 @@
 " moved to the Trash" = " in den Papierkorb verschoben";
 "folder" = "Ordner";
 "folders" = "Ordner";
+
+/* Folder Limits: strategies, date bases and the checks before a move */
+"Oldest top-level items first" = "Älteste Objekte der obersten Ebene zuerst";
+"Oldest files first" = "Älteste Dateien zuerst";
+"Largest files first" = "Größte Dateien zuerst";
+"Largest top-level items first" = "Größte Objekte der obersten Ebene zuerst";
+"Date modified" = "Änderungsdatum";
+"Date added to folder" = "Hinzugefügt zum Ordner";
+"Date last opened" = "Zuletzt geöffnet";
+"The limit must be more than zero." = "Das Limit muss größer als null sein.";
+"This folder does not exist." = "Dieser Ordner existiert nicht.";
+"This is a link. Choose the folder it points to." = "Das ist ein Link. Wähle den Ordner, auf den er zeigt.";
+"This is a package, such as an app or a library. Choose the folder that holds it." = "Das ist ein Paket, etwa eine App oder eine Mediathek. Wähle den Ordner, der es enthält.";
+"This is not a folder." = "Das ist kein Ordner.";
+"This is another user's home folder." = "Das ist der Benutzerordner eines anderen Benutzers.";
+"%@ cannot be read." = "%@ kann nicht gelesen werden.";
+"The item changed since it was planned." = "Das Objekt hat sich seit der Planung geändert.";
+"The item changed size since it was planned." = "Die Größe des Objekts hat sich seit der Planung geändert.";
+"The item is newer than the rule keeps." = "Das Objekt ist neuer, als die Regel behält.";
+"The item is no longer inside the folder." = "Das Objekt liegt nicht mehr im Ordner.";
+"The item is no longer there." = "Das Objekt ist nicht mehr da.";
+"The item was used since it was planned." = "Das Objekt wurde seit der Planung benutzt.";

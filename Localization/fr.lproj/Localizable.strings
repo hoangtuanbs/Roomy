@@ -1341,3 +1341,25 @@
 " moved to the Trash" = " déplacé vers la corbeille";
 "folder" = "dossier";
 "folders" = "dossiers";
+
+/* Folder Limits: strategies, date bases and the checks before a move */
+"Oldest top-level items first" = "Éléments de premier niveau les plus anciens d’abord";
+"Oldest files first" = "Fichiers les plus anciens d’abord";
+"Largest files first" = "Fichiers les plus gros d’abord";
+"Largest top-level items first" = "Éléments de premier niveau les plus gros d’abord";
+"Date modified" = "Date de modification";
+"Date added to folder" = "Date d’ajout au dossier";
+"Date last opened" = "Date de dernière ouverture";
+"The limit must be more than zero." = "La limite doit être supérieure à zéro.";
+"This folder does not exist." = "Ce dossier n’existe pas.";
+"This is a link. Choose the folder it points to." = "C’est un lien. Choisis le dossier vers lequel il pointe.";
+"This is a package, such as an app or a library. Choose the folder that holds it." = "C’est un paquet, comme une app ou une bibliothèque. Choisis le dossier qui le contient.";
+"This is not a folder." = "Ce n’est pas un dossier.";
+"This is another user's home folder." = "C’est le dossier de départ d’un autre utilisateur.";
+"%@ cannot be read." = "Impossible de lire %@.";
+"The item changed since it was planned." = "L’élément a changé depuis sa planification.";
+"The item changed size since it was planned." = "La taille de l’élément a changé depuis sa planification.";
+"The item is newer than the rule keeps." = "L’élément est plus récent que ce que la règle conserve.";
+"The item is no longer inside the folder." = "L’élément n’est plus dans le dossier.";
+"The item is no longer there." = "L’élément n’est plus là.";
+"The item was used since it was planned." = "L’élément a été utilisé depuis sa planification.";
