@@ -150,10 +150,13 @@ public struct FolderLimitPlanner: Sendable {
         let candidates = Self.candidates(in: top, strategy: rule.strategy)
             .sorted { Self.precedes($0, $1, strategy: rule.strategy) }
         var picked: [FolderLimitCandidate] = []
+        // What the picks free from the folder: their bytes, or the estimated saving when they are compressed.
         var freed: Int64 = 0
         var skippedBlocked = 0
         var skippedProtected = 0
         var skippedCaution = 0
+        var skippedAlreadyCompressed = 0
+        let compressing = rule.action == .compress
         for candidate in candidates where candidate.bytes > 0 {
             if candidate.verdict.isBlocked {
                 skippedBlocked += 1
@@ -163,18 +166,27 @@ public struct FolderLimitPlanner: Sendable {
                 skippedProtected += 1
                 continue
             }
+            if compressing {
+                // A link cannot be zipped in place, and compressed files would barely shrink.
+                if candidate.isLink { continue }
+                if CompressionEstimate.isAlreadyCompressed(candidate.path) {
+                    skippedAlreadyCompressed += 1
+                    continue
+                }
+            }
             guard freed < needed else { continue }
             if onlyAllowed, candidate.verdict != .allowed {
                 skippedCaution += 1
                 continue
             }
             picked.append(candidate)
-            freed += candidate.bytes
+            freed += compressing ? CompressionEstimate.savedBytes(bytes: candidate.bytes) : candidate.bytes
         }
         return FolderLimitPlan(rule: rule, totalBytes: total, targetBytes: target, overBy: overBy,
                                bytesToFree: needed, picked: picked, shortfall: max(0, needed - freed),
                                skippedBlocked: skippedBlocked, skippedProtected: skippedProtected,
-                               skippedCaution: skippedCaution)
+                               skippedCaution: skippedCaution, skippedAlreadyCompressed: skippedAlreadyCompressed,
+                               estimatedFreedBytes: freed)
     }
 
     /// The items directly inside `folder`, with what is inside them, measured on `basis`.
@@ -225,15 +237,15 @@ public struct FolderLimitPlanner: Sendable {
     }
 }
 
-/// Moves the items of a plan to the Trash. Each item is checked again just before it moves, because the folder may
-/// have changed since the plan was made.
+/// Acts on the items of a plan: moves them to the Trash, deletes them, or compresses them, as the rule's action says.
+/// Each item is checked again just before it is touched, because the folder may have changed since the plan was made.
 public struct FolderLimitCleaner: Sendable {
     public let policy: SafetyPolicy
     public let trasher: Trasher
     public let history: CleanupHistory?
     /// The moment "keep anything newer than N days" counts back from.
     public let now: Date
-    /// True for the automatic clean: an item is moved only when the safety rules allow it outright. One that is
+    /// True for the automatic clean: an item is acted on only when the safety rules allow it outright. One that is
     /// caution now (or anything inside a folder is) is left for the user to review.
     public let onlyAllowed: Bool
 
@@ -246,13 +258,14 @@ public struct FolderLimitCleaner: Sendable {
         self.onlyAllowed = onlyAllowed
     }
 
-    /// Moves each picked item to the Trash unless it no longer matches the plan. `progress` is called after each item.
-    /// The report is kept in the history with the tool `.folderLimits`.
-    public func clean(_ plan: FolderLimitPlan, progress: ((CleanupResult) -> Void)? = nil) -> CleanupReport {
+    /// Acts on each picked item unless it no longer matches the plan. `progress` is called after each item. The report
+    /// is kept in the history with the tool `.folderLimits`.
+    public func clean(_ plan: FolderLimitPlan, progress: ((CleanupResult) -> Void)? = nil) async -> CleanupReport {
         let rule = plan.rule
         let folder = DiskScanner.standardize(rule.folderPath)
         let folderProblem = FolderLimitRule.validate(folder: folder, policy: policy)
         let walker = FolderWalker(policy: policy, basis: rule.dateBasis)
+        let compression = CompressionService(policy: policy, trasher: trasher, history: nil)
         var results: [CleanupResult] = []
         for item in plan.picked {
             let skip = folderProblem ?? reasonToSkip(item, folder: folder, rule: rule, walker: walker)
@@ -260,12 +273,7 @@ public struct FolderLimitCleaner: Sendable {
             if let skip {
                 result = CleanupResult(path: item.path, bytes: item.bytes, trashedTo: nil, error: skip)
             } else {
-                do {
-                    let destination = try trasher.moveToTrash(path: item.path)
-                    result = CleanupResult(path: item.path, bytes: item.bytes, trashedTo: destination, error: nil)
-                } catch {
-                    result = CleanupResult(path: item.path, bytes: item.bytes, trashedTo: nil, error: error.localizedDescription)
-                }
+                result = await act(on: item, rule: rule, compression: compression)
             }
             results.append(result)
             progress?(result)
@@ -275,8 +283,41 @@ public struct FolderLimitCleaner: Sendable {
         return report
     }
 
-    /// Why `item` must not be moved now, or nil when it still matches the plan. Links on the way are followed only to
-    /// check where an item lies; nothing is ever moved through a link.
+    /// What the rule's action does to one item that has passed the checks. The bytes recorded are the bytes freed:
+    /// the item's own for trash and delete, the saving for compress.
+    private func act(on item: FolderLimitCandidate, rule: FolderLimitRule, compression: CompressionService) async -> CleanupResult {
+        switch rule.action {
+        case .trash:
+            do {
+                let destination = try trasher.moveToTrash(path: item.path)
+                return CleanupResult(path: item.path, bytes: item.bytes, trashedTo: destination, error: nil)
+            } catch {
+                return CleanupResult(path: item.path, bytes: item.bytes, trashedTo: nil, error: error.localizedDescription)
+            }
+        case .deletePermanently:
+            do {
+                // removeItem deletes a symbolic link itself, never what it points to (as TrashEmptier does).
+                try FileManager.default.removeItem(atPath: item.path)
+                return CleanupResult(path: item.path, bytes: item.bytes, trashedTo: nil, error: nil)
+            } catch {
+                return CleanupResult(path: item.path, bytes: item.bytes, trashedTo: nil, error: error.localizedDescription)
+            }
+        case .compress:
+            let removal: CompressionService.OriginalRemoval = rule.compressThenDeleteOriginal ? .delete : .trash
+            let outcome = await compression.compress(path: item.path, originalBytes: item.bytes, removing: removal)
+            return CleanupResult(path: item.path, bytes: outcome.savedBytes, trashedTo: outcome.trashedTo, error: outcome.error)
+        }
+    }
+
+    /// How far the folder is still over its limit, measured now. 0 when it is within the limit or cannot be read.
+    /// Read after a clean, because a compress saves an estimate only.
+    public func stillOver(_ rule: FolderLimitRule) -> Int64 {
+        guard let total = try? FolderLimitPlanner(policy: policy, now: now).measure(rule.folderPath) else { return 0 }
+        return max(0, total - rule.limitBytes)
+    }
+
+    /// Why `item` must not be acted on now, or nil when it still matches the plan. Links on the way are followed only
+    /// to check where an item lies; nothing is ever moved or deleted through a link.
     func reasonToSkip(_ item: FolderLimitCandidate, folder: String, rule: FolderLimitRule,
                       walker: FolderWalker) -> String? {
         guard let entry = DirectoryReader.entry(atPath: item.path) else {

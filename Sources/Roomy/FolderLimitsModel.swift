@@ -186,7 +186,7 @@ final class FolderLimitsModel {
         cleanedShortfall = plan.shortfall
         let cleaner = FolderLimitCleaner(policy: policy, trasher: trasher, history: AppEnvironment.history, now: now())
         Task.detached(priority: .userInitiated) {
-            let report = cleaner.clean(plan) { result in
+            let report = await cleaner.clean(plan) { result in
                 Task { @MainActor in self.advanceClean(result) }
             }
             try? await Task.sleep(for: .milliseconds(450))

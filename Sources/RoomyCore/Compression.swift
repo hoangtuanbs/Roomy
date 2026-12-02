@@ -206,3 +206,27 @@ private final class ProcessBox: @unchecked Sendable {
     }
 }
 #endif
+
+/// What compressing is expected to save, before it is tried. Folder limits use it to pick enough items for a compress.
+public enum CompressionEstimate {
+    /// Files that are already compressed: archives, disk images, video, audio, pictures and PDFs. Zipping them saves
+    /// next to nothing, so a compress never picks them. RoomyDisk's own archives end in .zip, so they are left alone too.
+    public static let alreadyCompressedExtensions: Set<String> = [
+        "zip", "gz", "tgz", "xz", "bz2", "7z", "rar", "dmg",
+        "mp4", "mov", "m4v", "mkv", "mp3", "aac", "m4a",
+        "jpg", "jpeg", "heic", "heif", "png", "gif", "webp", "pdf",
+    ]
+
+    /// The share of its bytes that zipping is expected to save: half, a simple guess for text-like and unknown content.
+    public static let expectedSavingPercent: Int64 = 50
+
+    /// True when the file name ends in one of `alreadyCompressedExtensions`.
+    public static func isAlreadyCompressed(_ path: String) -> Bool {
+        alreadyCompressedExtensions.contains((path as NSString).pathExtension.lowercased())
+    }
+
+    /// The bytes compressing an item of `bytes` is expected to save.
+    public static func savedBytes(bytes: Int64) -> Int64 {
+        max(0, bytes * expectedSavingPercent / 100)
+    }
+}

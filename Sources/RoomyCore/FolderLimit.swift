@@ -66,6 +66,39 @@ public enum FolderDateBasis: String, Codable, CaseIterable, Sendable {
     }
 }
 
+/// What cleaning does with each item a limit picks.
+public enum FolderLimitAction: String, Codable, CaseIterable, Sendable {
+    /// Moved to the Trash, where Put Back restores it. The default.
+    case trash
+    /// Removed at once. Frees the space immediately; nothing can be put back.
+    case deletePermanently
+    /// Zipped next to the item, the archive checked, then the original is moved to the Trash or deleted (see
+    /// `FolderLimitRule.compressThenDeleteOriginal`).
+    case compress
+
+    public var label: String {
+        switch self {
+        case .trash: return String(localized: "Move to the Trash")
+        case .deletePermanently: return String(localized: "Delete right away")
+        case .compress: return String(localized: "Compress")
+        }
+    }
+
+    /// The name used on the command line: `trash`, `delete` or `compress`.
+    public var commandName: String {
+        switch self {
+        case .trash: return "trash"
+        case .deletePermanently: return "delete"
+        case .compress: return "compress"
+        }
+    }
+
+    /// The action with this command line name, or nil.
+    public static func named(_ commandName: String) -> FolderLimitAction? {
+        allCases.first { $0.commandName == commandName }
+    }
+}
+
 // MARK: Rules
 
 /// A folder with a size limit, and how it is cleaned when it goes over.
@@ -84,10 +117,16 @@ public struct FolderLimitRule: Codable, Identifiable, Equatable, Sendable {
     /// Cleans by itself when the folder goes over. When false, RoomyDisk only tells the user.
     public var autoClean: Bool
     public var enabled: Bool
+    /// What happens to each picked item. Trash by default.
+    public var action: FolderLimitAction
+    /// With `.compress`: true deletes the original once its archive is checked, so the space is freed. False moves the
+    /// original to the Trash, where Put Back restores it. Ignored by the other actions.
+    public var compressThenDeleteOriginal: Bool
 
     public init(id: UUID = UUID(), folderPath: String, limitBytes: Int64,
                 strategy: FolderCleaningStrategy = .oldestTopLevelFirst, dateBasis: FolderDateBasis = .modified,
-                keepNewerThanDays: Int = 0, cleanDownToPercent: Int = 100, autoClean: Bool = false, enabled: Bool = true) {
+                keepNewerThanDays: Int = 0, cleanDownToPercent: Int = 100, autoClean: Bool = false, enabled: Bool = true,
+                action: FolderLimitAction = .trash, compressThenDeleteOriginal: Bool = false) {
         self.id = id
         self.folderPath = DiskScanner.standardize(folderPath)
         self.limitBytes = limitBytes
@@ -97,10 +136,19 @@ public struct FolderLimitRule: Codable, Identifiable, Equatable, Sendable {
         self.cleanDownToPercent = min(100, max(1, cleanDownToPercent))
         self.autoClean = autoClean
         self.enabled = enabled
+        self.action = action
+        self.compressThenDeleteOriginal = compressThenDeleteOriginal
+    }
+
+    /// True when cleaning removes items for good rather than into the Trash: a delete, or a compress that deletes the
+    /// original. The sheet and the automatic clean ask first for these.
+    public var removesForGood: Bool {
+        action == .deletePermanently || (action == .compress && compressThenDeleteOriginal)
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, folderPath, limitBytes, strategy, dateBasis, keepNewerThanDays, cleanDownToPercent, autoClean, enabled
+        case action, compressThenDeleteOriginal
     }
 
     /// Keys that an older version did not write take their defaults, and a value a newer version wrote that this one
@@ -116,7 +164,9 @@ public struct FolderLimitRule: Codable, Identifiable, Equatable, Sendable {
             keepNewerThanDays: (try? container.decodeIfPresent(Int.self, forKey: .keepNewerThanDays)) ?? 0,
             cleanDownToPercent: (try? container.decodeIfPresent(Int.self, forKey: .cleanDownToPercent)) ?? 100,
             autoClean: (try? container.decodeIfPresent(Bool.self, forKey: .autoClean)) ?? false,
-            enabled: (try? container.decodeIfPresent(Bool.self, forKey: .enabled)) ?? true
+            enabled: (try? container.decodeIfPresent(Bool.self, forKey: .enabled)) ?? true,
+            action: (try? container.decodeIfPresent(FolderLimitAction.self, forKey: .action)) ?? .trash,
+            compressThenDeleteOriginal: (try? container.decodeIfPresent(Bool.self, forKey: .compressThenDeleteOriginal)) ?? false
         )
     }
 
@@ -188,7 +238,7 @@ public struct FolderLimitPlan: Sendable, Equatable {
     public let overBy: Int64
     /// What has to leave the folder to reach `targetBytes`. 0 when the folder is within the limit.
     public let bytesToFree: Int64
-    /// The items to move to the Trash, in the order the strategy gives.
+    /// The items to act on, in the order the strategy gives.
     public let picked: [FolderLimitCandidate]
     /// What is still to free after every allowed item has been picked. 0 when the picks are enough.
     public let shortfall: Int64
@@ -199,8 +249,14 @@ public struct FolderLimitPlan: Sendable, Equatable {
     /// Items the automatic clean left for the user to review, because the safety rules mark them as caution. Always 0
     /// for a plan made for the sheet, which offers them with their caution message.
     public var skippedCaution: Int = 0
+    /// Items left out of a compress plan because they are already compressed (archives, disk images, media, PDFs).
+    public var skippedAlreadyCompressed: Int = 0
+    /// What the picks are expected to free from the folder: their bytes for trash and delete, and the estimated saving
+    /// for compress (see `CompressionEstimate`).
+    public var estimatedFreedBytes: Int64 = 0
 
     public var isOverLimit: Bool { overBy > 0 }
+    /// The bytes on disk of the picked items, before any compression.
     public var pickedBytes: Int64 { picked.reduce(0) { $0 + $1.bytes } }
 }
 

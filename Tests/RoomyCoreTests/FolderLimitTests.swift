@@ -75,7 +75,7 @@ final class FolderLimitTests: XCTestCase {
         try file("new.bin", modified: date(2025, 9, 1))
     }
 
-    func testMeasureCountsEverythingInside() throws {
+    func testMeasureCountsEverythingInside() async throws {
         try file("a.bin", modified: date(2020, 1, 1))
         try file("sub/b.bin", modified: date(2020, 1, 1))
         let measured = try total()
@@ -83,7 +83,7 @@ final class FolderLimitTests: XCTestCase {
         XCTAssertLessThan(measured, 2 * mib + 65_536)
     }
 
-    func testOldestTopLevelFirstUsesTheNewestDateInsideEachFolder() throws {
+    func testOldestTopLevelFirstUsesTheNewestDateInsideEachFolder() async throws {
         try makeMixedFolder()
         let plan = try makePlan(.oldestTopLevelFirst, limit: try total() - mib * 3 / 2)
         // Order by date: old.bin (2019), mid (2023, its newest), stale (2024), new.bin (2025).
@@ -95,7 +95,7 @@ final class FolderLimitTests: XCTestCase {
         XCTAssertFalse(plan.picked[0].isDirectory)
     }
 
-    func testOldestFilesFirstPicksFilesAcrossFolders() throws {
+    func testOldestFilesFirstPicksFilesAcrossFolders() async throws {
         try makeMixedFolder()
         let plan = try makePlan(.oldestFilesFirst, limit: try total() - mib * 5 / 2)
         // Order by date: stale/a (2018), old (2019), mid/a (2020), mid/b (2023), stale/b (2024), new (2025).
@@ -103,7 +103,7 @@ final class FolderLimitTests: XCTestCase {
         XCTAssertEqual(plan.shortfall, 0)
     }
 
-    func testLargestFilesFirstPicksBiggestFiles() throws {
+    func testLargestFilesFirstPicksBiggestFiles() async throws {
         try file("big.bin", bytes: 3 * mib, modified: date(2025, 1, 1))
         try file("mid/a.bin", bytes: mib, modified: date(2019, 1, 1))
         try file("mid/b.bin", bytes: 2 * mib, modified: date(2022, 1, 1))
@@ -113,7 +113,7 @@ final class FolderLimitTests: XCTestCase {
         XCTAssertEqual(plan.shortfall, 0)
     }
 
-    func testLargestTopLevelFirstPicksWholeBiggestItems() throws {
+    func testLargestTopLevelFirstPicksWholeBiggestItems() async throws {
         try file("big.bin", bytes: 3 * mib, modified: date(2025, 1, 1))
         try file("mid/a.bin", bytes: mib, modified: date(2019, 1, 1))
         try file("mid/b.bin", bytes: mib, modified: date(2019, 1, 1))
@@ -123,7 +123,7 @@ final class FolderLimitTests: XCTestCase {
         XCTAssertEqual(plan.shortfall, 0)
     }
 
-    func testPackageCountsAsOneFile() throws {
+    func testPackageCountsAsOneFile() async throws {
         try file("Tool.app/Contents/a.bin", modified: date(2019, 1, 1))
         try file("Tool.app/Contents/b.bin", modified: date(2019, 1, 1))
         try file("plain.bin", modified: date(2021, 1, 1))
@@ -133,7 +133,7 @@ final class FolderLimitTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(plan.picked[0].bytes, 2 * mib)
     }
 
-    func testKeepNewerThanDaysProtectsRecentItems() throws {
+    func testKeepNewerThanDaysProtectsRecentItems() async throws {
         try file("old1.bin", modified: date(2019, 1, 1))
         try file("old2.bin", modified: date(2020, 1, 1))
         try file("recent.bin", modified: now.addingTimeInterval(-2 * 86_400))
@@ -143,7 +143,7 @@ final class FolderLimitTests: XCTestCase {
         XCTAssertEqual(plan.shortfall, mib / 2)
     }
 
-    func testCleanDownToPercentLeavesHeadroom() throws {
+    func testCleanDownToPercentLeavesHeadroom() async throws {
         try file("a.bin", modified: date(2019, 1, 1))
         try file("b.bin", modified: date(2020, 1, 1))
         try file("c.bin", modified: date(2021, 1, 1))
@@ -159,7 +159,7 @@ final class FolderLimitTests: XCTestCase {
         XCTAssertEqual(exact.picked.count, 2)
     }
 
-    func testShortfallWhenEverythingIsProtected() throws {
+    func testShortfallWhenEverythingIsProtected() async throws {
         try file("a.bin", modified: now.addingTimeInterval(-86_400))
         try file("b.bin", modified: now.addingTimeInterval(-86_400))
         let limit = try total() - mib * 3 / 2
@@ -170,7 +170,7 @@ final class FolderLimitTests: XCTestCase {
         XCTAssertEqual(plan.shortfall, plan.bytesToFree)
     }
 
-    func testNothingPlannedWhenWithinTheLimit() throws {
+    func testNothingPlannedWhenWithinTheLimit() async throws {
         try file("a.bin", modified: date(2019, 1, 1))
         let plan = try makePlan(.oldestFilesFirst, limit: try total() + 1)
         XCTAssertFalse(plan.isOverLimit)
@@ -178,7 +178,7 @@ final class FolderLimitTests: XCTestCase {
         XCTAssertEqual(plan.bytesToFree, 0)
     }
 
-    func testBlockedItemsAreSkipped() throws {
+    func testBlockedItemsAreSkipped() async throws {
         // A Photos library's contents are never moved, so the library is left alone even though it is oldest.
         try file("Old.photoslibrary/originals/a.jpg", modified: date(2019, 1, 1))
         try file("plain.bin", modified: date(2021, 1, 1))
@@ -188,7 +188,7 @@ final class FolderLimitTests: XCTestCase {
         XCTAssertEqual(plan.shortfall, 0)
     }
 
-    func testPlanRefusesFoldersThatCannotHaveALimit() {
+    func testPlanRefusesFoldersThatCannotHaveALimit() async {
         XCTAssertThrowsError(try planner.plan(for: FolderLimitRule(folderPath: home, limitBytes: mib)))
         XCTAssertThrowsError(try planner.plan(for: FolderLimitRule(folderPath: "/", limitBytes: mib)))
         XCTAssertThrowsError(try planner.plan(for: FolderLimitRule(folderPath: folder, limitBytes: 0))) { error in
@@ -198,32 +198,32 @@ final class FolderLimitTests: XCTestCase {
 
     // MARK: Checks before moving
 
-    func testCleanerMovesThePlannedItemsAndTagsTheReport() throws {
+    func testCleanerMovesThePlannedItemsAndTagsTheReport() async throws {
         try file("a.bin", modified: date(2019, 1, 1))
         try file("b.bin", modified: date(2020, 1, 1))
         let plan = try makePlan(.oldestFilesFirst, limit: try total() - mib * 3 / 2)
         let trasher = TestTrasher(folder: base + "/trash")
-        let report = cleaner(trasher).clean(plan)
+        let report = await cleaner(trasher).clean(plan)
         XCTAssertEqual(report.tool, .folderLimits)
         XCTAssertEqual(report.failed.count, 0)
         XCTAssertEqual(report.freedBytes, plan.pickedBytes)
         XCTAssertEqual(trasher.moved, [folder + "/a.bin", folder + "/b.bin"])
     }
 
-    func testCleanerSkipsItemDeletedAfterPlanning() throws {
+    func testCleanerSkipsItemDeletedAfterPlanning() async throws {
         try file("a.bin", modified: date(2019, 1, 1))
         try file("b.bin", modified: date(2020, 1, 1))
         let plan = try makePlan(.oldestFilesFirst, limit: try total() - mib * 3 / 2)
         try fm.removeItem(atPath: folder + "/a.bin")
         let trasher = TestTrasher(folder: base + "/trash")
-        let report = cleaner(trasher).clean(plan)
+        let report = await cleaner(trasher).clean(plan)
         XCTAssertEqual(report.results.count, 2)
         XCTAssertNotNil(report.results[0].error)
         XCTAssertTrue(report.results[1].succeeded)
         XCTAssertEqual(trasher.moved, [folder + "/b.bin"])
     }
 
-    func testCleanerSkipsFileReplacedByLinkOutside() throws {
+    func testCleanerSkipsFileReplacedByLinkOutside() async throws {
         try file("a.bin", modified: date(2019, 1, 1))
         try file("b.bin", modified: date(2020, 1, 1))
         let plan = try makePlan(.oldestFilesFirst, limit: try total() - mib * 3 / 2)
@@ -232,13 +232,13 @@ final class FolderLimitTests: XCTestCase {
         try fm.removeItem(atPath: folder + "/a.bin")
         try fm.createSymbolicLink(atPath: folder + "/a.bin", withDestinationPath: outside)
         let trasher = TestTrasher(folder: base + "/trash")
-        let report = cleaner(trasher).clean(plan)
+        let report = await cleaner(trasher).clean(plan)
         XCTAssertNotNil(report.results[0].error)
         XCTAssertEqual(trasher.moved, [folder + "/b.bin"])
         XCTAssertTrue(fm.fileExists(atPath: outside))
     }
 
-    func testCleanerSkipsItemWhoseFolderIsNowALinkOutside() throws {
+    func testCleanerSkipsItemWhoseFolderIsNowALinkOutside() async throws {
         try file("sub/x.bin", modified: date(2019, 1, 1))
         try file("other.bin", modified: date(2020, 1, 1))
         let plan = try makePlan(.oldestFilesFirst, limit: try total() - mib * 3 / 2)
@@ -252,7 +252,7 @@ final class FolderLimitTests: XCTestCase {
         try fm.createSymbolicLink(atPath: folder + "/sub", withDestinationPath: outsideFolder)
 
         let trasher = TestTrasher(folder: base + "/trash")
-        let report = cleaner(trasher).clean(plan)
+        let report = await cleaner(trasher).clean(plan)
         XCTAssertNotNil(report.results[0].error)
         XCTAssertTrue(report.results[1].succeeded)
         XCTAssertEqual(trasher.moved, [folder + "/other.bin"])
@@ -261,7 +261,7 @@ final class FolderLimitTests: XCTestCase {
 
     /// A plan item in a sibling folder whose name starts with the folder's name (watch-old next to watch) is not
     /// inside the folder, and is never moved.
-    func testCleanerRefusesItemInSiblingFolderWithTheSamePrefix() throws {
+    func testCleanerRefusesItemInSiblingFolderWithTheSamePrefix() async throws {
         try file("a.bin", modified: date(2019, 1, 1))
         let plan = try makePlan(.oldestFilesFirst, limit: mib / 2)
         let sibling = folder + "-old/a.bin"
@@ -275,14 +275,14 @@ final class FolderLimitTests: XCTestCase {
                                        overBy: plan.overBy, bytesToFree: plan.bytesToFree, picked: [moved],
                                        shortfall: 0, skippedBlocked: 0, skippedProtected: 0)
         let trasher = TestTrasher(folder: base + "/trash")
-        let report = cleaner(trasher).clean(tampered)
+        let report = await cleaner(trasher).clean(tampered)
         XCTAssertNotNil(report.results[0].error)
         XCTAssertEqual(trasher.moved, [])
         XCTAssertTrue(fm.fileExists(atPath: sibling))
     }
 
     /// A link inside the folder counts as the link, not what it points to, and only the link moves.
-    func testLinkToABigFileOutsideCountsAsTheLink() throws {
+    func testLinkToABigFileOutsideCountsAsTheLink() async throws {
         let outside = base + "/big-outside.bin"
         try Data(repeating: 1, count: Int(mib * 8)).write(to: URL(fileURLWithPath: outside))
         try fm.createSymbolicLink(atPath: folder + "/link.bin", withDestinationPath: outside)
@@ -295,13 +295,13 @@ final class FolderLimitTests: XCTestCase {
             XCTAssertLessThan(link.bytes, mib)
         }
         let trasher = TestTrasher(folder: base + "/trash")
-        _ = cleaner(trasher).clean(plan)
+        _ = await cleaner(trasher).clean(plan)
         XCTAssertTrue(fm.fileExists(atPath: outside), "the link's target was moved")
     }
 
     /// The sheet offers caution items with their message; the automatic clean takes only items allowed outright, and
     /// its cleaner leaves a caution item in place even when a plan lists it.
-    func testAutomaticCleanTakesOnlyAllowedItems() throws {
+    func testAutomaticCleanTakesOnlyAllowedItems() async throws {
         try file("repo/.git/objects/pack.bin", bytes: mib * 2, modified: date(2018, 1, 1))
         try file("plain.bin", modified: date(2019, 1, 1))
         try file("keep.bin", modified: date(2025, 1, 1))
@@ -322,30 +322,30 @@ final class FolderLimitTests: XCTestCase {
         // Even with a plan that lists it, the automatic cleaner does not move the caution item.
         let trasher = TestTrasher(folder: base + "/trash")
         let auto = FolderLimitCleaner(policy: policy, trasher: trasher, history: nil, now: now, onlyAllowed: true)
-        let report = auto.clean(manual)
+        let report = await auto.clean(manual)
         XCTAssertNotNil(report.results[0].error)
         XCTAssertEqual(trasher.moved, [])
         XCTAssertTrue(fm.fileExists(atPath: folder + "/repo/.git/objects/pack.bin"))
 
         // The sheet's cleaner, after the user confirmed, does move it.
-        let sheet = cleaner(trasher).clean(manual)
+        let sheet = await cleaner(trasher).clean(manual)
         XCTAssertTrue(sheet.results[0].succeeded)
     }
 
     /// A file opened or changed after the plan was made is left where it is.
-    func testCleanerSkipsItemChangedAfterPlanning() throws {
+    func testCleanerSkipsItemChangedAfterPlanning() async throws {
         try file("a.bin", modified: date(2019, 1, 1))
         try file("b.bin", modified: date(2020, 1, 1))
         let plan = try makePlan(.oldestFilesFirst, limit: try total() - mib * 3 / 2)
         try fm.setAttributes([.modificationDate: date(2025, 1, 1)], ofItemAtPath: folder + "/a.bin")
         let trasher = TestTrasher(folder: base + "/trash")
-        let report = cleaner(trasher).clean(plan)
+        let report = await cleaner(trasher).clean(plan)
         XCTAssertNotNil(report.results[0].error)
         XCTAssertEqual(trasher.moved, [folder + "/b.bin"])
     }
 
     /// Allowing standard home folders as limit folders did not loosen the rules every other tool uses.
-    func testStandardHomeFoldersAreStillBlockedForEveryOtherTool() throws {
+    func testStandardHomeFoldersAreStillBlockedForEveryOtherTool() async throws {
         for name in ["Downloads", "Desktop", "Documents", "Library", "Pictures", "Movies", "Music", "Applications", "Public"] {
             let path = home + "/" + name
             try fm.createDirectory(atPath: path, withIntermediateDirectories: true)
@@ -359,14 +359,14 @@ final class FolderLimitTests: XCTestCase {
 
     // MARK: Rules
 
-    func testValidateRefusesAnotherUsersHomeFolder() {
+    func testValidateRefusesAnotherUsersHomeFolder() async {
         XCTAssertEqual(FolderLimitRule.validate(folder: "/Users/someone-else", policy: policy),
                        String(localized: "This is another user's home folder."))
         XCTAssertNotEqual(FolderLimitRule.validate(folder: "/Users/Shared", policy: policy),
                           String(localized: "This is another user's home folder."))
     }
 
-    func testValidateRefusesTheWholeDiskTheHomeFolderAndSystemFolders() throws {
+    func testValidateRefusesTheWholeDiskTheHomeFolderAndSystemFolders() async throws {
         try file("a.bin", modified: date(2019, 1, 1))
         XCTAssertNotNil(FolderLimitRule.validate(folder: "/", policy: policy))
         XCTAssertNotNil(FolderLimitRule.validate(folder: home, policy: policy))
@@ -379,7 +379,7 @@ final class FolderLimitTests: XCTestCase {
 
     /// A Downloads-like folder under the home folder can have a limit: its own folder is never moved, only what is
     /// inside it. Library itself cannot, though folders inside it can.
-    func testValidateAllowsStandardHomeFoldersAndRefusesLibraryItself() throws {
+    func testValidateAllowsStandardHomeFoldersAndRefusesLibraryItself() async throws {
         for name in ["Downloads", "Desktop", "Documents", "Movies", "Pictures", "Music"] {
             let path = home + "/" + name
             try fm.createDirectory(atPath: path, withIntermediateDirectories: true)
@@ -393,7 +393,7 @@ final class FolderLimitTests: XCTestCase {
     }
 
     /// The background check: off or within the limit does nothing, over the limit tells once, and auto clean moves.
-    func testBackgroundActionTellsOnceAndCleansWhenAsked() {
+    func testBackgroundActionTellsOnceAndCleansWhenAsked() async {
         XCTAssertEqual(FolderLimitAlerts.action(enabled: false, overBy: 5, autoClean: true, wasNotified: false), .none)
         XCTAssertEqual(FolderLimitAlerts.action(enabled: true, overBy: 0, autoClean: false, wasNotified: false), .none)
         XCTAssertEqual(FolderLimitAlerts.action(enabled: true, overBy: 5, autoClean: false, wasNotified: false), .notify)
@@ -411,7 +411,7 @@ final class FolderLimitTests: XCTestCase {
     }
 
     /// An automatic clean that moved nothing is told about once, not after every check.
-    func testAutoCleanThatMovedNothingTellsOnce() {
+    func testAutoCleanThatMovedNothingTellsOnce() async {
         XCTAssertEqual(FolderLimitAlerts.afterClean(moved: 2, wasNotified: true), .clean)
         XCTAssertEqual(FolderLimitAlerts.afterClean(moved: 0, wasNotified: false), .notify)
         XCTAssertEqual(FolderLimitAlerts.afterClean(moved: 0, wasNotified: true), .quiet)
@@ -420,7 +420,7 @@ final class FolderLimitTests: XCTestCase {
         XCTAssertTrue(told.contains(id))
     }
 
-    func testStoreRoundTripsRules() throws {
+    func testStoreRoundTripsRules() async throws {
         let url = URL(fileURLWithPath: base + "/state/folder-limits.json")
         let store = FolderLimitStore(fileURL: url)
         XCTAssertEqual(store.load(), [])
@@ -433,7 +433,7 @@ final class FolderLimitTests: XCTestCase {
         XCTAssertEqual(store.load(), rules)
     }
 
-    func testOldRulesDecodeWithDefaultsAndBadOnesAreLeftOut() throws {
+    func testOldRulesDecodeWithDefaultsAndBadOnesAreLeftOut() async throws {
         let json = """
         [
           {"folderPath": "/Users/someone/Movies/Captures", "limitBytes": 5000000000},
@@ -460,7 +460,7 @@ final class FolderLimitTests: XCTestCase {
 
     // MARK: History
 
-    func testFolderLimitsReportRoundTripsAndOldReportsStillDecode() throws {
+    func testFolderLimitsReportRoundTripsAndOldReportsStillDecode() async throws {
         XCTAssertTrue(CleanupTool.allCases.contains(.folderLimits))
         let report = CleanupReport(date: now, results: [CleanupResult(path: "/a", bytes: 5, trashedTo: "/t", error: nil)],
                                    tool: .folderLimits)
@@ -480,7 +480,7 @@ final class FolderLimitTests: XCTestCase {
 
     // MARK: Command line
 
-    func testCommandReadsItsOptions() throws {
+    func testCommandReadsItsOptions() async throws {
         let options = try FolderLimitCommand.options(["~/Downloads", "--max", "20GB", "--strategy", "largest-top",
                                                       "--keep-days", "7", "--apply"])
         XCTAssertEqual(options, FolderLimitCommand.Options(folder: "~/Downloads", limitBytes: 20_000_000_000,
@@ -491,7 +491,7 @@ final class FolderLimitTests: XCTestCase {
         XCTAssertFalse(defaults.apply)
     }
 
-    func testCommandReportsBadArguments() {
+    func testCommandReportsBadArguments() async {
         func parseError(_ arguments: [String]) -> FolderLimitCommand.ParseError? {
             do {
                 _ = try FolderLimitCommand.options(arguments)
@@ -509,7 +509,7 @@ final class FolderLimitTests: XCTestCase {
         XCTAssertEqual(parseError(["/x", "--max", "1GB", "--bogus"]), .unexpected("--bogus"))
     }
 
-    func testCommandDryRunMovesNothingAndApplyTrashes() throws {
+    func testCommandDryRunMovesNothingAndApplyTrashes() async throws {
         try file("a.bin", modified: date(2019, 1, 1))
         try file("b.bin", modified: date(2020, 1, 1))
         let limit = try total() - mib * 3 / 2
@@ -519,7 +519,8 @@ final class FolderLimitTests: XCTestCase {
         var options = FolderLimitCommand.Options(folder: folder, limitBytes: limit)
         var command = FolderLimitCommand(options: options, planner: planner, cleaner: cleaner(trasher))
         command.write = { lines.append($0) }
-        XCTAssertEqual(command.run(), 0)
+        let dryStatus = await command.run()
+        XCTAssertEqual(dryStatus, 0)
         XCTAssertTrue(lines.contains { $0.hasPrefix("Dry run") })
         XCTAssertTrue(trasher.moved.isEmpty)
         XCTAssertTrue(fm.fileExists(atPath: folder + "/a.bin"))
@@ -528,8 +529,227 @@ final class FolderLimitTests: XCTestCase {
         options.apply = true
         command = FolderLimitCommand(options: options, planner: planner, cleaner: cleaner(trasher))
         command.write = { lines.append($0) }
-        XCTAssertEqual(command.run(), 0)
+        let applyStatus = await command.run()
+        XCTAssertEqual(applyStatus, 0)
         XCTAssertEqual(trasher.moved, [folder + "/a.bin", folder + "/b.bin"])
         XCTAssertTrue(lines.contains { $0.hasPrefix("Moved 2 of 2") })
+    }
+
+    // MARK: Actions: delete and compress
+
+    /// A plan for the test folder under `action`, with the oldest files picked first.
+    private func actionPlan(_ action: FolderLimitAction, limit: Int64, deleteOriginal: Bool = false,
+                            keepDays: Int = 0) throws -> FolderLimitPlan {
+        try planner.plan(for: FolderLimitRule(folderPath: folder, limitBytes: limit, strategy: .oldestFilesFirst,
+                                              keepNewerThanDays: keepDays, action: action,
+                                              compressThenDeleteOriginal: deleteOriginal))
+    }
+
+    func testDeletePermanentlyRemovesThePlannedItemsOnly() async throws {
+        try file("a.bin", modified: date(2019, 1, 1))
+        try file("b.bin", modified: date(2020, 1, 1))
+        try file("keep.bin", modified: date(2025, 1, 1))
+        let plan = try actionPlan(.deletePermanently, limit: try total() - mib * 3 / 2)
+        XCTAssertEqual(picked(plan), ["a.bin", "b.bin"])
+
+        let trasher = TestTrasher(folder: base + "/trash")
+        let report = await cleaner(trasher).clean(plan)
+
+        XCTAssertEqual(report.succeeded.count, 2)
+        XCTAssertTrue(report.failed.isEmpty)
+        XCTAssertTrue(report.results.allSatisfy { $0.trashedTo == nil })
+        XCTAssertEqual(report.tool, .folderLimits)
+        XCTAssertTrue(trasher.moved.isEmpty, "Delete never uses the Trash")
+        XCTAssertFalse(fm.fileExists(atPath: folder + "/a.bin"))
+        XCTAssertFalse(fm.fileExists(atPath: folder + "/b.bin"))
+        XCTAssertTrue(fm.fileExists(atPath: folder + "/keep.bin"))
+    }
+
+    /// A link inside the folder that points outside is refused, as it is for the Trash: the target is never touched.
+    func testDeleteNeverFollowsALinkOut() async throws {
+        let outside = base + "/outside.bin"
+        try Data(repeating: 1, count: Int(mib)).write(to: URL(fileURLWithPath: outside))
+        let link = folder + "/link.bin"
+        try fm.createSymbolicLink(atPath: link, withDestinationPath: outside)
+        let candidate = FolderLimitCandidate(path: link, bytes: 10, date: date(2019, 1, 1), isDirectory: false,
+                                             isLink: true, verdict: .allowed)
+        let plan = FolderLimitPlan(rule: FolderLimitRule(folderPath: folder, limitBytes: 1, action: .deletePermanently),
+                                   totalBytes: 10, targetBytes: 1, overBy: 9, bytesToFree: 9, picked: [candidate],
+                                   shortfall: 0, skippedBlocked: 0, skippedProtected: 0)
+
+        let report = await cleaner(TestTrasher(folder: base + "/trash")).clean(plan)
+
+        XCTAssertEqual(report.failed.count, 1)
+        XCTAssertTrue(fm.fileExists(atPath: outside), "The file a link points to is never deleted")
+        XCTAssertNotNil(try? fm.destinationOfSymbolicLink(atPath: link), "The link is left in place")
+    }
+
+    /// The checks made before each trash apply to a delete too: a file that is gone or was used since the plan stays.
+    func testDeleteRechecksEachItemBeforeRemovingIt() async throws {
+        try file("gone.bin", modified: date(2019, 1, 1))
+        try file("used.bin", modified: date(2019, 1, 2))
+        try file("other.bin", modified: date(2019, 1, 3))
+        let plan = try actionPlan(.deletePermanently, limit: try total() - mib * 3 / 2)
+        XCTAssertEqual(picked(plan), ["gone.bin", "used.bin"])
+        try fm.removeItem(atPath: folder + "/gone.bin")
+        try fm.setAttributes([.modificationDate: now], ofItemAtPath: folder + "/used.bin")
+
+        let report = await cleaner(TestTrasher(folder: base + "/trash")).clean(plan)
+
+        XCTAssertEqual(report.failed.count, 2)
+        XCTAssertEqual(report.succeeded.count, 0)
+        XCTAssertTrue(fm.fileExists(atPath: folder + "/used.bin"), "A file used since the plan is kept")
+        XCTAssertTrue(fm.fileExists(atPath: folder + "/other.bin"))
+    }
+
+    func testRuleActionDecodesAndOldRulesMeanTrash() throws {
+        let decoder = JSONDecoder()
+        let old = try decoder.decode(FolderLimitRule.self, from: Data(#"{"folderPath":"/Users/someone/Movies","limitBytes":5}"#.utf8))
+        XCTAssertEqual(old.action, .trash)
+        XCTAssertFalse(old.compressThenDeleteOriginal)
+        XCTAssertFalse(old.removesForGood)
+
+        let future = try decoder.decode(FolderLimitRule.self, from: Data(#"{"folderPath":"/Users/someone/A","limitBytes":5,"action":"shred"}"#.utf8))
+        XCTAssertEqual(future.action, .trash, "An action this version does not know takes the default")
+
+        let compress = try decoder.decode(FolderLimitRule.self, from: Data(#"{"folderPath":"/Users/someone/B","limitBytes":5,"action":"compress","compressThenDeleteOriginal":true}"#.utf8))
+        XCTAssertEqual(compress.action, .compress)
+        XCTAssertTrue(compress.removesForGood)
+
+        let encoded = try JSONEncoder().encode(compress)
+        XCTAssertEqual(try decoder.decode(FolderLimitRule.self, from: encoded), compress)
+        XCTAssertTrue(FolderLimitRule(folderPath: "/x", limitBytes: 1, action: .deletePermanently).removesForGood)
+        XCTAssertFalse(FolderLimitRule(folderPath: "/x", limitBytes: 1, action: .compress).removesForGood)
+    }
+
+    func testCompressionEstimateKnowsCompressedFilesAndSavesHalfOfTheRest() {
+        for name in ["a.zip", "a.GZ", "movie.mov", "photo.HEIC", "scan.pdf", "disk.dmg", "song.m4a"] {
+            XCTAssertTrue(CompressionEstimate.isAlreadyCompressed("/x/" + name), name)
+        }
+        for name in ["notes.txt", "data.json", "Project", "log"] {
+            XCTAssertFalse(CompressionEstimate.isAlreadyCompressed("/x/" + name), name)
+        }
+        XCTAssertEqual(CompressionEstimate.savedBytes(bytes: 1_000_000), 500_000)
+        XCTAssertEqual(CompressionEstimate.savedBytes(bytes: 0), 0)
+    }
+
+    func testCompressPlanSkipsCompressedFilesAndPlansByEstimatedSaving() throws {
+        try file("photo.jpg", modified: date(2019, 1, 1))
+        try file("old.zip", modified: date(2019, 1, 2))
+        try file("clip.mp4", modified: date(2019, 1, 3))
+        try file("notes.txt", modified: date(2020, 1, 1))
+        // The text file alone is 1 MiB; half of that is the estimated saving, which covers the 400 KB needed.
+        let plan = try actionPlan(.compress, limit: try total() - 400_000)
+
+        XCTAssertEqual(picked(plan), ["notes.txt"])
+        XCTAssertEqual(plan.skippedAlreadyCompressed, 3)
+        XCTAssertEqual(plan.estimatedFreedBytes, CompressionEstimate.savedBytes(bytes: plan.picked[0].bytes))
+        XCTAssertEqual(plan.shortfall, 0)
+        XCTAssertEqual(plan.pickedBytes, mib, "The picked bytes are the original size")
+    }
+
+    func testCompressPlanReportsTheShortfallInEstimatedSavings() throws {
+        try file("notes.txt", modified: date(2020, 1, 1))
+        try file("photo.jpg", modified: date(2019, 1, 1))
+        // Only 1 MiB of text is allowed, saving about 512 KB: a limit 900 KB under the folder cannot be reached.
+        let plan = try actionPlan(.compress, limit: try total() - 900_000)
+
+        XCTAssertEqual(picked(plan), ["notes.txt"])
+        XCTAssertGreaterThan(plan.shortfall, 0)
+        XCTAssertEqual(plan.skippedAlreadyCompressed, 1)
+    }
+
+    #if os(macOS)
+    /// Zipping and deleting the originals of a compress plan: the archive is verified and sits next to the item, and
+    /// it is never picked again.
+    func testCompressDeletesOriginalsAndNeverRecompressesArchives() async throws {
+        try file("Logs/server.log", bytes: 2_000_000, modified: date(2019, 1, 1))
+        let plan = try actionPlan(.compress, limit: try total() - 1_000_000, deleteOriginal: true)
+        XCTAssertEqual(picked(plan), ["Logs/server.log"])
+
+        let trasher = TestTrasher(folder: base + "/trash")
+        let report = await cleaner(trasher).clean(plan)
+
+        XCTAssertEqual(report.succeeded.count, 1, "\(report.failed.map(\.error))")
+        XCTAssertTrue(trasher.moved.isEmpty, "The original is deleted, not trashed")
+        XCTAssertFalse(fm.fileExists(atPath: folder + "/Logs/server.log"))
+        let archive = folder + "/Logs/server.log.zip"
+        XCTAssertTrue(fm.fileExists(atPath: archive))
+        XCTAssertEqual(try unzipStatus(["-tqq", archive]), 0, "The archive reads back")
+        XCTAssertGreaterThan(report.freedBytes, 1_000_000)
+
+        let again = try planner.plan(for: FolderLimitRule(folderPath: folder, limitBytes: 1, strategy: .oldestFilesFirst, action: .compress))
+        XCTAssertTrue(again.picked.isEmpty, "The archive is never compressed again")
+        XCTAssertEqual(again.skippedAlreadyCompressed, 1)
+    }
+
+    /// With the original kept, it goes to the Trash where Put Back restores it.
+    func testCompressTrashesTheOriginalWhenNotDeleting() async throws {
+        try file("Logs/server.log", bytes: 2_000_000, modified: date(2019, 1, 1))
+        let plan = try actionPlan(.compress, limit: try total() - 1_000_000)
+        let trasher = TestTrasher(folder: base + "/trash")
+
+        let report = await cleaner(trasher).clean(plan)
+
+        XCTAssertEqual(report.succeeded.count, 1, "\(report.failed.map(\.error))")
+        XCTAssertEqual(trasher.moved, [folder + "/Logs/server.log"])
+        XCTAssertNotNil(report.results.first?.trashedTo)
+        XCTAssertTrue(fm.fileExists(atPath: folder + "/Logs/server.log.zip"))
+        XCTAssertEqual(try unzipStatus(["-tqq", folder + "/Logs/server.log.zip"]), 0)
+    }
+
+    private func unzipStatus(_ arguments: [String]) throws -> Int32 {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
+        process.arguments = arguments
+        process.standardOutput = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        return process.terminationStatus
+    }
+    #endif
+
+    // MARK: Command line: actions
+
+    func testCommandReadsTheActionOptions() throws {
+        let delete = try FolderLimitCommand.options(["/x", "--max", "1GB", "--action", "delete"])
+        XCTAssertEqual(delete.action, .deletePermanently)
+        XCTAssertFalse(delete.deleteOriginal)
+        let compress = try FolderLimitCommand.options(["/x", "--max", "1GB", "--action", "compress", "--delete-original"])
+        XCTAssertEqual(compress.action, .compress)
+        XCTAssertTrue(compress.deleteOriginal)
+        XCTAssertEqual(try FolderLimitCommand.options(["/x", "--max", "1GB"]).action, .trash)
+    }
+
+    func testCommandReportsBadActionArguments() {
+        func parseError(_ arguments: [String]) -> FolderLimitCommand.ParseError? {
+            do {
+                _ = try FolderLimitCommand.options(arguments)
+                return nil
+            } catch {
+                return error as? FolderLimitCommand.ParseError
+            }
+        }
+        XCTAssertEqual(parseError(["/x", "--max", "1GB", "--action", "shred"]), .unknownAction("shred"))
+        XCTAssertEqual(parseError(["/x", "--max", "1GB", "--delete-original"]), .deleteOriginalNeedsCompress)
+        XCTAssertEqual(parseError(["/x", "--max", "1GB", "--action", "delete", "--delete-original"]), .deleteOriginalNeedsCompress)
+    }
+
+    func testCommandDeleteAppliesWithoutTheTrash() async throws {
+        try file("a.bin", modified: date(2019, 1, 1))
+        try file("b.bin", modified: date(2020, 1, 1))
+        let trasher = TestTrasher(folder: base + "/trash")
+        var lines: [String] = []
+        let options = FolderLimitCommand.Options(folder: folder, limitBytes: try total() - mib * 3 / 2, apply: true,
+                                                 action: .deletePermanently)
+        var command = FolderLimitCommand(options: options, planner: planner, cleaner: cleaner(trasher))
+        command.write = { lines.append($0) }
+
+        let status = await command.run()
+
+        XCTAssertEqual(status, 0)
+        XCTAssertTrue(trasher.moved.isEmpty)
+        XCTAssertFalse(fm.fileExists(atPath: folder + "/a.bin"))
+        XCTAssertTrue(lines.contains { $0.hasPrefix("Deleted 2 of 2") }, "\(lines)")
     }
 }

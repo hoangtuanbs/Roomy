@@ -9,8 +9,8 @@ import AppKit
 // roomy-scan clean [--dry-run] [--yes]
 //                                     moves what Smart Clean ticks by itself (caches, logs, build data, package
 //                                     caches, old installers) to the Trash after asking; --dry-run only lists it
-// roomy-scan limit <folder> --max SIZE [--strategy oldest-top|oldest-files|largest-files|largest-top]
-//                  [--keep-days N] [--apply]
+// roomy-scan limit <folder> --max SIZE [--strategy oldest-top|oldest-files|largest-files|largest-top] [--action trash|delete|compress]
+//                  [--keep-days N] [--delete-original] [--apply]
 //                                     lists what would be moved to the Trash to keep the folder within SIZE;
 //                                     --apply moves it, otherwise nothing is moved
 
@@ -44,7 +44,7 @@ if args.first == "limit" {
     let policy = SafetyPolicy(homePath: NSHomeDirectory())
     let command = FolderLimitCommand(options: options, planner: FolderLimitPlanner(policy: policy),
                                      cleaner: FolderLimitCleaner(policy: policy, history: .standard))
-    exit(command.run())
+    exit(await command.run())
 }
 var top = 20
 if let i = args.firstIndex(of: "--top"), i + 1 < args.count, let n = Int(args[i + 1]) {

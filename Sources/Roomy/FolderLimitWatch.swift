@@ -72,7 +72,7 @@ enum FolderLimitWatch {
             case .clean:
                 let cleaner = FolderLimitCleaner(policy: policy, trasher: SystemTrasher(), history: AppEnvironment.history,
                                                  now: now, onlyAllowed: true)
-                let report = await Task.detached(priority: .utility) { cleaner.clean(plan) }.value
+                let report = await Task.detached(priority: .utility) { await cleaner.clean(plan) }.value
                 cleans.append(report)
                 action = FolderLimitAlerts.afterClean(moved: report.succeeded.count, wasNotified: told.contains(rule.id))
                 switch action {
