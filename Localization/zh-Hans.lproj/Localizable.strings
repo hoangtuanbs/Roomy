@@ -1138,3 +1138,68 @@
 "Docker is set up to use another computer, so its data is left alone here." = "Docker 设置为使用另一台电脑，因此这里不会处理它的数据。";
 "selected" = "已选择";
 "Smart Clean also offers package caches." = "智能清理也会提供包管理器缓存。";
+
+/* Chat attachments and media libraries */
+"This is in your Music library. Remove songs in the Music app instead." = "这在你的“音乐”资料库中。请改为在“音乐”App 中删除歌曲。";
+"This is in your TV library. Remove shows in the TV app instead." = "这在你的“视频”资料库中。请改为在“视频”App 中删除节目。";
+"Remove projects and render files in iMovie / Final Cut Pro instead." = "请改为在 iMovie 或 Final Cut Pro 中删除项目和渲染文件。";
+"This is a whole media library. Remove it inside its app instead." = "这是整个媒体资料库。请改为在对应的 App 中删除。";
+"Removing an attachment here leaves the message but shows the file as missing. To remove whole conversations, use Messages." = "在这里删除附件会保留消息，但文件会显示为缺失。要删除整个对话，请使用“信息”。";
+"This is the Messages database. Removing it deletes your conversations." = "这是“信息”的数据库。删除它会删掉你的对话。";
+"Messages keeps your conversations here. Remove them in Messages instead." = "“信息”在这里保存你的对话。请改为在“信息”中删除。";
+"WhatsApp keeps these files so chats can show their photos and videos. Removing one here leaves its message without the file. To remove whole chats, use WhatsApp." = "WhatsApp 保存这些文件，以便聊天中显示照片和视频。在这里删除一个文件，会让对应消息失去该文件。要删除整个聊天，请使用 WhatsApp。";
+"Telegram downloads media again when you open it." = "打开时，Telegram 会重新下载媒体。";
+"Group %@" = "群组 %@";
+"Chat %@" = "聊天 %@";
+"Telegram media cache" = "Telegram 媒体缓存";
+
+/* Space Hunters: big videos, Photos libraries and sound libraries */
+"Screen recordings" = "屏幕录制";
+"Old exported videos" = "旧的导出视频";
+"TV app downloads" = "“电视”App 下载内容";
+"Podcast downloads" = "播客下载内容";
+"Remove downloads in the TV app. Its library still points at them, so Roomy only shows them." = "请在“电视”App 中删除这些下载内容。它的资料库仍指向这些文件，因此 Roomy 只做显示。";
+"Podcasts downloads an episode again when you play it, so it is safe to remove here." = "播放时“播客”会重新下载该单集，因此在这里删除是安全的。";
+"Remove this sound library from inside the app, which keeps track of what is installed. Roomy only shows its size." = "请在 App 内删除此声音资料库，因为 App 会记录已安装的内容。Roomy 只显示它的大小。";
+"Open Photos, then choose Settings › iCloud to see whether Optimize Mac Storage is on." = "打开“照片”App，前往“设置”>“iCloud”，查看“优化 Mac 存储空间”是否已开启。";
+
+/* Space Hunters: messages, big videos and Photos and sound libraries */
+"App installed" = "已安装该 App";
+"App not installed" = "未安装该 App";
+"At least %@" = "至少 %@";
+"Big photos, videos and files people sent or received in Messages, WhatsApp and Telegram, grouped by chat. Nothing is ticked: look through them first." = "按聊天分组，列出在信息、WhatsApp 和 Telegram 中收发的大照片、视频和文件。默认不勾选任何项目，请先仔细查看。";
+"Big videos" = "大视频";
+"Found here, removed in each app" = "在此找到，请在各自的 App 中移除";
+"Libraries" = "资源库";
+"Messages and chats" = "信息和聊天";
+"No Photos or sound libraries were found." = "未找到“照片”或声音资源库。";
+"No big attachments in %@." = "%@ 中没有大附件。";
+"No big attachments in Messages, WhatsApp or Telegram." = "信息、WhatsApp 或 Telegram 中没有大附件。";
+"No big videos were found." = "未找到大视频。";
+"Open %@" = "打开 %@";
+"Open Photos" = "打开“照片”";
+"Open TV" = "打开“电视”";
+"Optimize Mac Storage is off" = "“优化 Mac 存储空间”已关闭";
+"Optimize Mac Storage is on" = "“优化 Mac 存储空间”已开启";
+"Optimize Mac Storage: Unknown — check in Photos" = "“优化 Mac 存储空间”：未知，请在“照片”中查看";
+"Originals take %@" = "原始文件占用 %@";
+"Photos and music libraries" = "照片和音乐资源库";
+"Photos and sound libraries are only measured here. Photos and the music apps remove what you don't need, because they keep track of what is inside." = "这里只测量照片和声音资源库的大小。“照片”和音乐 App 清楚资源库里有什么，会自行移除不需要的内容。";
+"Photos libraries" = "照片资源库";
+"RoomyDisk needs Full Disk Access to measure this library." = "RoomyDisk 需要“完全磁盘访问权限”才能测量此资源库。";
+"RoomyDisk needs Full Disk Access to see %@ files" = "RoomyDisk 需要“完全磁盘访问权限”才能查看 %@ 的文件";
+"Screen recordings you made a while ago are ticked. Old exported videos and podcast downloads are not: look through them first." = "较早录制的屏幕录制已默认勾选。旧的导出视频和播客下载则不会勾选：请先仔细查看。";
+"Sound libraries" = "声音资源库";
+"Videos" = "视频";
+"macOS protects the storage of chat apps. Turn on Full Disk Access for RoomyDisk, then hunt again." = "macOS 保护聊天 App 的存储位置。请为 RoomyDisk 打开“完全磁盘访问权限”，然后重新查找。";
+"conversation" = "聊天";
+"conversations" = "聊天";
+
+/* Space Hunters: chat dates, the safety notes for more library kinds and the size of a Photos library */
+"Changed %@" = "修改于 %@";
+"Messages keeps its attachment folders here. Remove single attachment files instead." = "信息在这里保存附件文件夹。请改为逐个移除附件文件。";
+"Received %@" = "收到于 %@";
+"This is a download kept by the TV app. Remove it in the TV app instead." = "这是“电视”App 保存的下载内容。请在“电视”App 中移除。";
+"This is a whole library or project. Remove it inside its app instead." = "这是整个资料库或项目。请在对应的 App 中移除。";
+"This is inside a photo, music or project library. Remove it inside its app instead." = "这位于照片、音乐或项目资料库中。请在对应的 App 中移除。";
+"This is inside your Photo Booth library. Remove photos in Photo Booth instead." = "这位于你的 Photo Booth 资料库中。请在 Photo Booth 中删除照片。";

@@ -1138,3 +1138,68 @@
 "Docker is set up to use another computer, so its data is left alone here." = "Docker utilise un autre ordinateur, ses données sont donc laissées intactes ici.";
 "selected" = "sélectionné";
 "Smart Clean also offers package caches." = "Smart Clean propose aussi les caches de paquets.";
+
+/* Chat attachments and media libraries */
+"This is in your Music library. Remove songs in the Music app instead." = "Ceci fait partie de ta bibliothèque Musique. Supprime plutôt les morceaux dans l’app Musique.";
+"This is in your TV library. Remove shows in the TV app instead." = "Ceci fait partie de ta bibliothèque TV. Supprime plutôt les émissions dans l’app TV.";
+"Remove projects and render files in iMovie / Final Cut Pro instead." = "Supprime plutôt les projets et les fichiers de rendu dans iMovie ou Final Cut Pro.";
+"This is a whole media library. Remove it inside its app instead." = "Ceci est une bibliothèque multimédia complète. Supprime-la plutôt dans son app.";
+"Removing an attachment here leaves the message but shows the file as missing. To remove whole conversations, use Messages." = "Supprimer une pièce jointe ici laisse le message, mais le fichier apparaît comme manquant. Pour supprimer des conversations entières, utilise Messages.";
+"This is the Messages database. Removing it deletes your conversations." = "Ceci est la base de données de Messages. La supprimer efface tes conversations.";
+"Messages keeps your conversations here. Remove them in Messages instead." = "Messages garde tes conversations ici. Supprime-les plutôt dans Messages.";
+"WhatsApp keeps these files so chats can show their photos and videos. Removing one here leaves its message without the file. To remove whole chats, use WhatsApp." = "WhatsApp conserve ces fichiers pour que les discussions affichent leurs photos et vidéos. En supprimer un ici laisse son message sans le fichier. Pour supprimer des discussions entières, utilise WhatsApp.";
+"Telegram downloads media again when you open it." = "Telegram retélécharge les médias quand tu les ouvres.";
+"Group %@" = "Groupe %@";
+"Chat %@" = "Discussion %@";
+"Telegram media cache" = "Cache des médias de Telegram";
+
+/* Space Hunters: big videos, Photos libraries and sound libraries */
+"Screen recordings" = "Enregistrements d’écran";
+"Old exported videos" = "Anciennes vidéos exportées";
+"TV app downloads" = "Téléchargements de l’app TV";
+"Podcast downloads" = "Téléchargements de podcasts";
+"Remove downloads in the TV app. Its library still points at them, so Roomy only shows them." = "Supprimez les téléchargements dans l’app TV. Sa bibliothèque y fait encore référence, donc Roomy les affiche seulement.";
+"Podcasts downloads an episode again when you play it, so it is safe to remove here." = "Podcasts retélécharge un épisode quand vous le lisez, donc le supprimer ici est sans risque.";
+"Remove this sound library from inside the app, which keeps track of what is installed. Roomy only shows its size." = "Supprimez cette bibliothèque de sons depuis l’app, qui gère ce qui est installé. Roomy affiche seulement sa taille.";
+"Open Photos, then choose Settings › iCloud to see whether Optimize Mac Storage is on." = "Ouvrez Photos, puis allez dans Réglages › iCloud pour voir si « Optimiser le stockage du Mac » est activé.";
+
+/* Space Hunters: messages, big videos and Photos and sound libraries */
+"App installed" = "App installée";
+"App not installed" = "App non installée";
+"At least %@" = "Au moins %@";
+"Big photos, videos and files people sent or received in Messages, WhatsApp and Telegram, grouped by chat. Nothing is ticked: look through them first." = "Photos, vidéos et fichiers volumineux envoyés ou reçus dans Messages, WhatsApp et Telegram, regroupés par conversation. Rien n'est coché : examinez-les d'abord.";
+"Big videos" = "Grandes vidéos";
+"Found here, removed in each app" = "Trouvé ici, à supprimer dans chaque app";
+"Libraries" = "Bibliothèques";
+"Messages and chats" = "Messages et conversations";
+"No Photos or sound libraries were found." = "Aucune bibliothèque Photos ou sonore trouvée.";
+"No big attachments in %@." = "Aucune grosse pièce jointe dans %@.";
+"No big attachments in Messages, WhatsApp or Telegram." = "Aucune grosse pièce jointe dans Messages, WhatsApp ni Telegram.";
+"No big videos were found." = "Aucune grande vidéo trouvée.";
+"Open %@" = "Ouvrir %@";
+"Open Photos" = "Ouvrir Photos";
+"Open TV" = "Ouvrir TV";
+"Optimize Mac Storage is off" = "L'optimisation du stockage du Mac est désactivée";
+"Optimize Mac Storage is on" = "L'optimisation du stockage du Mac est activée";
+"Optimize Mac Storage: Unknown — check in Photos" = "Optimisation du stockage du Mac : inconnue, à vérifier dans Photos";
+"Originals take %@" = "Les originaux occupent %@";
+"Photos and music libraries" = "Bibliothèques Photos et musique";
+"Photos and sound libraries are only measured here. Photos and the music apps remove what you don't need, because they keep track of what is inside." = "Ici, les bibliothèques Photos et sonores sont seulement mesurées. Photos et les apps de musique suppriment ce dont vous n'avez pas besoin, car elles savent ce qu'elles contiennent.";
+"Photos libraries" = "Bibliothèques Photos";
+"RoomyDisk needs Full Disk Access to measure this library." = "RoomyDisk a besoin de l'accès complet au disque pour mesurer cette bibliothèque.";
+"RoomyDisk needs Full Disk Access to see %@ files" = "RoomyDisk a besoin de l'accès complet au disque pour voir les fichiers de %@";
+"Screen recordings you made a while ago are ticked. Old exported videos and podcast downloads are not: look through them first." = "Les enregistrements d'écran anciens sont cochés. Les vidéos exportées anciennes et les podcasts téléchargés ne le sont pas : examinez-les d'abord.";
+"Sound libraries" = "Bibliothèques sonores";
+"Videos" = "Vidéos";
+"macOS protects the storage of chat apps. Turn on Full Disk Access for RoomyDisk, then hunt again." = "macOS protège le stockage des apps de messagerie. Activez l'accès complet au disque pour RoomyDisk, puis recherchez à nouveau.";
+"conversation" = "conversation";
+"conversations" = "conversations";
+
+/* Space Hunters: chat dates, the safety notes for more library kinds and the size of a Photos library */
+"Changed %@" = "Modifié le %@";
+"Messages keeps its attachment folders here. Remove single attachment files instead." = "Messages garde ici ses dossiers de pièces jointes. Supprimez plutôt les fichiers joints un par un.";
+"Received %@" = "Reçu le %@";
+"This is a download kept by the TV app. Remove it in the TV app instead." = "Ceci est un téléchargement conservé par l’app TV. Supprimez-le plutôt dans l’app TV.";
+"This is a whole library or project. Remove it inside its app instead." = "Ceci est une bibliothèque ou un projet entier. Supprimez-le plutôt dans son app.";
+"This is inside a photo, music or project library. Remove it inside its app instead." = "Ceci se trouve dans une bibliothèque de photos, de musique ou de projets. Supprimez-le plutôt dans son app.";
+"This is inside your Photo Booth library. Remove photos in Photo Booth instead." = "Ceci se trouve dans votre bibliothèque Photo Booth. Supprimez plutôt les photos dans Photo Booth.";

@@ -151,9 +151,10 @@ enum PhotoSource {
         return found
     }
 
-    /// The pictures in a folder, skipping packages such as Photos libraries and hidden files.
+    /// The pictures in a folder, skipping packages such as Photos libraries, libraries renamed to plain folders, and
+    /// hidden files.
     static func files(inFolder folder: String) -> [File] {
-        let keys: [URLResourceKey] = [.isRegularFileKey, .totalFileAllocatedSizeKey, .contentModificationDateKey]
+        let keys: [URLResourceKey] = [.isRegularFileKey, .isDirectoryKey, .totalFileAllocatedSizeKey, .contentModificationDateKey]
         guard let walker = FileManager.default.enumerator(
             at: URL(fileURLWithPath: folder), includingPropertiesForKeys: keys,
             options: [.skipsHiddenFiles, .skipsPackageDescendants]
@@ -161,8 +162,12 @@ enum PhotoSource {
         var found: [File] = []
         for case let url as URL in walker {
             if Task.isCancelled { break }
-            guard SimilarPhotoGrouper.isCandidate(path: url.path),
-                  let values = try? url.resourceValues(forKeys: Set(keys)), values.isRegularFile == true else { continue }
+            guard let values = try? url.resourceValues(forKeys: Set(keys)) else { continue }
+            if values.isDirectory == true, SafetyPolicy.isPhotosLibraryFolder(url.path) {
+                walker.skipDescendants()
+                continue
+            }
+            guard SimilarPhotoGrouper.isCandidate(path: url.path), values.isRegularFile == true else { continue }
             // A picture kept only in the cloud would be downloaded just to be looked at.
             if CloudPlaceholder.isDataless(path: url.path) != false { continue }
             let bytes = Int64(values.totalFileAllocatedSize ?? 0)

@@ -215,6 +215,144 @@ final class SafetyPolicyTests: XCTestCase {
         ])
     }
 
+    // MARK: Music, TV and video libraries
+
+    func testMusicTVAndVideoLibrariesGoOnlyWhole() {
+        let music = fakeHome + "/Music"
+        check(SafetyPolicy(homePath: fakeHome), [
+            (music + "/Music/Music Library.musiclibrary", .caution),
+            (music + "/Music/Music Library.musiclibrary/", .caution),
+            (music + "/Music/Music Library.musiclibrary/Artist/Album/song.m4a", .blocked),
+            (music + "/Music/MUSICLIBRARY.MusicLibrary/Artist/song.m4a", .blocked),
+            (fakeHome + "/Music/Music/Media.localized", .blocked),
+            (fakeHome + "/Music/Music/Media.localized/Artist/Album/song.m4a", .blocked),
+            (fakeHome + "/Music/Music/Media/Artist/song.m4a", .blocked),
+            (fakeHome + "/Music/Music/Media/", .blocked),
+            (fakeHome + "/Music/iTunes/iTunes Media/Music/Artist/song.mp3", .blocked),
+            (music + "/Music/Songs/my-own-song.m4a", .allowed),
+            (fakeHome + "/Movies/TV.tvlibrary", .caution),
+            (fakeHome + "/Movies/TV.tvlibrary/Media/Movies/film.m4v", .blocked),
+            (fakeHome + "/Movies/Edit.imovielibrary", .caution),
+            (fakeHome + "/Movies/Edit.imovielibrary/Events/clip.mov", .blocked),
+            (fakeHome + "/Movies/Final.fcpbundle", .caution),
+            (fakeHome + "/Movies/Final.fcpbundle/CurrentVersion.fcpevent/Clip.mov", .blocked),
+            (fakeHome + "/Movies/My Clip.mov", .allowed),
+        ])
+    }
+
+    // MARK: Messages
+
+    func testMessagesDatabaseAndItsFolderAreBlocked() {
+        let messages = fakeHome + "/Library/Messages"
+        check(SafetyPolicy(homePath: fakeHome), [
+            (messages, .blocked),
+            (messages + "/", .blocked),
+            (messages + "/chat.db", .blocked),
+            (messages + "/chat.db-wal", .blocked),
+            (messages + "/chat.db-shm", .blocked),
+            (messages + "/Archive/old.db", .blocked),
+            (fakeHome + "/Library/Messages2", .caution),
+        ])
+    }
+
+    /// Attachments are only ever removed one file at a time: the folder and its subfolders are blocked, and only a
+    /// plain file inside may be trashed (as a caution). The files must exist, so this uses a temporary home folder.
+    func testAttachmentsFolderAndItsSubfoldersAreBlockedButFilesAreCaution() throws {
+        let home = temp + "/home"
+        let attachments = home + "/Library/Messages/Attachments"
+        let file = attachments + "/ab/12/IMG_1.jpg"
+        try fm.createDirectory(atPath: (file as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+        try Data(repeating: 1, count: 10).write(to: URL(fileURLWithPath: file))
+        let policy = SafetyPolicy(homePath: home)
+        check(policy, [
+            (attachments, .blocked),
+            (attachments + "/", .blocked),
+            (attachments + "/ab", .blocked),
+            (attachments + "/ab/12", .blocked),
+            (attachments + "/ab/12/IMG_1.jpg", .caution),
+            (attachments + "/ab/12/missing.jpg", .blocked),
+        ])
+        let link = attachments + "/ab/linked.jpg"
+        try fm.createSymbolicLink(atPath: link, withDestinationPath: file)
+        check(policy, [(link, .blocked)])
+    }
+
+    // MARK: Other photo, music and project libraries
+
+    func testOtherPhotoMusicAndProjectLibrariesAreProtected() {
+        let pictures = fakeHome + "/Pictures"
+        check(SafetyPolicy(homePath: fakeHome), [
+            (pictures + "/Old.photolibrary", .caution),
+            (pictures + "/Old.photolibrary/Masters/IMG_1.jpg", .blocked),
+            (pictures + "/Aperture.aplibrary", .caution),
+            (pictures + "/Aperture.aplibrary/Masters/a.jpg", .blocked),
+            (pictures + "/Lightroom.lrlibrary/lrdata/cat.db", .blocked),
+            (pictures + "/Lightroom.lrdata/previews/p.jpg", .blocked),
+            (pictures + "/Lightroom.lrdata", .caution),
+            (fakeHome + "/Music/Logic/Song.logicx", .caution),
+            (fakeHome + "/Music/Logic/Song.logicx/Alternatives/take.wav", .blocked),
+            (fakeHome + "/Music/GarageBand/Riff.band/Media/loop.caf", .blocked),
+            (fakeHome + "/Music/GarageBand/Riff.BAND", .caution),
+            (pictures + "/Photo Booth Library", .caution),
+            (pictures + "/Photo Booth Library/Pictures/1.jpg", .blocked),
+            (pictures + "/Photo Booth Library Notes.txt", .allowed),
+            (pictures + "/holiday.jpg", .allowed),
+        ])
+    }
+
+    // MARK: TV app downloads and Music folders
+
+    func testTVAppDownloadsAreBlockedInTheMainTree() {
+        check(SafetyPolicy(homePath: fakeHome), [
+            (fakeHome + "/Movies/TV/Media", .blocked),
+            (fakeHome + "/Movies/TV/Media/Movies/film.m4v", .blocked),
+            (fakeHome + "/Movies/TV/Media.localized/Movies/film.m4v", .blocked),
+            (fakeHome + "/Movies/TV/Other/notes.txt", .allowed),
+            (fakeHome + "/Movies/My Clip.mov", .allowed),
+        ])
+    }
+
+    /// Documents the gap: a Music media folder moved to another disk is not one of the folders checked.
+    func testAMusicMediaFolderOnAnotherDiskIsNotDetected() {
+        check(SafetyPolicy(homePath: fakeHome), [
+            ("/Volumes/External/Music/Media.localized/Artist/song.m4a", .allowed),
+            (fakeHome + "/Music/Music/Media.localized/Artist/song.m4a", .blocked),
+        ])
+    }
+
+    // MARK: Cleanup refuses library contents
+
+    func testCleanupRefusesToTrashInsideLibrariesEvenWhenSelectedDirectly() throws {
+        let base = temp + "/cleanup"
+        let home = base + "/home"
+        let bin = base + "/bin"
+        let photos = home + "/Pictures/Photos.photoslibrary/originals/A"
+        let music = home + "/Music/Music/Music Library.musiclibrary/Media"
+        let media = home + "/Music/Music/Media.localized/Artist"
+        for folder in [photos, music, media] {
+            try fm.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        }
+        let paths = [
+            photos + "/IMG_1.heic",
+            music + "/song.m4a",
+            media + "/song.m4a",
+        ]
+        for path in paths {
+            try Data(repeating: 1, count: 4_000).write(to: URL(fileURLWithPath: path))
+        }
+        let trasher = TestTrasher(folder: bin)
+        let service = CleanupService(policy: SafetyPolicy(homePath: home), trasher: trasher, history: nil)
+        let items = service.plan(paths: paths, sizeOf: { _ in 4_000 })
+        let report = service.execute(items)
+
+        XCTAssertEqual(report.results.count, paths.count)
+        XCTAssertTrue(report.succeeded.isEmpty, "Nothing inside a library may be trashed")
+        XCTAssertTrue(trasher.moved.isEmpty, "The trasher is never reached for a blocked item")
+        for path in paths {
+            XCTAssertTrue(fm.fileExists(atPath: path), "\(path) must stay where it is")
+        }
+    }
+
     // MARK: Git
 
     func testGitHistoryNeedsCaution() {

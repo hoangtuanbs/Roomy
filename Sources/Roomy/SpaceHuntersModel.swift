@@ -2,8 +2,9 @@ import AppKit
 import Observation
 import RoomyCore
 
-/// State for Space Hunters: four hunts for big, forgotten things (old device backups, old downloads, Mail
-/// attachments and similar photos), what is ticked, and moving the ticked items to the Trash.
+/// State for Space Hunters: seven hunts for big, forgotten things (old device backups, old downloads, Mail
+/// attachments, similar photos, chat attachments, big videos and Photos or sound libraries), what is ticked, and
+/// moving the ticked items to the Trash. The libraries are only measured, never ticked.
 @MainActor
 @Observable
 final class SpaceHuntersModel {
@@ -16,7 +17,7 @@ final class SpaceHuntersModel {
     }
 
     enum Hunter: String, CaseIterable, Identifiable, Sendable {
-        case backups, downloads, mail, photos
+        case backups, downloads, mail, photos, chats, videos, libraries
         var id: String { rawValue }
     }
 
@@ -33,8 +34,22 @@ final class SpaceHuntersModel {
     private(set) var photosToCheck = 0
     /// True when there were more pictures than Similar photos compares.
     private(set) var photosCapped = false
+    /// One entry per chat app that is installed, in `ChatApp` order.
+    private(set) var chatResults: [ChatAppResult] = []
+    private(set) var videoGroups: [VideoGroup] = []
+    /// Look only: Photos libraries are changed by Photos alone.
+    private(set) var photosLibraries: [PhotosLibrary] = []
+    /// Every conversation with attachments, in every chat app. Kept up to date by each finding and clean, not rebuilt
+    /// on each redraw.
+    private(set) var conversations: [ChatConversation] = []
+    /// What each hunter may move to the Trash, kept up to date like `conversations`.
+    private(set) var removableItems: [Hunter: [RemovableItem]] = [:]
+    /// Look only: sound libraries are removed inside their apps.
+    private(set) var soundLibraries: [SoundLibrary] = []
     var selected: Set<String> = []
     var expanded: Set<Hunter> = []
+    /// The chat conversations that are open, by conversation ID.
+    var expandedConversations: Set<String> = []
 
     private(set) var cleanTotal = 0
     private(set) var cleanedCount = 0
@@ -46,7 +61,10 @@ final class SpaceHuntersModel {
     /// Opens the Full Disk Access guide.
     @ObservationIgnored var onShowAccessHelp: (() -> Void)?
     @ObservationIgnored private var huntTask: Task<Void, Never>?
-    let home = AppEnvironment.home
+    /// The folder the hunt looks in instead of the home folder. The screen tour sets it to its sample folder, so it
+    /// never reads the real Messages, Photos or Movies folders.
+    @ObservationIgnored var homeOverride: String?
+    var home: String { homeOverride ?? AppEnvironment.home }
     /// The time the hunt counts ages from. The flow test moves it ahead, so the files it just made count as old.
     @ObservationIgnored var now: () -> Date = { Date() }
 
@@ -86,12 +104,19 @@ final class SpaceHuntersModel {
         photosChecked = 0
         photosToCheck = 0
         photosCapped = false
+        chatResults = []
+        videoGroups = []
+        photosLibraries = []
+        soundLibraries = []
+        expandedConversations = []
         selected = []
         report = nil
+        refreshLists()
         phase = .hunting
         huntStart = Date()
 
         let home = self.home
+        let sandboxed = homeOverride != nil
         let now = self.now()
         let pictures = home + "/Pictures"
         var scanned: [PhotoSource.File]?
@@ -116,6 +141,21 @@ final class SpaceHuntersModel {
                 group.addTask {
                     let groups = await self.findSimilarPhotos(fromScan ?? PhotoSource.files(inFolder: pictures))
                     await self.finishPhotos(groups)
+                }
+                group.addTask {
+                    let results = ChatAttachmentsFinder(homePath: home).findAll()
+                    await self.finishChats(results)
+                }
+                group.addTask {
+                    let groups = BigVideoFinder(homePath: home, now: now, thresholds: AppEnvironment.videoThresholds).find()
+                    await self.finishVideos(groups)
+                }
+                group.addTask {
+                    let photos = PhotosLibraryInspector(homePath: home).libraries()
+                    // A sample home folder has no sound libraries of the real Mac to measure.
+                    let sound = SoundLibraryInspector(locations: sandboxed ? [:] : AppEnvironment.soundLibraryLocations,
+                                                      applicationsFolder: sandboxed ? home + "/Applications" : AppEnvironment.applicationsFolder).libraries()
+                    await self.finishLibraries(photos: photos, sound: sound)
                 }
             }
             guard !Task.isCancelled else { return }
@@ -143,6 +183,7 @@ final class SpaceHuntersModel {
             backupsNeedAccess = true
         }
         finished.insert(.backups)
+        refreshLists()
         log("backups done")
     }
 
@@ -150,6 +191,7 @@ final class SpaceHuntersModel {
         guard phase == .hunting else { return }
         downloads = found
         finished.insert(.downloads)
+        refreshLists()
         log("downloads done, \(found.count) found")
     }
 
@@ -157,6 +199,7 @@ final class SpaceHuntersModel {
         guard phase == .hunting else { return }
         mail = found
         finished.insert(.mail)
+        refreshLists()
         log("mail done")
     }
 
@@ -164,7 +207,35 @@ final class SpaceHuntersModel {
         guard phase == .hunting else { return }
         photoGroups = groups
         finished.insert(.photos)
+        refreshLists()
         log("photos done, \(groups.count) groups")
+    }
+
+    private func finishChats(_ results: [ChatAppResult]) {
+        guard phase == .hunting else { return }
+        // Apps that are not installed are left out. Nothing here is ticked: the person looks first.
+        chatResults = results.filter { $0.state != .notInstalled }
+        finished.insert(.chats)
+        refreshLists()
+        log("chats done, \(conversations.count) conversations")
+    }
+
+    private func finishVideos(_ groups: [VideoGroup]) {
+        guard phase == .hunting else { return }
+        videoGroups = groups
+        // Only the groups that may be trashed, and only the items the finder checked by default.
+        selected.formUnion(groups.filter(\.canTrash).flatMap { $0.items.filter(\.isPreselected).map(\.path) })
+        finished.insert(.videos)
+        refreshLists()
+        log("videos done, \(groups.count) groups")
+    }
+
+    private func finishLibraries(photos: [PhotosLibrary], sound: [SoundLibrary]) {
+        guard phase == .hunting else { return }
+        photosLibraries = photos
+        soundLibraries = sound
+        finished.insert(.libraries)
+        log("libraries done, \(photos.count) photo, \(sound.count) sound")
     }
 
     private func setPhotoProgress(checked: Int, total: Int) {
@@ -180,7 +251,9 @@ final class SpaceHuntersModel {
 
     /// Makes a feature print of each picture, four at a time, and groups the ones that look alike.
     nonisolated private func findSimilarPhotos(_ files: [PhotoSource.File]) async -> [SimilarPhotoGroup] {
-        let (chosen, capped) = PhotoSource.capped(files)
+        let (picked, capped) = PhotoSource.capped(files)
+        // A scan lists the pictures of a Photos library that was renamed to a plain folder; those are never compared.
+        let chosen = picked.filter { !SafetyPolicy.isInsideRenamedPhotosLibrary($0.path) }
         await setPhotosCapped(capped)
         await setPhotoProgress(checked: 0, total: chosen.count)
         guard chosen.count > 1 else { return [] }
@@ -221,49 +294,131 @@ final class SpaceHuntersModel {
 
     // MARK: What was found
 
+    /// One item a hunter may move to the Trash.
+    struct RemovableItem: Equatable, Sendable {
+        let path: String
+        let bytes: Int64
+    }
+
+    /// Rebuilds the flattened lists the views read. Called whenever a hunter finishes or a clean changes the results.
+    private func refreshLists() {
+        conversations = chatResults.flatMap { result -> [ChatConversation] in
+            if case .found(let found) = result.state { return found }
+            return []
+        }
+        removableItems = [
+            .backups: backups.map { RemovableItem(path: $0.path, bytes: $0.bytes) },
+            .downloads: downloads.map { RemovableItem(path: $0.path, bytes: $0.bytes) },
+            .mail: mail.downloads.map { RemovableItem(path: $0.path, bytes: $0.bytes) },
+            .photos: photoGroups.flatMap { group in group.photos.map { RemovableItem(path: $0.path, bytes: $0.bytes) } },
+            .chats: conversations.flatMap { conversation in conversation.attachments.map { RemovableItem(path: $0.path, bytes: $0.bytes) } },
+            // The TV app's downloads are only listed, so they are never here.
+            .videos: videoGroups.filter(\.canTrash).flatMap { group in group.items.map { RemovableItem(path: $0.path, bytes: $0.bytes) } },
+            .libraries: [],
+        ]
+    }
+
+    /// True when an installed chat app could not be read, usually because Roomy has no Full Disk Access.
+    var chatsNeedAccess: Bool { chatResults.contains { $0.state == .noAccess } }
+
+    /// True when a hunter could not look at its folder, so it says so instead of finding nothing.
+    func needsAccess(_ hunter: Hunter) -> Bool {
+        switch hunter {
+        case .backups: return backupsNeedAccess
+        case .chats: return chatsNeedAccess
+        default: return false
+        }
+    }
+
     func isEmpty(_ hunter: Hunter) -> Bool {
         switch hunter {
         case .backups: return backups.isEmpty && !backupsNeedAccess
         case .downloads: return downloads.isEmpty
         case .mail: return mail.storeBytes == 0 && mail.downloads.isEmpty && mail.storeReadable
         case .photos: return photoGroups.isEmpty
+        case .chats: return conversations.isEmpty && !chatsNeedAccess
+        case .videos: return videoGroups.isEmpty
+        case .libraries: return photosLibraries.isEmpty && soundLibraries.isEmpty
         }
     }
 
-    /// The space each hunter found. For Mail this includes the attachments in Mail's store, which are only shown.
+    /// The space each hunter found, as its card shows it. For Mail this includes the attachments in Mail's store,
+    /// which are only shown. For big videos it is what the Trash can give back, since the TV app's downloads are
+    /// only shown. For the libraries it is what they take; it can only be freed inside their apps, so it is measured
+    /// and not added to `foundBytes`.
     func foundBytes(_ hunter: Hunter) -> Int64 {
         switch hunter {
         case .backups: return backups.reduce(0) { $0 + $1.bytes }
         case .downloads: return downloads.reduce(0) { $0 + $1.bytes }
         case .mail: return mail.storeBytes + mail.downloadBytes
         case .photos: return photoGroups.reduce(0) { $0 + $1.extraBytes }
+        case .chats: return conversations.reduce(0) { $0 + $1.totalBytes }
+        case .videos: return freeableBytes(.videos)
+        case .libraries:
+            return photosLibraries.reduce(0) { $0 + $1.bytes } + soundLibraries.reduce(0) { $0 + $1.bytes }
         }
     }
 
-    var foundBytes: Int64 { Hunter.allCases.reduce(0) { $0 + foundBytes($1) } }
+    /// The space a hunter can give back by moving items to the Trash. Look-only items are not counted.
+    func freeableBytes(_ hunter: Hunter) -> Int64 {
+        removable(hunter).reduce(0) { $0 + $1.bytes }
+    }
 
-    /// Paths and sizes a hunter may move to the Trash. Mail's store is never here.
-    func removable(_ hunter: Hunter) -> [(path: String, bytes: Int64)] {
-        switch hunter {
-        case .backups: return backups.map { (path: $0.path, bytes: $0.bytes) }
-        case .downloads: return downloads.map { (path: $0.path, bytes: $0.bytes) }
-        case .mail: return mail.downloads.map { (path: $0.path, bytes: $0.bytes) }
-        case .photos: return photoGroups.flatMap { group in group.photos.map { (path: $0.path, bytes: $0.bytes) } }
-        }
+    /// The total of everything a hunter can free or shows as a file, without the measured libraries, which are
+    /// removed inside their apps and are never added to a total.
+    var foundBytes: Int64 {
+        Hunter.allCases.filter { $0 != .libraries }.reduce(0) { $0 + foundBytes($1) }
+    }
+
+    /// Paths and sizes a hunter may move to the Trash. Mail's store, the TV app's downloads and the libraries are
+    /// never here.
+    func removable(_ hunter: Hunter) -> [RemovableItem] {
+        removableItems[hunter] ?? []
+    }
+
+    /// Opens or closes one chat conversation's list of files.
+    func toggleConversation(_ id: String) {
+        if expandedConversations.contains(id) { expandedConversations.remove(id) } else { expandedConversations.insert(id) }
     }
 
     func selectedBytes(_ hunter: Hunter) -> Int64 {
         removable(hunter).filter { selected.contains($0.path) }.reduce(0) { $0 + $1.bytes }
     }
 
-    var selectedBytes: Int64 { Hunter.allCases.reduce(0) { $0 + selectedBytes($1) } }
-    var selectedCount: Int { Hunter.allCases.reduce(0) { $0 + removable($1).filter { selected.contains($0.path) }.count } }
+    /// Every ticked item once. A file can be in two hunters (a screen recording in Downloads that is also a picture
+    /// in Messages), so totals are taken over the paths, not over each card.
+    private var tickedItems: [String: Int64] {
+        var sizes: [String: Int64] = [:]
+        for hunter in Hunter.allCases {
+            for item in removable(hunter) where selected.contains(item.path) {
+                sizes[item.path] = item.bytes
+            }
+        }
+        return sizes
+    }
+
+    var selectedBytes: Int64 { tickedItems.values.reduce(0, +) }
+    var selectedCount: Int { tickedItems.count }
 
     func state(_ hunter: Hunter) -> JunkSelection.State {
         let paths = tickable(hunter)
         let count = paths.filter(selected.contains).count
         if count == 0 { return .none }
         return count == paths.count ? .all : .some
+    }
+
+    /// The state of one conversation's box: all, some or none of its files ticked.
+    func conversationState(_ conversation: ChatConversation) -> JunkSelection.State {
+        let paths = conversation.attachments.map(\.path)
+        let count = paths.filter(selected.contains).count
+        if count == 0 { return .none }
+        return count == paths.count ? .all : .some
+    }
+
+    /// Ticks or unticks every file of one conversation. Chat files are never ticked as a whole card.
+    func setConversation(_ conversation: ChatConversation, selected on: Bool) {
+        let paths = conversation.attachments.map(\.path)
+        if on { selected.formUnion(paths) } else { selected.subtract(paths) }
     }
 
     /// What ticking a whole card ticks. For photos that is every picture but the one suggested to keep.
@@ -273,6 +428,8 @@ final class SpaceHuntersModel {
     }
 
     func setAll(_ hunter: Hunter, selected on: Bool) {
+        // Chat attachments run to hundreds, mostly out of sight, so they are ticked one conversation at a time.
+        guard hunter != .chats else { return }
         if hunter == .photos {
             // Clear the whole card first, so a picture ticked instead of the suggested one is unticked too.
             selected.subtract(removable(.photos).map(\.path))
@@ -349,9 +506,26 @@ final class SpaceHuntersModel {
         downloads.removeAll { removed.contains($0.path) }
         mail.downloads.removeAll { removed.contains($0.path) }
         photoGroups = photoGroups.compactMap { $0.removing(removed) }
+        chatResults = chatResults.map { result in
+            guard case .found(let found) = result.state else { return result }
+            let kept = found.compactMap { conversation($0, without: removed) }
+            return ChatAppResult(app: result.app, state: .found(kept))
+        }
+        videoGroups = videoGroups.compactMap { group in
+            let kept = group.items.filter { !removed.contains($0.path) }
+            return kept.isEmpty ? nil : VideoGroup(kind: group.kind, items: kept)
+        }
         selected.subtract(removed)
+        refreshLists()
         onRemoved?(Array(removed))
         phase = .done
+    }
+
+    /// The conversation without the removed files, or nil when none of its files are left.
+    private func conversation(_ conversation: ChatConversation, without removed: Set<String>) -> ChatConversation? {
+        let kept = conversation.attachments.filter { !removed.contains($0.path) }
+        guard !kept.isEmpty else { return nil }
+        return ChatConversation(id: conversation.id, name: conversation.name, app: conversation.app, attachments: kept)
     }
 
     func showRemaining() {
@@ -382,7 +556,29 @@ final class SpaceHuntersModel {
     }
 
     func openMail() {
-        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.mail") {
+        openApp(bundleIdentifier: "com.apple.mail")
+    }
+
+    func openPhotos() {
+        openApp(bundleIdentifier: PhotosLibraryInspector.bundleIdentifier)
+    }
+
+    /// The TV app keeps the downloads it lists, so its downloads are removed there.
+    func openTV() {
+        openApp(bundleIdentifier: "com.apple.TV")
+    }
+
+    /// Opens a sound library's app, if it is installed in the Applications folder.
+    func openSoundApp(_ app: SoundLibraryApp) {
+        let installed = app.applicationBundles
+            .map { AppEnvironment.applicationsFolder + "/" + $0 }
+            .first { FileManager.default.fileExists(atPath: $0) }
+        guard let installed else { return }
+        NSWorkspace.shared.open(URL(fileURLWithPath: installed))
+    }
+
+    private func openApp(bundleIdentifier: String) {
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier) {
             NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
         }
     }

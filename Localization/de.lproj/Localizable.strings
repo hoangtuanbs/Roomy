@@ -1138,3 +1138,68 @@
 "Docker is set up to use another computer, so its data is left alone here." = "Docker ist so eingerichtet, dass es einen anderen Computer nutzt. Seine Daten bleiben hier unberührt.";
 "selected" = "ausgewählt";
 "Smart Clean also offers package caches." = "Smart Clean bietet außerdem Paket-Caches an.";
+
+/* Chat attachments and media libraries */
+"This is in your Music library. Remove songs in the Music app instead." = "Das liegt in deiner Musikmediathek. Entferne Songs stattdessen in der App Musik.";
+"This is in your TV library. Remove shows in the TV app instead." = "Das liegt in deiner TV-Mediathek. Entferne Sendungen stattdessen in der App TV.";
+"Remove projects and render files in iMovie / Final Cut Pro instead." = "Entferne Projekte und Renderdateien stattdessen in iMovie oder Final Cut Pro.";
+"This is a whole media library. Remove it inside its app instead." = "Das ist eine ganze Mediathek. Entferne sie stattdessen in ihrer App.";
+"Removing an attachment here leaves the message but shows the file as missing. To remove whole conversations, use Messages." = "Wenn du hier einen Anhang entfernst, bleibt die Nachricht, aber die Datei wird als fehlend angezeigt. Ganze Unterhaltungen entfernst du in Nachrichten.";
+"This is the Messages database. Removing it deletes your conversations." = "Das ist die Datenbank von Nachrichten. Wenn du sie entfernst, werden deine Unterhaltungen gelöscht.";
+"Messages keeps your conversations here. Remove them in Messages instead." = "Nachrichten bewahrt deine Unterhaltungen hier auf. Entferne sie stattdessen in Nachrichten.";
+"WhatsApp keeps these files so chats can show their photos and videos. Removing one here leaves its message without the file. To remove whole chats, use WhatsApp." = "WhatsApp bewahrt diese Dateien auf, damit Chats Fotos und Videos zeigen können. Wenn du hier eine entfernst, bleibt ihre Nachricht ohne Datei. Ganze Chats entfernst du in WhatsApp.";
+"Telegram downloads media again when you open it." = "Telegram lädt Medien beim Öffnen erneut herunter.";
+"Group %@" = "Gruppe %@";
+"Chat %@" = "Chat %@";
+"Telegram media cache" = "Telegram-Medien-Cache";
+
+/* Space Hunters: big videos, Photos libraries and sound libraries */
+"Screen recordings" = "Bildschirmaufnahmen";
+"Old exported videos" = "Alte exportierte Videos";
+"TV app downloads" = "Downloads der TV-App";
+"Podcast downloads" = "Podcast-Downloads";
+"Remove downloads in the TV app. Its library still points at them, so Roomy only shows them." = "Entferne die Downloads in der TV-App. Deren Mediathek verweist noch auf sie, daher zeigt Roomy sie nur an.";
+"Podcasts downloads an episode again when you play it, so it is safe to remove here." = "Podcasts lädt eine Folge erneut, wenn du sie abspielst. Das Entfernen hier ist daher unbedenklich.";
+"Remove this sound library from inside the app, which keeps track of what is installed. Roomy only shows its size." = "Entferne diese Klangbibliothek innerhalb der App, die den Überblick über installierte Inhalte behält. Roomy zeigt nur ihre Größe an.";
+"Open Photos, then choose Settings › iCloud to see whether Optimize Mac Storage is on." = "Öffne Fotos und wähle Einstellungen › iCloud, um zu sehen, ob „Mac-Speicher optimieren“ aktiv ist.";
+
+/* Space Hunters: messages, big videos and Photos and sound libraries */
+"App installed" = "App installiert";
+"App not installed" = "App nicht installiert";
+"At least %@" = "Mindestens %@";
+"Big photos, videos and files people sent or received in Messages, WhatsApp and Telegram, grouped by chat. Nothing is ticked: look through them first." = "Große Fotos, Videos und Dateien, die in Nachrichten, WhatsApp und Telegram gesendet oder empfangen wurden, nach Chat gruppiert. Nichts ist markiert: schau sie dir zuerst an.";
+"Big videos" = "Große Videos";
+"Found here, removed in each app" = "Hier gefunden, in der jeweiligen App entfernen";
+"Libraries" = "Mediatheken";
+"Messages and chats" = "Nachrichten und Chats";
+"No Photos or sound libraries were found." = "Keine Foto- oder Klangbibliotheken gefunden.";
+"No big attachments in %@." = "Keine großen Anhänge in %@.";
+"No big attachments in Messages, WhatsApp or Telegram." = "Keine großen Anhänge in Nachrichten, WhatsApp oder Telegram.";
+"No big videos were found." = "Keine großen Videos gefunden.";
+"Open %@" = "%@ öffnen";
+"Open Photos" = "Fotos öffnen";
+"Open TV" = "TV öffnen";
+"Optimize Mac Storage is off" = "„Mac-Speicher optimieren“ ist aus";
+"Optimize Mac Storage is on" = "„Mac-Speicher optimieren“ ist an";
+"Optimize Mac Storage: Unknown — check in Photos" = "„Mac-Speicher optimieren“: unbekannt, in Fotos prüfen";
+"Originals take %@" = "Originale belegen %@";
+"Photos and music libraries" = "Foto- und Musikmediatheken";
+"Photos and sound libraries are only measured here. Photos and the music apps remove what you don't need, because they keep track of what is inside." = "Hier werden Foto- und Klangbibliotheken nur gemessen. Fotos und die Musik-Apps entfernen, was du nicht brauchst, denn sie wissen, was darin ist.";
+"Photos libraries" = "Fotomediatheken";
+"RoomyDisk needs Full Disk Access to measure this library." = "RoomyDisk braucht den vollen Festplattenzugriff, um diese Mediathek zu messen.";
+"RoomyDisk needs Full Disk Access to see %@ files" = "RoomyDisk braucht den vollen Festplattenzugriff, um die Dateien von %@ zu sehen";
+"Screen recordings you made a while ago are ticked. Old exported videos and podcast downloads are not: look through them first." = "Bildschirmaufnahmen, die du vor einiger Zeit gemacht hast, sind markiert. Alte exportierte Videos und Podcast-Downloads nicht: schau sie dir zuerst an.";
+"Sound libraries" = "Klangbibliotheken";
+"Videos" = "Videos";
+"macOS protects the storage of chat apps. Turn on Full Disk Access for RoomyDisk, then hunt again." = "macOS schützt den Speicherort von Chat-Apps. Aktiviere den vollen Festplattenzugriff für RoomyDisk und suche dann erneut.";
+"conversation" = "Chat";
+"conversations" = "Chats";
+
+/* Space Hunters: chat dates, the safety notes for more library kinds and the size of a Photos library */
+"Changed %@" = "Geändert %@";
+"Messages keeps its attachment folders here. Remove single attachment files instead." = "Nachrichten hält hier seine Anhangordner. Entferne stattdessen einzelne Anhangdateien.";
+"Received %@" = "Empfangen %@";
+"This is a download kept by the TV app. Remove it in the TV app instead." = "Das ist ein Download der TV-App. Entferne ihn stattdessen in der TV-App.";
+"This is a whole library or project. Remove it inside its app instead." = "Das ist eine ganze Mediathek oder ein ganzes Projekt. Entferne es stattdessen in der App.";
+"This is inside a photo, music or project library. Remove it inside its app instead." = "Das liegt in einer Foto-, Musik- oder Projektmediathek. Entferne es stattdessen in der App.";
+"This is inside your Photo Booth library. Remove photos in Photo Booth instead." = "Das liegt in deiner Photo-Booth-Mediathek. Entferne Fotos stattdessen in Photo Booth.";

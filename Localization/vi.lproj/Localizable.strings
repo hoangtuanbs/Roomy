@@ -1138,3 +1138,68 @@
 "Docker is set up to use another computer, so its data is left alone here." = "Docker đang dùng một máy tính khác, nên dữ liệu của nó được giữ nguyên ở đây.";
 "selected" = "đã chọn";
 "Smart Clean also offers package caches." = "Smart Clean cũng đề xuất dọn bộ nhớ đệm của trình quản lý gói.";
+
+/* Chat attachments and media libraries */
+"This is in your Music library. Remove songs in the Music app instead." = "Mục này nằm trong thư viện Nhạc của bạn. Hãy xóa bài hát trong ứng dụng Nhạc thay thế.";
+"This is in your TV library. Remove shows in the TV app instead." = "Mục này nằm trong thư viện TV của bạn. Hãy xóa chương trình trong ứng dụng TV thay thế.";
+"Remove projects and render files in iMovie / Final Cut Pro instead." = "Hãy xóa dự án và tệp kết xuất trong iMovie hoặc Final Cut Pro thay thế.";
+"This is a whole media library. Remove it inside its app instead." = "Đây là toàn bộ thư viện đa phương tiện. Hãy xóa nó trong ứng dụng tương ứng thay thế.";
+"Removing an attachment here leaves the message but shows the file as missing. To remove whole conversations, use Messages." = "Xóa tệp đính kèm ở đây sẽ giữ lại tin nhắn nhưng tệp sẽ hiển thị là bị thiếu. Để xóa toàn bộ cuộc trò chuyện, hãy dùng Tin nhắn.";
+"This is the Messages database. Removing it deletes your conversations." = "Đây là cơ sở dữ liệu của Tin nhắn. Xóa nó sẽ xóa các cuộc trò chuyện của bạn.";
+"Messages keeps your conversations here. Remove them in Messages instead." = "Tin nhắn lưu các cuộc trò chuyện của bạn ở đây. Hãy xóa chúng trong Tin nhắn thay thế.";
+"WhatsApp keeps these files so chats can show their photos and videos. Removing one here leaves its message without the file. To remove whole chats, use WhatsApp." = "WhatsApp giữ các tệp này để trò chuyện hiển thị ảnh và video. Xóa một tệp ở đây sẽ khiến tin nhắn của nó không còn tệp. Để xóa toàn bộ trò chuyện, hãy dùng WhatsApp.";
+"Telegram downloads media again when you open it." = "Telegram sẽ tải lại phương tiện khi bạn mở chúng.";
+"Group %@" = "Nhóm %@";
+"Chat %@" = "Trò chuyện %@";
+"Telegram media cache" = "Bộ nhớ đệm phương tiện của Telegram";
+
+/* Space Hunters: big videos, Photos libraries and sound libraries */
+"Screen recordings" = "Bản ghi màn hình";
+"Old exported videos" = "Video xuất cũ";
+"TV app downloads" = "Tải xuống từ app TV";
+"Podcast downloads" = "Tập podcast đã tải";
+"Remove downloads in the TV app. Its library still points at them, so Roomy only shows them." = "Xóa các mục đã tải trong app TV. Thư viện của app vẫn trỏ tới chúng, nên Roomy chỉ hiển thị.";
+"Podcasts downloads an episode again when you play it, so it is safe to remove here." = "Podcast tải lại tập này khi bạn phát, nên xóa ở đây là an toàn.";
+"Remove this sound library from inside the app, which keeps track of what is installed. Roomy only shows its size." = "Xóa thư viện âm thanh này từ bên trong app, vì app theo dõi những gì đã cài. Roomy chỉ hiển thị dung lượng.";
+"Open Photos, then choose Settings › iCloud to see whether Optimize Mac Storage is on." = "Mở app Ảnh, rồi chọn Cài đặt › iCloud để xem có bật Tối ưu hóa dung lượng Mac không.";
+
+/* Space Hunters: messages, big videos and Photos and sound libraries */
+"App installed" = "Đã cài ứng dụng";
+"App not installed" = "Chưa cài ứng dụng";
+"At least %@" = "Ít nhất %@";
+"Big photos, videos and files people sent or received in Messages, WhatsApp and Telegram, grouped by chat. Nothing is ticked: look through them first." = "Ảnh, video và tệp lớn mà mọi người đã gửi hoặc nhận trong Messages, WhatsApp và Telegram, nhóm theo cuộc trò chuyện. Chưa chọn mục nào: hãy xem qua trước.";
+"Big videos" = "Video lớn";
+"Found here, removed in each app" = "Tìm thấy ở đây, xóa trong từng ứng dụng";
+"Libraries" = "Thư viện";
+"Messages and chats" = "Tin nhắn và trò chuyện";
+"No Photos or sound libraries were found." = "Không tìm thấy thư viện Ảnh hay âm thanh nào.";
+"No big attachments in %@." = "Không có tệp đính kèm lớn trong %@.";
+"No big attachments in Messages, WhatsApp or Telegram." = "Không có tệp đính kèm lớn trong Messages, WhatsApp hay Telegram.";
+"No big videos were found." = "Không tìm thấy video lớn nào.";
+"Open %@" = "Mở %@";
+"Open Photos" = "Mở Ảnh";
+"Open TV" = "Mở TV";
+"Optimize Mac Storage is off" = "Tối ưu hóa dung lượng Mac đang tắt";
+"Optimize Mac Storage is on" = "Tối ưu hóa dung lượng Mac đang bật";
+"Optimize Mac Storage: Unknown — check in Photos" = "Tối ưu hóa dung lượng Mac: chưa rõ, kiểm tra trong Ảnh";
+"Originals take %@" = "Bản gốc chiếm %@";
+"Photos and music libraries" = "Thư viện Ảnh và nhạc";
+"Photos and sound libraries are only measured here. Photos and the music apps remove what you don't need, because they keep track of what is inside." = "Ở đây chỉ đo thư viện Ảnh và âm thanh. Ảnh và các ứng dụng nhạc tự xóa những gì bạn không cần, vì chúng theo dõi nội dung bên trong.";
+"Photos libraries" = "Thư viện Ảnh";
+"RoomyDisk needs Full Disk Access to measure this library." = "RoomyDisk cần Truy cập đầy đủ vào đĩa để đo thư viện này.";
+"RoomyDisk needs Full Disk Access to see %@ files" = "RoomyDisk cần Truy cập đầy đủ vào đĩa để xem tệp của %@";
+"Screen recordings you made a while ago are ticked. Old exported videos and podcast downloads are not: look through them first." = "Bản ghi màn hình bạn quay từ lâu đã được chọn sẵn. Video xuất ra cũ và tập podcast đã tải thì không: hãy xem qua trước.";
+"Sound libraries" = "Thư viện âm thanh";
+"Videos" = "Video";
+"macOS protects the storage of chat apps. Turn on Full Disk Access for RoomyDisk, then hunt again." = "macOS bảo vệ nơi lưu của ứng dụng trò chuyện. Hãy bật Truy cập đầy đủ vào đĩa cho RoomyDisk, rồi tìm lại.";
+"conversation" = "cuộc trò chuyện";
+"conversations" = "cuộc trò chuyện";
+
+/* Space Hunters: chat dates, the safety notes for more library kinds and the size of a Photos library */
+"Changed %@" = "Đã thay đổi %@";
+"Messages keeps its attachment folders here. Remove single attachment files instead." = "Tin nhắn giữ các thư mục tệp đính kèm ở đây. Hãy xóa từng tệp đính kèm riêng lẻ.";
+"Received %@" = "Nhận được %@";
+"This is a download kept by the TV app. Remove it in the TV app instead." = "Đây là tệp tải xuống do ứng dụng TV giữ. Hãy xóa trong ứng dụng TV.";
+"This is a whole library or project. Remove it inside its app instead." = "Đây là toàn bộ thư viện hoặc dự án. Hãy xóa trong ứng dụng tương ứng.";
+"This is inside a photo, music or project library. Remove it inside its app instead." = "Mục này nằm trong thư viện ảnh, nhạc hoặc dự án. Hãy xóa trong ứng dụng tương ứng.";
+"This is inside your Photo Booth library. Remove photos in Photo Booth instead." = "Mục này nằm trong thư viện Photo Booth của bạn. Hãy xóa ảnh trong Photo Booth.";

@@ -82,6 +82,20 @@ enum AppEnvironment {
     /// Where the Uninstaller looks for apps; nil for the usual app folders.
     static let appFolders: [String]? = flowSandbox.map { _ in [home + "/Applications"] }
 
+    /// The folder Space Hunters checks for installed music apps: `/Applications`, or the sandbox's Applications.
+    static let applicationsFolder: String = flowSandbox.map { _ in home + "/Applications" } ?? "/Applications"
+    /// Where Space Hunters measures sound libraries. The flow test measures a made-up GarageBand in its sandbox.
+    static let soundLibraryLocations: [SoundLibraryApp: [String]] = flowSandbox == nil
+        ? SoundLibraryInspector.defaultLocations
+        : [.garageBand: [sharedLibrary + "/Application Support/GarageBand"]]
+    /// The size and age limits for Big videos. The flow test lowers the screen recording limit so its small fake
+    /// recording qualifies.
+    static let videoThresholds: BigVideoFinder.Thresholds = {
+        var thresholds = BigVideoFinder.Thresholds()
+        if flowSandbox != nil { thresholds.screenRecordingBytes = 1_000_000 }
+        return thresholds
+    }()
+
     /// The folder with the shared LaunchAgents and LaunchDaemons: `/Library`, or `<sandbox>/system/Library`.
     static let sharedLibrary: String = flowSandbox.map { $0 + "/system/Library" } ?? "/Library"
     /// Asks launchd about jobs. The flow test uses a stand-in, so launchctl is never run there.

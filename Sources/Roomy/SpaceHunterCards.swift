@@ -13,7 +13,8 @@ struct HunterCard: View {
         let state = hunters.state(hunter)
         let isEmpty = hunters.isEmpty(hunter)
         let isExpanded = hunters.expanded.contains(hunter) && !isEmpty
-        let canTick = !hunters.removable(hunter).isEmpty
+        // Chat attachments are ticked per conversation, so the card has no box for them.
+        let canTick = hunter != .chats && !hunters.removable(hunter).isEmpty
 
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 12) {
@@ -38,10 +39,13 @@ struct HunterCard: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         Text(hunter.title).font(.headline)
-                        if (hunter == .downloads || hunter == .photos) && !isEmpty {
+                        if (hunter == .downloads || hunter == .photos || hunter == .chats) && !isEmpty {
                             Badge(text: "Review first", color: .orange)
                         }
-                        if hunter == .backups && hunters.backupsNeedAccess {
+                        if hunter == .libraries && !isEmpty {
+                            Badge(text: "Look only", color: .secondary)
+                        }
+                        if (hunter == .backups || hunter == .chats) && hunters.needsAccess(hunter) {
                             Badge(text: "Needs Full Disk Access", color: .orange)
                         }
                     }
@@ -94,6 +98,9 @@ struct HunterCard: View {
                     case .downloads: DownloadsList()
                     case .mail: MailList()
                     case .photos: PhotoGroupsList()
+                    case .chats: ChatsList()
+                    case .videos: VideoGroupsList()
+                    case .libraries: LibrariesList()
                     }
                 }
                 .padding(.vertical, 6)
@@ -112,10 +119,19 @@ struct HunterCard: View {
     private var subtitle: String {
         let hunters = model.spaceHunters
         if hunters.isEmpty(hunter) { return String(localized: "Nothing found") }
+        if hunters.needsAccess(hunter) { return String(localized: "Could not look") }
         let selected = hunters.selectedBytes(hunter)
         switch hunter {
+        case .chats:
+            let count = hunters.conversations.count
+            return selected > 0 ? String(format: String(localized: "%@ ticked"), selected.bytes)
+                : String(format: String(localized: "%lld %@"), count, Plural.word(count, "conversation", "conversations"))
+        case .videos:
+            if selected > 0 { return String(format: String(localized: "%@ ticked"), selected.bytes) }
+            return String(format: String(localized: "%@ can be freed"), hunters.freeableBytes(hunter).bytes)
+        case .libraries:
+            return String(localized: "Found here, removed in each app")
         case .backups:
-            if hunters.backupsNeedAccess { return String(localized: "Could not look") }
             return selected > 0 ? String(format: String(localized: "%@ ticked"), selected.bytes) : String(format: String(localized: "%lld %@"), hunters.backups.count, Plural.word(hunters.backups.count, "backup", "backups"))
         case .downloads:
             return selected > 0 ? String(format: String(localized: "%@ ticked"), selected.bytes) : String(format: String(localized: "%lld unused %@"), hunters.downloads.count, Plural.word(hunters.downloads.count, "item", "items"))
@@ -215,7 +231,8 @@ private struct BackupsList: View {
     var body: some View {
         let hunters = model.spaceHunters
         if hunters.backupsNeedAccess {
-            AccessPrompt()
+            AccessPrompt(title: String(localized: "RoomyDisk needs Full Disk Access to see device backups"),
+                         message: String(localized: "macOS protects the folder Finder keeps backups in. Turn on Full Disk Access for RoomyDisk, then hunt again."))
         } else {
             let newest = BackupRules.newestPerDevice(hunters.backups)
             let suggested = BackupRules.preselected(hunters.backups)
@@ -253,9 +270,11 @@ private struct BackupsList: View {
     }
 }
 
-/// Shown when the backups folder could not be read.
+/// Shown when a folder could not be read.
 private struct AccessPrompt: View {
     @Environment(AppModel.self) private var model
+    let title: String
+    let message: String
 
     var body: some View {
         let hunters = model.spaceHunters
@@ -265,9 +284,9 @@ private struct AccessPrompt: View {
                 .foregroundStyle(.orange)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 8) {
-                Text("RoomyDisk needs Full Disk Access to see device backups")
+                Text(title)
                     .font(.callout.weight(.semibold))
-                Text("macOS protects the folder Finder keeps backups in. Turn on Full Disk Access for RoomyDisk, then hunt again.")
+                Text(message)
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -363,6 +382,351 @@ private struct MailList: View {
                 MoreRows(count: hunters.mail.downloads.count)
             }
         }
+    }
+}
+
+// MARK: Messages and chats
+
+/// The chat apps that are installed, each with its own safety note and conversations.
+private struct ChatsList: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let hunters = model.spaceHunters
+        VStack(spacing: 0) {
+            ForEach(Array(hunters.chatResults.enumerated()), id: \.element.id) { index, result in
+                ChatAppSection(result: result)
+                    .entrance(index: index, offset: 8)
+            }
+        }
+    }
+}
+
+private struct ChatAppSection: View {
+    let result: ChatAppResult
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(result.app.name)
+                .font(.callout.weight(.semibold))
+                .padding(.horizontal, 14)
+                .padding(.top, 8)
+            Text(result.app.safetyNote)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 14)
+            switch result.state {
+            case .noAccess:
+                AccessPrompt(title: String(format: String(localized: "RoomyDisk needs Full Disk Access to see %@ files"), result.app.name),
+                             message: String(localized: "macOS protects the storage of chat apps. Turn on Full Disk Access for RoomyDisk, then hunt again."))
+            case .found(let conversations) where conversations.isEmpty:
+                Text(String(format: String(localized: "No big attachments in %@."), result.app.name))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 6)
+            case .found(let conversations):
+                VStack(spacing: 0) {
+                    ForEach(conversations.prefix(shownRows)) { conversation in
+                        ConversationRow(conversation: conversation)
+                    }
+                    MoreRows(count: conversations.count)
+                }
+            case .notInstalled:
+                EmptyView()
+            }
+        }
+        .padding(.bottom, 4)
+    }
+}
+
+/// One chat: a box that ticks all its files, its name, how many files and how big they are. Opened, it lists its
+/// biggest files, each unticked.
+private struct ConversationRow: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let conversation: ChatConversation
+
+    var body: some View {
+        let hunters = model.spaceHunters
+        let isOpen = hunters.expandedConversations.contains(conversation.id)
+        let color = SpaceHuntersModel.Hunter.chats.color
+        let count = conversation.attachments.count
+        let state = hunters.conversationState(conversation)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                SelectionBox(state: state, color: color, name: conversation.name) {
+                    withAnimation(Motion.quick.unless(reduceMotion)) {
+                        hunters.setConversation(conversation, selected: state != .all)
+                    }
+                }
+                Button {
+                    withAnimation(Motion.spring.unless(reduceMotion)) { hunters.toggleConversation(conversation.id) }
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "bubble.left.and.bubble.right.fill")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(color)
+                            .frame(width: 26, height: 26)
+                            .background(Circle().fill(color.opacity(0.16)))
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(conversation.name)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Text(String(format: String(localized: "%lld %@"), count, Plural.word(count, "file", "files")))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .contentTransition(.numericText())
+                        }
+                        Spacer(minLength: 8)
+                        Text(conversation.totalBytes.bytes)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.tertiary)
+                            .rotationEffect(.degrees(isOpen ? 90 : 0))
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(isOpen ? String(localized: "Hide the items") : String(localized: "Show the items"))
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 5)
+
+            if isOpen {
+                VStack(spacing: 0) {
+                    ForEach(conversation.attachments.prefix(shownRows)) { attachment in
+                        HunterRow(path: attachment.path, title: attachment.name,
+                                  detail: String(format: String(localized: "Received %@"),
+                                                 attachment.date.formatted(.relative(presentation: .named))),
+                                  bytes: attachment.bytes, color: color) {
+                            FileThumbnail(path: attachment.path, size: 28)
+                        } badges: {
+                            Badge(text: "Review first", color: .orange)
+                        }
+                    }
+                    MoreRows(count: count)
+                }
+                .padding(.leading, 18)
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+    }
+}
+
+// MARK: Big videos
+
+private struct VideoGroupsList: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let hunters = model.spaceHunters
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(hunters.videoGroups.enumerated()), id: \.element.id) { index, group in
+                VideoGroupSection(group: group)
+                    .entrance(index: index, offset: 8)
+            }
+        }
+    }
+}
+
+/// One kind of big video. Its items are ticked the way the finder checked them; the TV app's downloads are only
+/// shown, with a button that opens the TV app.
+private struct VideoGroupSection: View {
+    @Environment(AppModel.self) private var model
+    let group: VideoGroup
+
+    var body: some View {
+        let hunters = model.spaceHunters
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Text(group.kind.title).font(.callout.weight(.semibold))
+                if !group.canTrash {
+                    Badge(text: "Look only", color: .secondary)
+                }
+                Spacer(minLength: 8)
+                Text(group.totalBytes.bytes)
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 8)
+            if let note = group.kind.note {
+                Text(note)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 2)
+            }
+            if !group.canTrash {
+                Button("Open TV") { hunters.openTV() }
+                    .controlSize(.small)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 4)
+            }
+            ForEach(group.items.prefix(shownRows)) { item in
+                HunterRow(path: item.path, title: item.name,
+                          detail: String(format: String(localized: "Changed %@"), item.date.formatted(.relative(presentation: .named))),
+                          bytes: item.bytes, color: SpaceHuntersModel.Hunter.videos.color,
+                          tickable: group.canTrash) {
+                    FileThumbnail(path: item.path, size: 28)
+                } badges: {
+                    if group.canTrash && !item.isPreselected {
+                        Badge(text: "Review first", color: .orange)
+                    }
+                }
+            }
+            MoreRows(count: group.items.count)
+        }
+        .padding(.bottom, 6)
+    }
+}
+
+// MARK: Photos and sound libraries
+
+/// The Photos libraries and the sound libraries. Nothing here can be ticked: it is only measured.
+private struct LibrariesList: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let hunters = model.spaceHunters
+        VStack(alignment: .leading, spacing: 4) {
+            if !hunters.photosLibraries.isEmpty {
+                LibrariesHeader(title: String(localized: "Photos libraries"))
+                ForEach(Array(hunters.photosLibraries.enumerated()), id: \.element.id) { index, library in
+                    PhotosLibraryRow(library: library)
+                        .entrance(index: index, offset: 8)
+                }
+            }
+            if !hunters.soundLibraries.isEmpty {
+                LibrariesHeader(title: String(localized: "Sound libraries"))
+                ForEach(Array(hunters.soundLibraries.enumerated()), id: \.element.id) { index, library in
+                    SoundLibraryRow(library: library)
+                        .entrance(index: index, offset: 8)
+                }
+            }
+        }
+        .padding(.bottom, 6)
+    }
+}
+
+private struct LibrariesHeader: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 14)
+            .padding(.top, 6)
+    }
+}
+
+private struct PhotosLibraryRow: View {
+    @Environment(AppModel.self) private var model
+    let library: PhotosLibrary
+
+    var body: some View {
+        let hunters = model.spaceHunters
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "photo.on.rectangle.angled")
+                .font(.system(size: 18))
+                .foregroundStyle(SpaceHuntersModel.Hunter.libraries.color)
+                .frame(width: 28)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(library.name).font(.callout.weight(.semibold)).lineLimit(1)
+                    Badge(text: "Look only", color: .secondary)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    if let originals = library.originalsBytes {
+                        Text(String(format: String(localized: "Originals take %@"), originals.bytes))
+                    }
+                    Text(optimizeText)
+                    Text(PhotosLibraryInspector.settingsHint)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                if !library.isReadable {
+                    Text("RoomyDisk needs Full Disk Access to measure this library.")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+                Button("Open Photos") { hunters.openPhotos() }
+                    .controlSize(.small)
+                    .padding(.top, 2)
+            }
+            Spacer(minLength: 8)
+            Text(library.isReadable ? sizeText : "–")
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .contain)
+    }
+
+    /// The whole size, marked as a minimum when the walk stopped at its cap.
+    private var sizeText: String {
+        library.isPartial ? String(format: String(localized: "At least %@"), library.bytes.bytes) : library.bytes.bytes
+    }
+
+    private var optimizeText: String {
+        switch library.optimizeStorage {
+        case .some(true): return String(localized: "Optimize Mac Storage is on")
+        case .some(false): return String(localized: "Optimize Mac Storage is off")
+        case .none: return String(localized: "Optimize Mac Storage: Unknown — check in Photos")
+        }
+    }
+}
+
+private struct SoundLibraryRow: View {
+    @Environment(AppModel.self) private var model
+    let library: SoundLibrary
+
+    var body: some View {
+        let hunters = model.spaceHunters
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "waveform")
+                .font(.system(size: 18))
+                .foregroundStyle(SpaceHuntersModel.Hunter.libraries.color)
+                .frame(width: 28)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(library.app.name).font(.callout.weight(.semibold)).lineLimit(1)
+                    Badge(text: "Look only", color: .secondary)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(library.installedApp ? String(localized: "App installed") : String(localized: "App not installed"))
+                    Text(SoundLibrary.removalHint)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                if library.installedApp {
+                    Button(String(format: String(localized: "Open %@"), library.app.name)) { hunters.openSoundApp(library.app) }
+                        .controlSize(.small)
+                        .padding(.top, 2)
+                }
+            }
+            Spacer(minLength: 8)
+            Text(library.isPartial ? String(format: String(localized: "At least %@"), library.bytes.bytes) : library.bytes.bytes)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .contain)
     }
 }
 

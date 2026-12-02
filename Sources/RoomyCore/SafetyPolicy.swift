@@ -78,9 +78,10 @@ public struct SafetyPolicy: Sendable {
         return inside(real, realRoot)
     }
 
-    /// Judges the path as written. Letters are compared without case, as APFS does by default.
-    static func verdict(path rawPath: String, home rawHome: String) -> SafetyVerdict {
-        let path = rawPath.lowercased()
+    /// Judges the path as written. Letters are compared without case, as APFS does by default. `original` keeps the
+    /// case the path was given in, for the few checks that ask the disk.
+    static func verdict(path original: String, home rawHome: String) -> SafetyVerdict {
+        let path = original.lowercased()
         let home = rawHome.lowercased()
         func inside(_ folder: String) -> Bool { isSameOrInside(path, folder.lowercased()) }
 
@@ -110,12 +111,13 @@ public struct SafetyPolicy: Sendable {
         if inside(home + "/Library/CloudStorage") {
             return .blocked(String(localized: "This is a cloud drive. Removing it here can remove it from the cloud too."))
         }
-        if path.contains(".photoslibrary/") {
-            return .blocked(String(localized: "This is inside a Photos library. Delete photos in the Photos app instead."))
-        }
+        if let verdict = libraryVerdict(path, home: home) { return verdict }
         if inside(home + "/Library/Mail") {
             return .blocked(String(localized: "This is Mail's own store. Removing files here can damage Mail; remove attachments in Mail instead."))
         }
+        if let verdict = messagesVerdict(path, original: original, home: home) { return verdict }
+        if let verdict = musicFilesVerdict(path, home: home) { return verdict }
+        if let verdict = tvDownloadsVerdict(path, home: home) { return verdict }
         if let verdict = mobileSyncVerdict(path, home: home) { return verdict }
         for folder in standardHomeFolders where path == home + "/" + folder.lowercased() {
             return .blocked(String(localized: "macOS expects this folder to exist. Clean up what is inside it instead."))
@@ -123,6 +125,12 @@ public struct SafetyPolicy: Sendable {
 
         if path.hasSuffix(".photoslibrary") {
             return .caution(String(localized: "This is a whole Photos library."))
+        }
+        if [".musiclibrary", ".tvlibrary", ".imovielibrary", ".fcpbundle"].contains(where: { path.hasSuffix($0) }) {
+            return .caution(String(localized: "This is a whole media library. Remove it inside its app instead."))
+        }
+        if otherLibraryExtensions.contains(where: { path.hasSuffix($0) }) || path == home + "/pictures/photo booth library" {
+            return .caution(String(localized: "This is a whole library or project. Remove it inside its app instead."))
         }
         if inside(home + "/Library") {
             return .caution(String(localized: "Apps keep settings and data in Library. Only remove this if you know what it is."))
@@ -134,6 +142,94 @@ public struct SafetyPolicy: Sendable {
             return .caution(String(localized: "This is a Git repository's history."))
         }
         return .allowed
+    }
+
+    /// Library packages and projects of other photo, music and audio apps (iPhoto, Aperture, Lightroom, Logic, GarageBand).
+    static let otherLibraryExtensions = [".photolibrary", ".aplibrary", ".lrlibrary", ".lrdata", ".logicx", ".band"]
+    /// Folders inside these are the apps' own stores, which only the apps change.
+    static let otherLibraryFolders = [".photolibrary/", ".aplibrary/", ".lrlibrary/", ".lrdata/", ".logicx/", ".band/"]
+
+    /// Library packages of the photo, music, TV and video apps. Their contents are only ever changed by their own app,
+    /// so nothing inside them may be selected. Letters are compared without case, so `.MusicLibrary/` counts too.
+    ///
+    /// A Photos library that was renamed to a plain folder is not caught here: checking every path for it would cost a
+    /// disk check per path. The finders skip such folders instead (see `isPhotosLibraryFolder`).
+    static func libraryVerdict(_ path: String, home: String) -> SafetyVerdict? {
+        if path.contains(".photoslibrary/") {
+            return .blocked(String(localized: "This is inside a Photos library. Delete photos in the Photos app instead."))
+        }
+        if path.contains(".musiclibrary/") {
+            return .blocked(String(localized: "This is in your Music library. Remove songs in the Music app instead."))
+        }
+        if path.contains(".tvlibrary/") {
+            return .blocked(String(localized: "This is in your TV library. Remove shows in the TV app instead."))
+        }
+        if path.contains(".imovielibrary/") || path.contains(".fcpbundle/") {
+            return .blocked(String(localized: "Remove projects and render files in iMovie / Final Cut Pro instead."))
+        }
+        if otherLibraryFolders.contains(where: { path.contains($0) }) {
+            return .blocked(String(localized: "This is inside a photo, music or project library. Remove it inside its app instead."))
+        }
+        if path.hasPrefix(home + "/pictures/photo booth library/") {
+            return .blocked(String(localized: "This is inside your Photo Booth library. Remove photos in Photo Booth instead."))
+        }
+        return nil
+    }
+
+    /// True for a folder that holds a Photos library's database and its originals or masters, whatever it is named.
+    /// Finders use it to skip libraries renamed to plain folders, which the name checks above cannot see.
+    public static func isPhotosLibraryFolder(_ path: String) -> Bool {
+        guard DirectoryReader.entry(atPath: path + "/database/Photos.sqlite")?.kind == .file else { return false }
+        return DirectoryReader.entry(atPath: path + "/originals") != nil || DirectoryReader.entry(atPath: path + "/Masters") != nil
+    }
+
+    /// True for a path inside a renamed Photos library (see `isPhotosLibraryFolder`). This checks every folder above
+    /// the path, so it is for the few files a finder has chosen, not for every path.
+    public static func isInsideRenamedPhotosLibrary(_ path: String) -> Bool {
+        var folder = (path as NSString).deletingLastPathComponent
+        while folder.count > 1 {
+            if isPhotosLibraryFolder(folder) { return true }
+            folder = (folder as NSString).deletingLastPathComponent
+        }
+        return false
+    }
+
+    /// The TV app keeps the downloads its library points at. They are only removed inside the TV app, so nothing in
+    /// its media folders may be removed here, the folders included.
+    static func tvDownloadsVerdict(_ path: String, home: String) -> SafetyVerdict? {
+        let folders = [home + "/movies/tv/media", home + "/movies/tv/media.localized"]
+        guard folders.contains(where: { isSameOrInside(path, $0) }) else { return nil }
+        return .blocked(String(localized: "This is a download kept by the TV app. Remove it in the TV app instead."))
+    }
+
+    /// The Music app's media folders. Songs there belong to the library, so none of them may be removed here.
+    ///
+    /// Only the folders in the home folder are checked. A Music media folder moved to another disk is not detected,
+    /// so its songs are judged like any other file.
+    static func musicFilesVerdict(_ path: String, home: String) -> SafetyVerdict? {
+        let folders = [home + "/Music/Music/Media.localized", home + "/Music/Music/Media", home + "/Music/iTunes/iTunes Media"]
+        guard folders.contains(where: { isSameOrInside(path, $0.lowercased()) }) else { return nil }
+        return .blocked(String(localized: "This is in your Music library. Remove songs in the Music app instead."))
+    }
+
+    /// Messages keeps its conversations in ~/Library/Messages. Only the attachments may be removed, one file at a
+    /// time, and a removed attachment leaves its message behind as missing. The database and everything else there
+    /// stay out of reach.
+    static func messagesVerdict(_ path: String, original: String, home: String) -> SafetyVerdict? {
+        let messages = home + "/library/messages"
+        guard isSameOrInside(path, messages) else { return nil }
+        let attachments = messages + "/attachments"
+        if isSameOrInside(path, attachments) {
+            // The folder and its subfolders are Messages' own layout; only a plain file inside may go.
+            guard path != attachments, let entry = DirectoryReader.entry(atPath: original), entry.kind == .file else {
+                return .blocked(String(localized: "Messages keeps its attachment folders here. Remove single attachment files instead."))
+            }
+            return .caution(String(localized: "Removing an attachment here leaves the message but shows the file as missing. To remove whole conversations, use Messages."))
+        }
+        if path.hasPrefix(messages + "/chat.db") {
+            return .blocked(String(localized: "This is the Messages database. Removing it deletes your conversations."))
+        }
+        return .blocked(String(localized: "Messages keeps your conversations here. Remove them in Messages instead."))
     }
 
     /// iPhone and iPad backups may only go to the Trash whole, one backup folder at a time.
