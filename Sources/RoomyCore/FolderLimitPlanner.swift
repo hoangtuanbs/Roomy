@@ -130,7 +130,10 @@ public struct FolderLimitPlanner: Sendable {
     /// Items are taken in the strategy's order until enough would be freed to reach the target. Blocked items are
     /// never taken, and items newer than the rule's keep-days are not either. When the allowed items are not enough,
     /// `shortfall` says how much is still over and the picks made so far are still offered.
-    public func plan(for rule: FolderLimitRule) throws -> FolderLimitPlan {
+    ///
+    /// With `onlyAllowed` (the automatic clean), items the safety rules mark as caution are not taken either; they
+    /// are counted in `skippedCaution` while they would still have been needed, so the user can review them.
+    public func plan(for rule: FolderLimitRule, onlyAllowed: Bool = false) throws -> FolderLimitPlan {
         guard rule.limitBytes > 0 else { throw FolderLimitError.invalidLimit }
         let folder = DiskScanner.standardize(rule.folderPath)
         if let reason = FolderLimitRule.validate(folder: folder, policy: policy) {
@@ -150,6 +153,7 @@ public struct FolderLimitPlanner: Sendable {
         var freed: Int64 = 0
         var skippedBlocked = 0
         var skippedProtected = 0
+        var skippedCaution = 0
         for candidate in candidates where candidate.bytes > 0 {
             if candidate.verdict.isBlocked {
                 skippedBlocked += 1
@@ -160,12 +164,17 @@ public struct FolderLimitPlanner: Sendable {
                 continue
             }
             guard freed < needed else { continue }
+            if onlyAllowed, candidate.verdict != .allowed {
+                skippedCaution += 1
+                continue
+            }
             picked.append(candidate)
             freed += candidate.bytes
         }
         return FolderLimitPlan(rule: rule, totalBytes: total, targetBytes: target, overBy: overBy,
                                bytesToFree: needed, picked: picked, shortfall: max(0, needed - freed),
-                               skippedBlocked: skippedBlocked, skippedProtected: skippedProtected)
+                               skippedBlocked: skippedBlocked, skippedProtected: skippedProtected,
+                               skippedCaution: skippedCaution)
     }
 
     /// The items directly inside `folder`, with what is inside them, measured on `basis`.
@@ -224,13 +233,17 @@ public struct FolderLimitCleaner: Sendable {
     public let history: CleanupHistory?
     /// The moment "keep anything newer than N days" counts back from.
     public let now: Date
+    /// True for the automatic clean: an item is moved only when the safety rules allow it outright. One that is
+    /// caution now (or anything inside a folder is) is left for the user to review.
+    public let onlyAllowed: Bool
 
     public init(policy: SafetyPolicy = SafetyPolicy(), trasher: Trasher = SystemTrasher(),
-                history: CleanupHistory? = .standard, now: Date = Date()) {
+                history: CleanupHistory? = .standard, now: Date = Date(), onlyAllowed: Bool = false) {
         self.policy = policy
         self.trasher = trasher
         self.history = history
         self.now = now
+        self.onlyAllowed = onlyAllowed
     }
 
     /// Moves each picked item to the Trash unless it no longer matches the plan. `progress` is called after each item.
@@ -284,6 +297,9 @@ public struct FolderLimitCleaner: Sendable {
             return String(localized: "The item is no longer there.")
         }
         if case .blocked(let reason) = current.verdict { return reason }
+        if onlyAllowed, current.verdict != .allowed {
+            return String(localized: "This needs a review before it moves, so it was not cleaned automatically.")
+        }
         // Sizes may move a little (a log that grew); a larger change means it is not the item that was planned.
         let tolerance = max(1_048_576, item.bytes / 10)
         guard abs(current.bytes - item.bytes) <= tolerance else {

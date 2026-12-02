@@ -196,6 +196,9 @@ public struct FolderLimitPlan: Sendable, Equatable {
     public let skippedBlocked: Int
     /// Items left out because they are newer than the rule's "keep newer than" days.
     public let skippedProtected: Int
+    /// Items the automatic clean left for the user to review, because the safety rules mark them as caution. Always 0
+    /// for a plan made for the sheet, which offers them with their caution message.
+    public var skippedCaution: Int = 0
 
     public var isOverLimit: Bool { overBy > 0 }
     public var pickedBytes: Int64 { picked.reduce(0) { $0 + $1.bytes } }

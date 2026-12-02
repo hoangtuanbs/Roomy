@@ -299,6 +299,39 @@ final class FolderLimitTests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: outside), "the link's target was moved")
     }
 
+    /// The sheet offers caution items with their message; the automatic clean takes only items allowed outright, and
+    /// its cleaner leaves a caution item in place even when a plan lists it.
+    func testAutomaticCleanTakesOnlyAllowedItems() throws {
+        try file("repo/.git/objects/pack.bin", bytes: mib * 2, modified: date(2018, 1, 1))
+        try file("plain.bin", modified: date(2019, 1, 1))
+        try file("keep.bin", modified: date(2025, 1, 1))
+        // `repo/.git` is caution ("a Git repository's history"), so `repo` is caution as a whole.
+        let rule = FolderLimitRule(folderPath: folder, limitBytes: try total() - mib / 2, strategy: .oldestTopLevelFirst)
+
+        let manual = try planner.plan(for: rule)
+        XCTAssertEqual(picked(manual), ["repo"])
+        XCTAssertNotNil(manual.picked[0].verdict.message, "the caution message is shown in the sheet")
+        XCTAssertFalse(manual.picked[0].verdict.isBlocked)
+        XCTAssertEqual(manual.skippedCaution, 0)
+
+        let automatic = try planner.plan(for: rule, onlyAllowed: true)
+        XCTAssertEqual(picked(automatic), ["plain.bin"])
+        XCTAssertEqual(automatic.skippedCaution, 1)
+        XCTAssertTrue(automatic.picked.allSatisfy { $0.verdict == .allowed })
+
+        // Even with a plan that lists it, the automatic cleaner does not move the caution item.
+        let trasher = TestTrasher(folder: base + "/trash")
+        let auto = FolderLimitCleaner(policy: policy, trasher: trasher, history: nil, now: now, onlyAllowed: true)
+        let report = auto.clean(manual)
+        XCTAssertNotNil(report.results[0].error)
+        XCTAssertEqual(trasher.moved, [])
+        XCTAssertTrue(fm.fileExists(atPath: folder + "/repo/.git/objects/pack.bin"))
+
+        // The sheet's cleaner, after the user confirmed, does move it.
+        let sheet = cleaner(trasher).clean(manual)
+        XCTAssertTrue(sheet.results[0].succeeded)
+    }
+
     /// A file opened or changed after the plan was made is left where it is.
     func testCleanerSkipsItemChangedAfterPlanning() throws {
         try file("a.bin", modified: date(2019, 1, 1))

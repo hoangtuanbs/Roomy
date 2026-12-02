@@ -1363,3 +1363,5 @@
 "The item is no longer inside the folder." = "項目はもうフォルダ内にありません。";
 "The item is no longer there." = "項目はもうありません。";
 "The item was used since it was planned." = "計画後に項目が使用されました。";
+"This needs a review before it moves, so it was not cleaned automatically." = "移動する前に確認が必要なため、自動ではクリーンアップしませんでした。";
+"Some items need your review in RoomyDisk before they can move." = "一部の項目は、移動する前に RoomyDisk で確認が必要です。";

@@ -49,7 +49,10 @@ enum FolderLimitWatch {
         var cleans: [CleanupReport] = []
         for rule in rules {
             let planner = FolderLimitPlanner(policy: policy, now: now)
-            let planned: FolderLimitPlan? = await Task.detached(priority: .utility) { try? planner.plan(for: rule) }.value
+            // The automatic clean only takes items the safety rules allow outright; caution items wait for a review.
+            let planned: FolderLimitPlan? = await Task.detached(priority: .utility) {
+                try? planner.plan(for: rule, onlyAllowed: rule.autoClean)
+            }.value
             guard let plan = planned else {
                 // A folder that is gone (or cannot have a limit now) is not over anything.
                 told = FolderLimitAlerts.notifiedAfter(told, id: rule.id, action: .none)
@@ -67,7 +70,8 @@ enum FolderLimitWatch {
             case .notify:
                 await postOver(rule, plan)
             case .clean:
-                let cleaner = FolderLimitCleaner(policy: policy, trasher: SystemTrasher(), history: AppEnvironment.history, now: now)
+                let cleaner = FolderLimitCleaner(policy: policy, trasher: SystemTrasher(), history: AppEnvironment.history,
+                                                 now: now, onlyAllowed: true)
                 let report = await Task.detached(priority: .utility) { cleaner.clean(plan) }.value
                 cleans.append(report)
                 action = FolderLimitAlerts.afterClean(moved: report.succeeded.count, wasNotified: told.contains(rule.id))
@@ -90,6 +94,7 @@ enum FolderLimitWatch {
         content.title = String(format: String(localized: "%@ is %@ over its %@ limit"), folderName(rule),
                                ByteFormat.string(plan.overBy), ByteFormat.string(rule.limitBytes))
         content.body = String(localized: "Click to see what would move to the Trash. Nothing moves until you choose.")
+            + reviewNote(plan)
         content.sound = .default
         try? await Notices.add(identifier: identifierPrefix + rule.id.uuidString, content: content)
     }
@@ -107,9 +112,15 @@ enum FolderLimitWatch {
             body += " " + String(format: String(localized: "Still %@ over: the items allowed were not enough."),
                                  ByteFormat.string(plan.shortfall))
         }
-        content.body = body
+        content.body = body + reviewNote(plan)
         content.sound = .default
         try? await Notices.add(identifier: identifierPrefix + rule.id.uuidString, content: content)
+    }
+
+    /// " Some items need your review…" when the automatic clean left caution items in place, or "".
+    nonisolated static func reviewNote(_ plan: FolderLimitPlan) -> String {
+        guard plan.skippedCaution > 0 else { return "" }
+        return " " + String(localized: "Some items need your review in RoomyDisk before they can move.")
     }
 
     private static func folderName(_ rule: FolderLimitRule) -> String {

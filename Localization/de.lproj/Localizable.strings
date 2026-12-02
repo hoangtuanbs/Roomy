@@ -1363,3 +1363,5 @@
 "The item is no longer inside the folder." = "Das Objekt liegt nicht mehr im Ordner.";
 "The item is no longer there." = "Das Objekt ist nicht mehr da.";
 "The item was used since it was planned." = "Das Objekt wurde seit der Planung benutzt.";
+"This needs a review before it moves, so it was not cleaned automatically." = "Das muss vor dem Verschieben geprüft werden und wurde deshalb nicht automatisch aufgeräumt.";
+"Some items need your review in RoomyDisk before they can move." = "Einige Objekte musst du in RoomyDisk prüfen, bevor sie verschoben werden können.";

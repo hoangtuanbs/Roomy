@@ -517,6 +517,7 @@ private struct LimitSection: View {
     let rule: FolderLimitRule
     @State private var text = ""
     @State private var unit: LimitUnit = .gb
+    @FocusState private var fieldFocused: Bool
 
     enum LimitUnit: String, CaseIterable, Identifiable {
         case mb, gb
@@ -533,7 +534,12 @@ private struct LimitSection: View {
                     .textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.trailing)
                     .frame(width: 96)
+                    .focused($fieldFocused)
                     .onSubmit(commit)
+                    // Clicking or tabbing away saves too, so a typed limit is not lost.
+                    .onChange(of: fieldFocused) { _, focused in
+                        if !focused { commit() }
+                    }
                 Picker("Unit", selection: $unit) {
                     ForEach(LimitUnit.allCases) { Text($0.label).tag($0) }
                 }
@@ -546,6 +552,8 @@ private struct LimitSection: View {
                 .foregroundStyle(.secondary)
         }
         .onAppear(perform: show)
+        // Closing the sheet while typing does not always end the focus first.
+        .onDisappear { if fieldFocused { commit() } }
         .onChange(of: rule.limitBytes) { _, _ in show() }
     }
 
@@ -773,6 +781,13 @@ private struct PlanSection: View {
                 Text(item.date.formatted(date: .abbreviated, time: .omitted))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                // Offered here, but never moved by the automatic clean: say why it needs a look.
+                if case .caution(let message) = item.verdict {
+                    Label(message, systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .lineLimit(2)
+                }
             }
             Spacer(minLength: 12)
             Text(ByteFormat.string(item.bytes))

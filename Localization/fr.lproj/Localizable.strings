@@ -1363,3 +1363,5 @@
 "The item is no longer inside the folder." = "L’élément n’est plus dans le dossier.";
 "The item is no longer there." = "L’élément n’est plus là.";
 "The item was used since it was planned." = "L’élément a été utilisé depuis sa planification.";
+"This needs a review before it moves, so it was not cleaned automatically." = "Cet élément doit être vérifié avant d’être déplacé ; il n’a donc pas été nettoyé automatiquement.";
+"Some items need your review in RoomyDisk before they can move." = "Certains éléments doivent être vérifiés dans RoomyDisk avant de pouvoir être déplacés.";
