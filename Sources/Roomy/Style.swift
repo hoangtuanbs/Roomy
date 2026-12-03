@@ -134,6 +134,14 @@ extension LinearGradient {
     )
 }
 
+/// The mint-to-teal-to-indigo gradient used for Folder Limits: green while a folder is fine, cool where it is full.
+extension LinearGradient {
+    static let folderLimits = LinearGradient(
+        colors: [Color(red: 0.25, green: 0.80, blue: 0.62), Color(red: 0.16, green: 0.56, blue: 0.80)],
+        startPoint: .topLeading, endPoint: .bottomTrailing
+    )
+}
+
 /// The plum-to-rose gradient used for Developer Space.
 extension LinearGradient {
     static let developerSpace = LinearGradient(

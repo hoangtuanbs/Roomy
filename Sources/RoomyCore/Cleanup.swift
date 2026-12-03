@@ -63,6 +63,8 @@ public struct CleanupResult: Codable, Sendable, Equatable {
 public enum CleanupTool: String, Codable, Sendable, CaseIterable {
     case smartClean, duplicates, uninstaller, spaceHunters, review, quickClean, compress, loginItems, shortcuts, commandLine
     case developerSpace
+    /// A folder limit that moved items to the Trash (see `FolderLimitCleaner`).
+    case folderLimits
 }
 
 public struct CleanupReport: Codable, Sendable, Equatable {

@@ -91,6 +91,25 @@ enum ScreenTour {
             backup.minimumBytesOverride = nil
             backup.now = { Date() }
 
+            // Folder Limits on the sample folder, with a limit a fifth under what it holds, so the bar shows it over and
+            // the plan lists what would move. The rule is kept in the tour's own folder and removed after the shot.
+            let limits = model.folderLimits
+            for rule in limits.rules { limits.remove(rule.id) }
+            if let root = model.tree?.rootPath, limits.add(folder: root), let added = limits.rules.last {
+                await waitWhile({ limits.isBusy }, limit: 40)
+                var rule = added
+                rule.limitBytes = max(1_000_000, (limits.usage[added.id] ?? 0) * 4 / 5)
+                limits.update(rule)
+                await waitWhile({ limits.isBusy }, limit: 40)
+                limits.reviewing = rule.id
+                model.openFolderLimits()
+                await waitWhile({ limits.isBusy }, limit: 40)
+                await shot("25-folder-limits", wait: 2.5)
+                model.showFolderLimits = false
+                limits.reviewing = nil
+                for rule in limits.rules { limits.remove(rule.id) }
+            }
+
             // Developer Space on the same sample folder. The tools this runner may not have show as calm rows, and
             // nothing is ticked or removed.
             // The projects and virtual machines are looked for in the sample folder only, and the tools are the fakes

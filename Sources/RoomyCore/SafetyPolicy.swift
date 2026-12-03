@@ -58,14 +58,26 @@ public struct SafetyPolicy: Sendable {
     ]
 
     public func verdict(for rawPath: String) -> SafetyVerdict {
+        verdict(for: rawPath, standardHomeFolderAllowed: false)
+    }
+
+    /// The verdict for a folder that a folder limit is set on. The standard folders of the home folder (Downloads,
+    /// Desktop, Documents and so on) are allowed here, because a limit never moves the folder itself, only what is
+    /// inside it, and each of those items is still judged alone with `verdict(for:)`.
+    public func folderVerdict(for rawPath: String) -> SafetyVerdict {
+        verdict(for: rawPath, standardHomeFolderAllowed: true)
+    }
+
+    private func verdict(for rawPath: String, standardHomeFolderAllowed: Bool) -> SafetyVerdict {
         let path = DiskScanner.standardize(rawPath)
         if !isConfined(rawPath, standardized: path) { return .blocked(Self.outsideConfinement) }
-        let direct = Self.verdict(path: path, home: homePath)
+        let direct = Self.verdict(path: path, home: homePath, standardHomeFolderAllowed: standardHomeFolderAllowed)
         // A link on the way can lead somewhere protected, such as `link/Documents` when `link` points home.
         guard !direct.isBlocked, let real = Self.resolved(rawPath), real != path || resolvedHomePath != homePath else {
             return direct
         }
-        return Self.stricter(direct, Self.verdict(path: real, home: resolvedHomePath))
+        return Self.stricter(direct, Self.verdict(path: real, home: resolvedHomePath,
+                                                  standardHomeFolderAllowed: standardHomeFolderAllowed))
     }
 
     /// True when there is no confinement, or when the path lies inside the confining folder both as written and
@@ -80,7 +92,7 @@ public struct SafetyPolicy: Sendable {
 
     /// Judges the path as written. Letters are compared without case, as APFS does by default. `original` keeps the
     /// case the path was given in, for the few checks that ask the disk.
-    static func verdict(path original: String, home rawHome: String) -> SafetyVerdict {
+    static func verdict(path original: String, home rawHome: String, standardHomeFolderAllowed: Bool = false) -> SafetyVerdict {
         let path = original.lowercased()
         let home = rawHome.lowercased()
         func inside(_ folder: String) -> Bool { isSameOrInside(path, folder.lowercased()) }
@@ -119,8 +131,10 @@ public struct SafetyPolicy: Sendable {
         if let verdict = musicFilesVerdict(path, home: home) { return verdict }
         if let verdict = tvDownloadsVerdict(path, home: home) { return verdict }
         if let verdict = mobileSyncVerdict(path, home: home) { return verdict }
-        for folder in standardHomeFolders where path == home + "/" + folder.lowercased() {
-            return .blocked(String(localized: "macOS expects this folder to exist. Clean up what is inside it instead."))
+        if !standardHomeFolderAllowed {
+            for folder in standardHomeFolders where path == home + "/" + folder.lowercased() {
+                return .blocked(String(localized: "macOS expects this folder to exist. Clean up what is inside it instead."))
+            }
         }
 
         if path.hasSuffix(".photoslibrary") {

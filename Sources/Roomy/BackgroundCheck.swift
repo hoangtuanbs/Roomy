@@ -155,6 +155,7 @@ enum BackgroundCheckMode {
             return 0
         }
         let result = await BackgroundChecker.run()
+        await FolderLimitWatch.check()
         print("roomy: background check finished: \(result)")
         return 0
     }
