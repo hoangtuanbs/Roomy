@@ -60,7 +60,19 @@ fi
 # Signing: ad hoc by default (local use only). SIGN_IDENTITY="Developer ID Application: …" signs for
 # distribution with the hardened runtime, inside out as Sparkle's documentation describes.
 IDENTITY="${SIGN_IDENTITY:--}"
-if [[ "$IDENTITY" == "-" ]]; then
+# Local builds sign with your "Apple Development" certificate when the keychain has one. macOS remembers what
+# you allowed (Full Disk Access, folders, Automation) by the app's signature: an ad hoc signature changes with every
+# build, so each new build would ask for everything again. CI, and LOCAL_SIGN=adhoc, keep the ad hoc signature.
+DEV_IDENTITY=""
+if [[ "$IDENTITY" == "-" && -z "${CI:-}" && "${LOCAL_SIGN:-}" != "adhoc" ]]; then
+    DEV_IDENTITY=$(security find-identity -v -p codesigning 2>/dev/null \
+        | awk -F'"' '/"Apple Development: / && !found { print $2; found = 1 }') || DEV_IDENTITY=""
+fi
+if [[ -n "$DEV_IDENTITY" ]]; then
+    echo "Signing with $DEV_IDENTITY so macOS keeps its permissions across builds (LOCAL_SIGN=adhoc to skip)"
+    codesign --force --deep --sign "$DEV_IDENTITY" "$APP/Contents/Frameworks/Sparkle.framework"
+    codesign --force --sign "$DEV_IDENTITY" --identifier io.github.hoangtuanbs.Roomy "$APP"
+elif [[ "$IDENTITY" == "-" ]]; then
     codesign --force --deep --sign - "$APP/Contents/Frameworks/Sparkle.framework"
     codesign --force --sign - --identifier io.github.hoangtuanbs.Roomy "$APP"
 else
@@ -72,7 +84,7 @@ else
     "${SIGN[@]}" "$FW/Versions/B/Autoupdate"
     "${SIGN[@]}" "$FW/Versions/B/Updater.app"
     "${SIGN[@]}" "$FW"
-    "${SIGN[@]}" --identifier io.github.hoangtuanbs.Roomy "$APP"
+    "${SIGN[@]}" --identifier io.github.hoangtuanbs.Roomy --entitlements Resources/RoomyDisk.entitlements "$APP"
 fi
 codesign --verify --deep --strict "$APP"
 touch "$APP"

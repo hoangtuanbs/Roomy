@@ -71,7 +71,7 @@
 "%@ ticked" = "%@ をチェック済み";
 "%lld unused %@" = "未使用の %lld %@";
 "%@ can’t be added. %@" = "%@ を追加できません。%@";
-"%@ could not be moved to the Trash: %@. Apps from the App Store or installed for all users can need an administrator: drag the app to the Trash in Finder, which asks for your password." = "%@ をゴミ箱に移動できませんでした: %@。App Store からのアプリや全ユーザー向けにインストールされたアプリは管理者権限が必要な場合があります。その場合は Finder でアプリをゴミ箱へドラッグしてください（パスワードの入力が求められます）。";
+"%@ could not be moved to the Trash: %@ Press Uninstall again to retry, and allow RoomyDisk to use Finder and enter your password when macOS asks." = "%@ をゴミ箱に移動できませんでした: %@ もう一度「アンインストール」を押し、macOS に聞かれたら RoomyDisk による Finder の使用を許可してパスワードを入力してください。";
 "%@ and its leftovers are in the Trash (%@). Empty the Trash to get the space back for good, or use Put Back in Finder to restore it." = "%@ とその残りファイル（%@）はゴミ箱にあります。ゴミ箱を空にすると完全に空き容量が戻ります。Finder で元に戻す操作で復元することもできます。";
 "%@ does not exist." = "%@ は存在しません。";
 "%@ is not a folder." = "%@ はフォルダではありません。";
@@ -1283,3 +1283,7 @@
 "%@ is not answering." = "%@ が応答していません。";
 "at least +%@" = "少なくとも +%@";
 "at least −%@" = "少なくとも −%@";
+"The password prompt was cancelled." = "パスワードの入力がキャンセルされました。";
+"RoomyDisk is not allowed to ask Finder: turn it on in System Settings › Privacy & Security › Automation." = "RoomyDisk は Finder を操作できません。システム設定 › プライバシーとセキュリティ › オートメーション でオンにしてください。";
+"Finder could not move it either." = "Finder でも移動できませんでした。";
+"%@ could not be moved to the Trash: %@" = "%@ をゴミ箱に移動できませんでした: %@";

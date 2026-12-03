@@ -86,6 +86,12 @@ final class UninstallerModel {
     @ObservationIgnored var onRemoved: (([String]) -> Void)?
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var detailTask: Task<Void, Never>?
+    /// Watches the app folders, so an app removed or added elsewhere (dragged to the Trash in Finder, installed)
+    /// shows in the list without pressing Refresh.
+    @ObservationIgnored private var watchers: [DispatchSourceFileSystemObject] = []
+    @ObservationIgnored private var activeObserver: NSObjectProtocol?
+    @ObservationIgnored private var syncTask: Task<Void, Never>?
+    @ObservationIgnored private var hasListed = false
     @ObservationIgnored let uninstaller = AppUninstaller(homePath: AppEnvironment.home, appFolders: AppEnvironment.appFolders)
     @ObservationIgnored let languageFinder = LanguageFinder(checker: AppEnvironment.signatureChecker, policy: AppEnvironment.policy)
 
@@ -183,9 +189,80 @@ final class UninstallerModel {
             self.ownerApps = owners
             self.apps = list.filter { !$0.isApple && !$0.path.hasPrefix("/System/") }
             self.measured = []
+            self.hasListed = true
             self.phase = .ready
+            self.startWatching()
             self.choosePending()
             await self.measureApps()
+        }
+    }
+
+    // MARK: Keeping the list current
+
+    private func startWatching() {
+        guard activeObserver == nil, !AppEnvironment.isScreenTour else { return }
+        for folder in uninstaller.appFolders {
+            let fd = open(folder, O_EVTONLY)
+            guard fd >= 0 else { continue }
+            let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .rename, .delete],
+                                                                   queue: .main)
+            source.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.scheduleSync() } }
+            source.setCancelHandler { close(fd) }
+            source.resume()
+            watchers.append(source)
+        }
+        // Apps in folders inside the app folders (such as Utilities) are not watched; coming back to RoomyDisk
+        // after removing one in Finder looks again.
+        activeObserver = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification,
+                                                                object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.scheduleSync() }
+        }
+    }
+
+    /// Looks at the app folders again shortly, once a burst of changes has settled.
+    func scheduleSync() {
+        syncTask?.cancel()
+        syncTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            await self?.syncApps()
+        }
+    }
+
+    /// Drops apps that are no longer on the Mac and adds new ones, keeping the choice, sizes and ticks of the rest.
+    func syncApps() async {
+        guard hasListed, phase == .ready || phase == .done else { return }
+        let uninstaller = uninstaller
+        let list = await Task.detached { uninstaller.listApps() }.value
+        guard phase == .ready || phase == .done else { return }
+        let gone = Set(allApps.map(\.path).filter { !FileManager.default.fileExists(atPath: $0) })
+        let known = Set(allApps.map(\.path))
+        let added = list.filter { !known.contains($0.path) && !gone.contains($0.path) }
+        guard !gone.isEmpty || !added.isEmpty else { return }
+
+        apps.removeAll { gone.contains($0.path) }
+        allApps.removeAll { gone.contains($0.path) }
+        measured.subtract(gone)
+        ticked.subtract(gone)
+        if case .app(let path) = focus, gone.contains(path) { closeDetail() }
+        allApps += added
+        let newApps = added.filter { !$0.isApple && !$0.path.hasPrefix("/System/") }
+        apps += newApps
+        if !gone.isEmpty {
+            // Files of a removed app now count as leftovers of a removed app.
+            orphansLoaded = false
+            if focus == .orphans { showOrphans() }
+            onRemoved?(Array(gone))
+        }
+        for app in newApps {
+            let path = app.path
+            Task { [weak self] in
+                let bytes = await Self.size(of: path)
+                guard let self else { return }
+                if let i = self.apps.firstIndex(where: { $0.path == path }) { self.apps[i].bytes = bytes }
+                if let i = self.allApps.firstIndex(where: { $0.path == path }) { self.allApps[i].bytes = bytes }
+                self.measured.insert(path)
+            }
         }
     }
 
@@ -413,23 +490,22 @@ final class UninstallerModel {
 
         Task.detached {
             let service = AppEnvironment.cleanupService(.uninstaller)
-            // Leftovers go first and the app last, so if something fails the app is still there to try again.
+            // Leftovers go first and the app last. Items that need an administrator go to Finder together after
+            // the rest, so a cancelled password prompt can leave a protected leftover behind a removed app; it then
+            // shows among the leftovers of removed apps.
             let appPath = app?.path
             let rest = paths.filter { $0 != appPath }
-            var results: [CleanupResult] = []
-            let leftoverReport = service.execute(service.plan(paths: rest, sizeOf: { sizes[$0] ?? 0 })) { result in
-                Task { @MainActor in self.advance(result) }
-            }
-            results += leftoverReport.results
+            // One run, so whatever needs an administrator goes to Finder together and the password is asked once.
+            var items = service.plan(paths: rest, sizeOf: { sizes[$0] ?? 0 })
             if let appPath, paths.contains(appPath) {
-                let appReport = service.execute(service.plan(paths: [appPath], sizeOf: { sizes[$0] ?? 0 })) { result in
-                    Task { @MainActor in self.advance(result) }
-                }
-                results += appReport.results
+                items += service.plan(paths: [appPath], sizeOf: { sizes[$0] ?? 0 })
+            }
+            let report = service.execute(items) { result in
+                Task { @MainActor in self.advance(result) }
             }
             // Let the icon land in the Trash and the ring finish before the result appears.
             try? await Task.sleep(for: .milliseconds(700))
-            await self.finish(CleanupReport(date: Date(), results: results, tool: .uninstaller))
+            await self.finish(report)
         }
     }
 
@@ -445,7 +521,11 @@ final class UninstallerModel {
         let removed = Set(report.succeeded.map(\.path))
 
         if let app = removingApp, let failure = report.failed.first(where: { $0.path == app.path }) {
-            appFailure = String(format: String(localized: "%@ could not be moved to the Trash: %@. Apps from the App Store or installed for all users can need an administrator: drag the app to the Trash in Finder, which asks for your password."), app.name, failure.error ?? String(localized: "unknown error"))
+            let error = failure.error ?? String(localized: "unknown error")
+            // Retrying helps when the password prompt was cancelled, not when Finder may not be asked at all.
+            appFailure = error.contains(FinderTrasher.automationDenied)
+                ? String(format: String(localized: "%@ could not be moved to the Trash: %@"), app.name, error)
+                : String(format: String(localized: "%@ could not be moved to the Trash: %@ Press Uninstall again to retry, and allow RoomyDisk to use Finder and enter your password when macOS asks."), app.name, error)
         }
         apps.removeAll { removed.contains($0.path) }
         allApps.removeAll { removed.contains($0.path) }

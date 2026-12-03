@@ -71,7 +71,7 @@
 "%@ ticked" = "%@ cochés";
 "%lld unused %@" = "%lld %@ inutilisés";
 "%@ can’t be added. %@" = "%@ ne peut pas être ajouté. %@";
-"%@ could not be moved to the Trash: %@. Apps from the App Store or installed for all users can need an administrator: drag the app to the Trash in Finder, which asks for your password." = "%@ n’a pas pu être déplacé dans la corbeille : %@. Les apps de l’App Store ou installées pour tous les utilisateurs peuvent nécessiter un administrateur : faites glisser l’app dans la corbeille depuis le Finder, ce qui demande votre mot de passe.";
+"%@ could not be moved to the Trash: %@ Press Uninstall again to retry, and allow RoomyDisk to use Finder and enter your password when macOS asks." = "%@ n’a pas pu être déplacé dans la corbeille : %@ Cliquez à nouveau sur Désinstaller, autorisez RoomyDisk à utiliser le Finder et saisissez votre mot de passe quand macOS le demande.";
 "%@ and its leftovers are in the Trash (%@). Empty the Trash to get the space back for good, or use Put Back in Finder to restore it." = "%@ et ses restes sont dans la corbeille (%@). Videz la corbeille pour récupérer l’espace définitivement, ou utilisez Remettre dans le Finder pour restaurer.";
 "%@ does not exist." = "%@ n’existe pas.";
 "%@ is not a folder." = "%@ n’est pas un dossier.";
@@ -1283,3 +1283,7 @@
 "%@ is not answering." = "%@ ne répond pas.";
 "at least +%@" = "au moins +%@";
 "at least −%@" = "au moins −%@";
+"The password prompt was cancelled." = "La demande de mot de passe a été annulée.";
+"RoomyDisk is not allowed to ask Finder: turn it on in System Settings › Privacy & Security › Automation." = "RoomyDisk n’est pas autorisé à piloter le Finder : activez-le dans Réglages Système › Confidentialité et sécurité › Automatisation.";
+"Finder could not move it either." = "Le Finder n’a pas pu le déplacer non plus.";
+"%@ could not be moved to the Trash: %@" = "%@ n’a pas pu être déplacé dans la corbeille : %@";
