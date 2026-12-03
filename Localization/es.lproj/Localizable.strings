@@ -71,7 +71,7 @@
 "%@ ticked" = "%@ marcados";
 "%lld unused %@" = "%lld %@ sin usar";
 "%@ can’t be added. %@" = "No se puede añadir %@. %@";
-"%@ could not be moved to the Trash: %@. Apps from the App Store or installed for all users can need an administrator: drag the app to the Trash in Finder, which asks for your password." = "No se pudo mover %@ a la Papelera: %@. Las apps de la App Store o instaladas para todos los usuarios pueden necesitar un administrador: arrastra la app a la Papelera en el Finder, que pedirá tu contraseña.";
+"%@ could not be moved to the Trash: %@ Press Uninstall again to retry, and allow RoomyDisk to use Finder and enter your password when macOS asks." = "No se pudo mover %@ a la Papelera: %@ Pulsa Desinstalar otra vez, permite que RoomyDisk use el Finder e introduce tu contraseña cuando macOS la pida.";
 "%@ and its leftovers are in the Trash (%@). Empty the Trash to get the space back for good, or use Put Back in Finder to restore it." = "%@ y sus restos están en la Papelera (%@). Vacía la Papelera para recuperar el espacio de forma definitiva, o usa Devolver en el Finder para restaurarlos.";
 "%@ does not exist." = "%@ no existe.";
 "%@ is not a folder." = "%@ no es una carpeta.";
@@ -1423,3 +1423,26 @@
 "%lld items, %@, would go to the Trash." = "%1$lld elementos, %2$@, irían a la Papelera.";
 "Moved %lld of %lld to the Trash, freeing %@. Use Put Back in Finder to restore anything." = "Se movieron %1$lld de %2$lld a la Papelera y se liberaron %3$@. Usa Devolver en el Finder para restaurar lo que quieras.";
 "Dry run: nothing was moved. Run again with --apply to move these to the Trash." = "Simulación: no se movió nada. Vuelve a ejecutarlo con --apply para mover estos elementos a la Papelera.";
+
+/* File Info panel and moving a file to the Trash from the lists */
+"Show Map" = "Mostrar mapa";
+"Back to the map (Esc)" = "Volver al mapa (Esc)";
+"File Info" = "Información del archivo";
+"Size on Disk" = "Tamaño en disco";
+"Actual Size" = "Tamaño real";
+"Created" = "Creado";
+"Modified" = "Modificado";
+"Last Opened" = "Último uso";
+"Path" = "Ruta";
+"Not recorded" = "Sin registro";
+"This file is no longer on disk." = "Este archivo ya no está en el disco.";
+"Move to Trash?" = "¿Mover a la Papelera?";
+"“%1$@” takes %2$@. It moves to the Trash, where you can still put it back until you empty the Trash." = "«%1$@» ocupa %2$@. Se mueve a la papelera, donde puedes recuperarlo hasta que vacíes la papelera.";
+"%@ can’t be moved to the Trash. %@" = "%@ no se puede mover a la papelera. %@";
+"Couldn’t move %@ to the Trash. %@" = "No se pudo mover %@ a la papelera. %@";
+"Move this file to the Trash" = "Mover este archivo a la Papelera";
+"Wait for the items being moved to the Trash." = "Espera a que los ítems terminen de moverse a la Papelera.";
+"The password prompt was cancelled." = "Se canceló la solicitud de contraseña.";
+"RoomyDisk is not allowed to ask Finder: turn it on in System Settings › Privacy & Security › Automation." = "RoomyDisk no tiene permiso para usar el Finder: actívalo en Ajustes del Sistema › Privacidad y seguridad › Automatización.";
+"Finder could not move it either." = "El Finder tampoco pudo moverlo.";
+"%@ could not be moved to the Trash: %@" = "No se pudo mover %@ a la Papelera: %@";

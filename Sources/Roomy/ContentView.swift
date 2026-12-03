@@ -212,6 +212,16 @@ private struct ResultsView: View {
             }
         }
         .task(id: model.treeVersion) { model.refreshDiskOverview() }
+        .confirmationDialog("Move to Trash?",
+                            isPresented: Binding(get: { model.trashRequest != nil },
+                                                 set: { if !$0 { model.trashRequest = nil } }),
+                            titleVisibility: .visible,
+                            presenting: model.trashRequest) { request in
+            Button("Move to Trash", role: .destructive) { model.moveToTrash(request) }
+            Button("Cancel", role: .cancel) {}
+        } message: { request in
+            Text(verbatim: request.message)
+        }
     }
 }
 
@@ -521,21 +531,34 @@ struct DetailColumn: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack {
-                switch model.mapStyle {
-                case .treemap:
-                    TreemapView().transition(.opacity.combined(with: .scale(scale: 0.97)))
-                case .rings:
-                    RingsView().transition(.opacity.combined(with: .scale(scale: 0.97)))
+                if let node = model.infoNode {
+                    // The info slides in a little from the side while the map sinks back; from one file to the next
+                    // the panel stays and only its details cross-fade.
+                    FileInfoView(node: node)
+                        .transition(.opacity.combined(with: .offset(x: 28)))
+                } else {
+                    switch model.mapStyle {
+                    case .treemap:
+                        TreemapView().transition(.opacity.combined(with: .scale(scale: 0.97)))
+                    case .rings:
+                        RingsView().transition(.opacity.combined(with: .scale(scale: 0.97)))
+                    }
                 }
             }
             .animation(Motion.smooth.unless(reduceMotion), value: model.mapStyle)
+            .animation(Motion.spring.unless(reduceMotion), value: model.infoNode != nil)
+            .frame(maxHeight: .infinity)
             .padding([.horizontal, .top], Space.m)
             .padding(.bottom, Space.s)
+            // The info slides in from the side; it does not draw over the list while it does.
+            .clipped()
 
             HoverCaption()
                 .padding(.horizontal, Space.l)
                 .padding(.bottom, Space.m)
                 .frame(height: 30)
+                .opacity(model.infoNode == nil ? 1 : 0)
+                .motion(Motion.smooth, value: model.infoNode == nil)
         }
         .background(Palette.content)
         .overlay(alignment: .top) {

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Lets the hardened runtime send Apple Events, so the Uninstaller can ask Finder to move an app that needs
+         an administrator to the Trash (one password prompt). macOS still asks the user first. -->
+    <key>com.apple.security.automation.apple-events</key><true/>
+</dict>
+</plist>

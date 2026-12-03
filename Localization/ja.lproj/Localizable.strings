@@ -71,7 +71,7 @@
 "%@ ticked" = "%@ をチェック済み";
 "%lld unused %@" = "未使用の %lld %@";
 "%@ can’t be added. %@" = "%@ を追加できません。%@";
-"%@ could not be moved to the Trash: %@. Apps from the App Store or installed for all users can need an administrator: drag the app to the Trash in Finder, which asks for your password." = "%@ をゴミ箱に移動できませんでした: %@。App Store からのアプリや全ユーザー向けにインストールされたアプリは管理者権限が必要な場合があります。その場合は Finder でアプリをゴミ箱へドラッグしてください（パスワードの入力が求められます）。";
+"%@ could not be moved to the Trash: %@ Press Uninstall again to retry, and allow RoomyDisk to use Finder and enter your password when macOS asks." = "%@ をゴミ箱に移動できませんでした: %@ もう一度「アンインストール」を押し、macOS に聞かれたら RoomyDisk による Finder の使用を許可してパスワードを入力してください。";
 "%@ and its leftovers are in the Trash (%@). Empty the Trash to get the space back for good, or use Put Back in Finder to restore it." = "%@ とその残りファイル（%@）はゴミ箱にあります。ゴミ箱を空にすると完全に空き容量が戻ります。Finder で元に戻す操作で復元することもできます。";
 "%@ does not exist." = "%@ は存在しません。";
 "%@ is not a folder." = "%@ はフォルダではありません。";
@@ -1423,3 +1423,26 @@
 "%lld items, %@, would go to the Trash." = "%1$lld 項目（%2$@）がゴミ箱に入ります。";
 "Moved %lld of %lld to the Trash, freeing %@. Use Put Back in Finder to restore anything." = "%2$lld 項目中 %1$lld 項目をゴミ箱に入れ、%3$@ を解放しました。Finder の「戻す」で元に戻せます。";
 "Dry run: nothing was moved. Run again with --apply to move these to the Trash." = "テスト実行: 何も移動していません。ゴミ箱に入れるには --apply を付けてもう一度実行してください。";
+
+/* File Info panel and moving a file to the Trash from the lists */
+"Show Map" = "マップを表示";
+"Back to the map (Esc)" = "マップに戻る (Esc)";
+"File Info" = "ファイル情報";
+"Size on Disk" = "ディスク上のサイズ";
+"Actual Size" = "実際のサイズ";
+"Created" = "作成日";
+"Modified" = "変更日";
+"Last Opened" = "最後に開いた日";
+"Path" = "パス";
+"Not recorded" = "記録なし";
+"This file is no longer on disk." = "このファイルはディスクにありません。";
+"Move to Trash?" = "ゴミ箱に入れますか？";
+"“%1$@” takes %2$@. It moves to the Trash, where you can still put it back until you empty the Trash." = "“%1$@”は%2$@を使用しています。ゴミ箱に移動され、ゴミ箱を空にするまで元に戻せます。";
+"%@ can’t be moved to the Trash. %@" = "%@をゴミ箱に入れることはできません。%@";
+"Couldn’t move %@ to the Trash. %@" = "%@をゴミ箱に入れられませんでした。%@";
+"Move this file to the Trash" = "このファイルをゴミ箱に入れる";
+"Wait for the items being moved to the Trash." = "ゴミ箱への移動が終わるまでお待ちください。";
+"The password prompt was cancelled." = "パスワードの入力がキャンセルされました。";
+"RoomyDisk is not allowed to ask Finder: turn it on in System Settings › Privacy & Security › Automation." = "RoomyDisk は Finder を操作できません。システム設定 › プライバシーとセキュリティ › オートメーション でオンにしてください。";
+"Finder could not move it either." = "Finder でも移動できませんでした。";
+"%@ could not be moved to the Trash: %@" = "%@ をゴミ箱に移動できませんでした: %@";
