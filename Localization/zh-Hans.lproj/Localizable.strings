@@ -71,7 +71,7 @@
 "%@ ticked" = "已勾选 %@";
 "%lld unused %@" = "%lld 个未使用的%@";
 "%@ can’t be added. %@" = "无法添加 %@。%@";
-"%@ could not be moved to the Trash: %@. Apps from the App Store or installed for all users can need an administrator: drag the app to the Trash in Finder, which asks for your password." = "无法将 %@ 移到废纸篓：%@。来自 App Store 或为所有用户安装的 App 可能需要管理员权限：请在访达中将该 App 拖到废纸篓，系统会要求输入密码。";
+"%@ could not be moved to the Trash: %@ Press Uninstall again to retry, and allow RoomyDisk to use Finder and enter your password when macOS asks." = "无法将 %@ 移到废纸篓：%@ 请再次点按“卸载”，在 macOS 询问时允许 RoomyDisk 使用访达并输入密码。";
 "%@ and its leftovers are in the Trash (%@). Empty the Trash to get the space back for good, or use Put Back in Finder to restore it." = "%@ 及其残留文件位于废纸篓中（%@）。清空废纸篓可永久收回空间，或使用“放回原处”恢复。";
 "%@ does not exist." = "%@ 不存在。";
 "%@ is not a folder." = "%@ 不是文件夹。";
@@ -1302,3 +1302,7 @@
 "Couldn’t move %@ to the Trash. %@" = "无法将%@移到废纸篓。%@";
 "Move this file to the Trash" = "将此文件移到废纸篓";
 "Wait for the items being moved to the Trash." = "请等待项目移到废纸篓。";
+"The password prompt was cancelled." = "已取消密码输入。";
+"RoomyDisk is not allowed to ask Finder: turn it on in System Settings › Privacy & Security › Automation." = "RoomyDisk 未被允许控制访达：请在“系统设置 › 隐私与安全性 › 自动化”中开启。";
+"Finder could not move it either." = "访达也无法移动它。";
+"%@ could not be moved to the Trash: %@" = "无法将 %@ 移到废纸篓：%@";

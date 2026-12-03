@@ -71,7 +71,7 @@
 "%@ ticked" = "đã chọn %@";
 "%lld unused %@" = "%lld %@ không dùng";
 "%@ can’t be added. %@" = "Không thể thêm %@. %@";
-"%@ could not be moved to the Trash: %@. Apps from the App Store or installed for all users can need an administrator: drag the app to the Trash in Finder, which asks for your password." = "Không thể chuyển %@ vào Thùng rác: %@. Ứng dụng từ App Store hoặc được cài cho mọi người dùng có thể cần quản trị viên: hãy kéo ứng dụng vào Thùng rác trong Finder, Finder sẽ yêu cầu mật khẩu của bạn.";
+"%@ could not be moved to the Trash: %@ Press Uninstall again to retry, and allow RoomyDisk to use Finder and enter your password when macOS asks." = "Không thể chuyển %@ vào Thùng rác: %@ Hãy bấm Gỡ cài đặt lần nữa, cho phép RoomyDisk dùng Finder và nhập mật khẩu khi macOS hỏi.";
 "%@ and its leftovers are in the Trash (%@). Empty the Trash to get the space back for good, or use Put Back in Finder to restore it." = "%@ và các tệp còn sót lại đang ở trong Thùng rác (%@). Làm rỗng Thùng rác để lấy lại dung lượng vĩnh viễn, hoặc dùng Đưa về chỗ cũ trong Finder để khôi phục.";
 "%@ does not exist." = "%@ không tồn tại.";
 "%@ is not a folder." = "%@ không phải là thư mục.";
@@ -1302,3 +1302,7 @@
 "Couldn’t move %@ to the Trash. %@" = "Không thể chuyển %@ vào Thùng rác. %@";
 "Move this file to the Trash" = "Chuyển tệp này vào Thùng rác";
 "Wait for the items being moved to the Trash." = "Hãy đợi các mục được chuyển vào Thùng rác xong.";
+"The password prompt was cancelled." = "Đã huỷ hộp nhập mật khẩu.";
+"RoomyDisk is not allowed to ask Finder: turn it on in System Settings › Privacy & Security › Automation." = "RoomyDisk chưa được phép điều khiển Finder: hãy bật trong Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Tự động hoá.";
+"Finder could not move it either." = "Finder cũng không chuyển được.";
+"%@ could not be moved to the Trash: %@" = "Không thể chuyển %@ vào Thùng rác: %@";

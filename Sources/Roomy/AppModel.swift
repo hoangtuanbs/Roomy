@@ -1014,7 +1014,9 @@ final class AppModel {
     func openUninstaller(section: UninstallerModel.Section? = nil) {
         showUninstaller = true
         if let section { uninstaller.section = section }
-        if !uninstaller.isBusy && uninstaller.phase != .done {
+        // A result left from the last time is put away, so the list is read again rather than kept from then.
+        if uninstaller.phase == .done { uninstaller.showList() }
+        if !uninstaller.isBusy {
             uninstaller.load()
             loginItems.reset()
             receipts.reset()
@@ -1025,7 +1027,6 @@ final class AppModel {
     /// Opens the Uninstaller with an app chosen, as the Finder service asks. An app outside the app folders is
     /// added to the list.
     func openUninstaller(choosing path: String) {
-        if uninstaller.phase == .done { uninstaller.showList() }
         openUninstaller(section: .apps)
         uninstaller.choose(path: path)
     }

@@ -31,6 +31,7 @@
     <key>NSDesktopFolderUsageDescription</key><string>RoomyDisk measures file sizes on your Desktop so you can see what uses space.</string>
     <key>NSDocumentsFolderUsageDescription</key><string>RoomyDisk measures file sizes in Documents so you can see what uses space.</string>
     <key>NSDownloadsFolderUsageDescription</key><string>RoomyDisk measures file sizes in Downloads so you can see what uses space.</string>
+    <key>NSAppleEventsUsageDescription</key><string>RoomyDisk asks Finder to move apps that need an administrator to the Trash, so you enter your password once.</string>
     <key>NSRemovableVolumesUsageDescription</key><string>RoomyDisk measures file sizes on external disks so you can see what uses space.</string>
     <key>NSServices</key>
     <array>
