@@ -1283,6 +1283,25 @@
 "%@ is not answering." = "%@ 没有响应。";
 "at least +%@" = "至少 +%@";
 "at least −%@" = "至少 −%@";
+
+/* File Info panel and moving a file to the Trash from the lists */
+"Show Map" = "显示地图";
+"Back to the map (Esc)" = "返回地图（Esc）";
+"File Info" = "文件信息";
+"Size on Disk" = "磁盘占用";
+"Actual Size" = "实际大小";
+"Created" = "创建时间";
+"Modified" = "修改时间";
+"Last Opened" = "最近打开";
+"Path" = "路径";
+"Not recorded" = "无记录";
+"This file is no longer on disk." = "此文件已不在磁盘上。";
+"Move to Trash?" = "移到废纸篓？";
+"“%1$@” takes %2$@. It moves to the Trash, where you can still put it back until you empty the Trash." = "“%1$@”占用 %2$@。它会被移到废纸篓，在清空废纸篓之前你仍可以把它放回原处。";
+"%@ can’t be moved to the Trash. %@" = "%@无法移到废纸篓。%@";
+"Couldn’t move %@ to the Trash. %@" = "无法将%@移到废纸篓。%@";
+"Move this file to the Trash" = "将此文件移到废纸篓";
+"Wait for the items being moved to the Trash." = "请等待项目移到废纸篓。";
 "The password prompt was cancelled." = "已取消密码输入。";
 "RoomyDisk is not allowed to ask Finder: turn it on in System Settings › Privacy & Security › Automation." = "RoomyDisk 未被允许控制访达：请在“系统设置 › 隐私与安全性 › 自动化”中开启。";
 "Finder could not move it either." = "访达也无法移动它。";

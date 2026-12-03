@@ -127,6 +127,19 @@ enum ScreenTour {
                 try? await Task.sleep(for: .seconds(1))
             }
 
+            // Selecting a file puts its File Info in the right panel. Nothing is moved; the selection is cleared again.
+            if let tree = model.tree, let dmg = tree.index(ofPath: tree.rootPath + "/Projects/app/build.dmg") {
+                model.selection = dmg
+                await shot("25-file-info", wait: 2.5)
+                // The question before a file goes to the Trash. It is only asked, never answered.
+                model.requestTrash(dmg)
+                await shot("26-trash-confirm", wait: 1.5)
+                model.trashRequest = nil
+                try? await Task.sleep(for: .seconds(0.5))
+                model.selection = nil
+                try? await Task.sleep(for: .seconds(1))
+            }
+
             await accuracyShots(model: model, shot: shot)
 
             await menuBarShots(model: model, directory: directory)

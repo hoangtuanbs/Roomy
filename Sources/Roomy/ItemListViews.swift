@@ -33,6 +33,8 @@ struct NodeMenu: View {
             .disabled(model.verdict(for: node).isBlocked)
             Button("Compress and Move Original to Trash…") { model.startCompress(node) }
                 .disabled(!model.canCompress(node))
+            Button("Move to Trash") { model.requestTrash(node) }
+                .disabled(model.verdict(for: node).isBlocked)
         }
     }
 }
@@ -45,6 +47,10 @@ extension View {
             if let node = nodes.first { NodeMenu(node: node) }
         } primaryAction: { nodes in
             if let node = nodes.first { model.activate(node) }
+        }
+        // The Delete key moves the selected item to the Trash, after a confirmation.
+        .onDeleteCommand {
+            if let node = model.selection { model.requestTrash(node) }
         }
     }
 }
