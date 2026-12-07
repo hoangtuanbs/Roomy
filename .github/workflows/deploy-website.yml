@@ -92,6 +92,9 @@ jobs:
           echo "Deployed to https://$PROJECT.pages.dev" >> "$GITHUB_STEP_SUMMARY"
 
   beestaff:
+    # After Cloudflare: the page's form posts to the Pages Function, so a page that needs the new function
+    # never goes out before it.
+    needs: deploy-website
     runs-on: [self-hosted, macOS, ARM64]
     env:
       BEESTAFF_DEPLOY_KEY: ${{ secrets.BEESTAFF_DEPLOY_KEY }}
