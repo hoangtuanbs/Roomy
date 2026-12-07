@@ -10,6 +10,11 @@ name: Deploy website
 # Optional secrets, copied into the Pages project for the contact form (see website/README.md):
 #   RESEND_API_KEY, CONTACT_TO, CONTACT_FROM, TURNSTILE_SECRET
 # Optional variable: CLOUDFLARE_PAGES_PROJECT (default roomydisk, served at roomydisk.pages.dev).
+#
+# BeeStaff (https://roomydisk.beestaff.ai) serves the pages people visit: the beestaff job uploads website/
+# there with the secret BEESTAFF_DEPLOY_KEY, the website's deploy key from BeeStaff (Websites > Deploy from
+# Git). BeeStaff serves files only, so the contact form posts to the Pages Function on roomydisk.pages.dev,
+# which the job above keeps deploying. Optional variables: BEESTAFF_DEPLOY_URL, BEESTAFF_SITE_URL.
 on:
   push:
     branches: [main]
@@ -85,3 +90,33 @@ jobs:
             | tee "$RUNNER_TEMP/deploy.log"
           echo "url=https://$PROJECT.pages.dev" >> "$GITHUB_OUTPUT"
           echo "Deployed to https://$PROJECT.pages.dev" >> "$GITHUB_STEP_SUMMARY"
+
+  beestaff:
+    runs-on: [self-hosted, macOS, ARM64]
+    env:
+      BEESTAFF_DEPLOY_KEY: ${{ secrets.BEESTAFF_DEPLOY_KEY }}
+      # The deploy address BeeStaff shows next to the key (Websites > Deploy from Git).
+      BEESTAFF_DEPLOY_URL: ${{ vars.BEESTAFF_DEPLOY_URL || 'https://api.beestaff.ai/api/websites/deploy' }}
+      SITE_URL: ${{ vars.BEESTAFF_SITE_URL || 'https://roomydisk.beestaff.ai' }}
+    steps:
+      - name: Check the BeeStaff deploy key is set
+        run: |
+          if [[ -z "$BEESTAFF_DEPLOY_KEY" ]]; then
+            echo "::error::Add the BEESTAFF_DEPLOY_KEY secret to publish the website to BeeStaff (see website/README.md)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      # The pages only: functions/ runs on Cloudflare Pages, README.md and _headers are not pages.
+      - name: Upload website/ to BeeStaff
+        run: |
+          tar --exclude=functions --exclude=README.md --exclude=_headers -czf "$RUNNER_TEMP/site.tar.gz" -C website .
+          curl --fail-with-body -sS -X POST "$BEESTAFF_DEPLOY_URL" \
+            -H "Authorization: Bearer $BEESTAFF_DEPLOY_KEY" \
+            -H "Content-Type: application/gzip" \
+            -H "X-BeeStaff-Repo: $GITHUB_REPOSITORY" \
+            -H "X-BeeStaff-Commit: $GITHUB_SHA" \
+            --data-binary @"$RUNNER_TEMP/site.tar.gz"
+          echo
+          echo "Published to $SITE_URL" >> "$GITHUB_STEP_SUMMARY"

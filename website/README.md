@@ -32,9 +32,21 @@ Connect to Git, or the site would deploy twice from two projects.
 3. Run **Actions › Deploy website › Run workflow** once, or push a change to `website/`.
 4. Optional: **Custom domains** on the Pages project to add your own domain.
 
+## Hosting on BeeStaff
+
+BeeStaff serves the site at <https://roomydisk.beestaff.ai>. The same workflow's `beestaff` job uploads this folder
+there on every push to `main` that touches `website/`, without `functions/`, `README.md` and `_headers`. It needs the
+secret `BEESTAFF_DEPLOY_KEY`: the website's deploy key from BeeStaff (**Websites › Deploy from Git**). The repository
+is the page's source. BeeStaff's assistant changes it by pull request, never on BeeStaff itself.
+
+BeeStaff serves files only, so the contact form keeps running on Cloudflare Pages (above) and the page posts to it
+across sites.
+
 ## Contact form
 
-The form posts to `/api/contact`, a Cloudflare Pages Function (`functions/api/contact.js`). It checks the fields,
+The form posts to `https://roomydisk.pages.dev/api/contact`, a Cloudflare Pages Function (`functions/api/contact.js`).
+It answers pages on `roomydisk.beestaff.ai` and `roomydisk.pages.dev` only. For another domain, add it to the Pages
+variable `CONTACT_ORIGINS` (comma-separated, e.g. `https://roomydisk.app`). It checks the fields,
 drops bot submissions (a hidden honeypot field and a minimum fill time) and emails the message to you through
 [Resend](https://resend.com), with the visitor's address as Reply-To so you can answer straight from your inbox.
 Your address is kept in Cloudflare's encrypted settings only, never in the page or this repository.
@@ -50,8 +62,9 @@ Without a verified domain, Resend sends from its shared `onboarding@resend.dev` 
 sign-up address, which is all a contact form needs. Once the site has its own domain, verify it in Resend and set
 `CONTACT_FROM` (for example `RoomyDisk <hello@yourdomain>`).
 
-Optional bot check: create a free Cloudflare Turnstile widget for the site, put its site key in `data-sitekey` on
-`#cf-turnstile` in `index.html`, and add its secret as `TURNSTILE_SECRET`.
+Optional bot check: create a free Cloudflare Turnstile widget for the site (hostnames `roomydisk.beestaff.ai` and
+`roomydisk.pages.dev`), put its site key in `data-sitekey` on `#cf-turnstile` in `index.html`, and add its secret as
+`TURNSTILE_SECRET`.
 
 ## Updating screenshots
 
