@@ -9,14 +9,38 @@
 //   CONTACT_FROM    (optional) Sender, e.g. "RoomyDisk <hello@yourdomain>" once a domain is verified.
 //                             Defaults to Resend's shared test sender.
 //   TURNSTILE_SECRET (optional) Cloudflare Turnstile secret, if you turn on the bot check (see README).
+//   CONTACT_ORIGINS (optional) Comma-separated extra sites whose pages may post here, e.g. a custom domain.
+//
+// The pages are served by BeeStaff (roomydisk.beestaff.ai), which serves files only, so the form posts
+// here across sites: those origins get CORS headers, every other one is refused.
 
 const TOPICS = ["Question", "Idea", "Problem", "Other"];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const ORIGINS = ["https://roomydisk.beestaff.ai", "https://roomydisk.pages.dev"];
 
-function reply(body, status = 200) {
+// The CORS headers for a page on one of our sites; none for anyone else (or a same-site post).
+function corsFor(request, env) {
+  const origin = request.headers.get("origin");
+  if (!origin) return {};
+  const extra = String(env.CONTACT_ORIGINS || "").split(",").map((o) => o.trim()).filter(Boolean);
+  if (!ORIGINS.includes(origin) && !extra.includes(origin)) return null;
+  return { "access-control-allow-origin": origin, vary: "Origin" };
+}
+
+function reply(body, status = 200, cors = {}) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...cors },
+  });
+}
+
+// The browser's preflight before a cross-site JSON post.
+export function onRequestOptions({ request, env }) {
+  const cors = corsFor(request, env);
+  if (!cors) return new Response(null, { status: 403 });
+  return new Response(null, {
+    status: 204,
+    headers: { ...cors, "access-control-allow-methods": "POST", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" },
   });
 }
 
@@ -24,7 +48,15 @@ function esc(s) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost(context) {
+  const cors = corsFor(context.request, context.env);
+  if (!cors) return reply({ ok: false, error: "This form only takes messages from the RoomyDisk website." }, 403);
+  const res = await handlePost(context);
+  for (const [name, value] of Object.entries(cors)) res.headers.set(name, value);
+  return res;
+}
+
+async function handlePost({ request, env }) {
   let data;
   try {
     const type = request.headers.get("content-type") || "";
