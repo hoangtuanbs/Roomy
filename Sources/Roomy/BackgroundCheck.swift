@@ -156,6 +156,8 @@ enum BackgroundCheckMode {
         }
         let result = await BackgroundChecker.run()
         await FolderLimitWatch.check()
+        // Auto Clean rules that came due while RoomyDisk was closed. Rules set to run when RoomyDisk opens wait for it.
+        await AutoCleanWatch.check(atLaunch: false)
         print("roomy: background check finished: \(result)")
         return 0
     }

@@ -13,6 +13,9 @@ import AppKit
 //                  [--keep-days N] [--delete-original] [--apply]
 //                                     lists what would be moved to the Trash to keep the folder within SIZE;
 //                                     --apply moves it, otherwise nothing is moved
+// roomy-scan autoclean --dry-run <folder> [--preset build|xcode|downloads|files] [--days N] [--depth N]
+//                                     lists what an Auto Clean rule would move to the Trash (build output in
+//                                     projects untouched for N days, by default); it never moves anything
 
 var args = Array(CommandLine.arguments.dropFirst())
 
@@ -45,6 +48,17 @@ if args.first == "limit" {
     let command = FolderLimitCommand(options: options, planner: FolderLimitPlanner(policy: policy),
                                      cleaner: FolderLimitCleaner(policy: policy, history: .standard))
     exit(await command.run())
+}
+if args.first == "autoclean" {
+    let options: AutoCleanCommand.Options
+    do {
+        options = try AutoCleanCommand.options(Array(args.dropFirst()))
+    } catch {
+        FileHandle.standardError.write(Data("roomy-scan: \(error.localizedDescription)\n\(AutoCleanCommand.usage)\n".utf8))
+        exit(2)
+    }
+    let command = AutoCleanCommand(options: options, planner: AutoCleanPlanner(policy: SafetyPolicy(homePath: NSHomeDirectory())))
+    exit(command.run())
 }
 var top = 20
 if let i = args.firstIndex(of: "--top"), i + 1 < args.count, let n = Int(args[i + 1]) {

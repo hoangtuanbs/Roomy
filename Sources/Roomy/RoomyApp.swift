@@ -53,6 +53,7 @@ struct RoomyApp: App {
                     .keyboardShortcut("b", modifiers: [.command, .shift])
                 Button("Folder Limits…") { model.openFolderLimits() }
                     .keyboardShortcut("m", modifiers: [.command, .shift])
+                Button("Auto Clean…") { model.openAutoClean() }
                 Button("Developer Space…") { model.openDeveloperSpace() }
                     .keyboardShortcut("y", modifiers: [.command, .shift])
                 Button("Disk Health…") { model.openDiskHealth() }
@@ -150,6 +151,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return .watchedFolder(String(identifier.dropFirst(growthPrefix.count)))
         }
         if identifier.hasPrefix(FolderLimitWatch.identifierPrefix) { return .folderLimits }
+        if identifier.hasPrefix(AutoCleanWatch.identifierPrefix) { return .autoClean }
         switch identifier {
         case LowSpaceNotifier.reclaimableIdentifier: return .smartClean
         case DiskHealthNotifier.identifier: return .diskHealth

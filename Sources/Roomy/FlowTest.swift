@@ -91,6 +91,7 @@ final class FlowTest {
         await run("google-drive") { try await self.googleDriveScenario() }
         await run("cloud-backup") { try await self.cloudBackupScenario() }
         await run("folder-limits") { try await self.folderLimitsScenario() }
+        await run("auto-clean") { try await self.autoCleanScenario() }
         await run("space-changes") { try await self.spaceChangesScenario() }
         await run("drives") { try await self.drivesScenario() }
         await run("growth-alerts") { try await self.growthAlertsScenario() }
@@ -1594,6 +1595,80 @@ final class FlowTest {
     /// then the archive; oldest files first picks the installer and one archive file. The first plan is cleaned, the
     /// picks go to the test Trash and the folder ends under its limit. Then a new 3 MB file, 60 days old, goes over: the
     /// background check tells once and not again; with clean automatically on, the next check moves it.
+    /// Auto Clean: a build artifacts rule over a projects folder previews only the old project's node_modules (not
+    /// one without package.json, nor a recent project's). Turning it on waits for the preview's confirmation, and a
+    /// check before that moves nothing. A rule whose folder is being scanned waits. Once on, the launch check moves
+    /// node_modules to the Trash, says so, logs the run, and is not due again an hour later.
+    private func autoCleanScenario() async throws {
+        let auto = model.autoClean
+        for rule in auto.rules { auto.remove(rule.id) }
+        let busyBefore = AutoCleanWatch.busyFolders
+        defer {
+            for rule in auto.rules { auto.remove(rule.id) }
+            AutoCleanWatch.busyFolders = busyBefore
+            model.showAutoClean = false
+        }
+        let projects = DiskScanner.standardize(home + "/AutoCleanProjects")
+        try write("AutoCleanProjects/oldweb/package.json", bytes: 2_000, fill: 51)
+        try write("AutoCleanProjects/oldweb/src/index.js", bytes: 4_000, fill: 52)
+        try write("AutoCleanProjects/oldweb/node_modules/left-pad/index.js", bytes: 2_000_000, fill: 53)
+        try write("AutoCleanProjects/notes/node_modules/x.js", bytes: 500_000, fill: 54)
+        try write("AutoCleanProjects/newweb/package.json", bytes: 2_000, fill: 55)
+        try write("AutoCleanProjects/newweb/node_modules/x.js", bytes: 1_000_000, fill: 56)
+        try age(projects + "/oldweb", days: 60)
+        try age(projects + "/notes", days: 60)
+        let oldModules = projects + "/oldweb/node_modules"
+
+        // Library is refused with a reason.
+        try expect(auto.add(.oldFiles, folders: [home + "/Library"]) == nil && auto.refusal != nil, "Library was accepted")
+        auto.refusal = nil
+
+        guard let rule = auto.add(.buildArtifacts, folders: [projects]) else {
+            throw Failure("the projects folder was refused: \(auto.refusal ?? "")")
+        }
+        try expect(!rule.enabled && rule.confirmedAt == nil, "a new rule is on")
+        model.openAutoClean()
+        try await expectSheet("Auto Clean")
+        try await waitUntil("the preview", limit: 60) { auto.previews[rule.id] != nil && !auto.busy.contains(rule.id) }
+        let previewed = (auto.previews[rule.id]?.candidates ?? []).map { Self.resolved($0.path) }
+        try expect(previewed == [Self.resolved(oldModules)], "the preview lists \(previewed)")
+
+        // Turning on shows the preview first; until it is confirmed the rule is off and a check moves nothing.
+        auto.setEnabled(rule.id, true)
+        try expect(auto.confirmingEnable == rule.id && auto.rule(rule.id)?.isActive == false, "the rule turned on without a preview")
+        let early = await AutoCleanWatch.check(atLaunch: true)
+        try expect(early.isEmpty && exists(oldModules), "a rule that was not confirmed ran")
+        try await waitUntil("the preview to turn on", limit: 60) { auto.previews[rule.id]?.rule == auto.rule(rule.id) }
+        auto.confirmEnable()
+        try expect(auto.rule(rule.id)?.isActive == true, "the rule is not on after the confirmation")
+
+        // A scan of the folder holds the rule back.
+        AutoCleanWatch.busyFolders = { [projects] }
+        let held = await AutoCleanWatch.check(atLaunch: true)
+        try expect(held.isEmpty && exists(oldModules), "the rule ran while its folder was being scanned")
+        AutoCleanWatch.busyFolders = { [] }
+
+        let noticesBefore = Notices.recorded.filter { $0.hasPrefix(AutoCleanWatch.identifierPrefix) }.count
+        let runs = await AutoCleanWatch.check(atLaunch: true)
+        try expect(runs.count == 1, "the launch check made \(runs.count) runs")
+        guard let run = runs.first else { return }
+        try expect(run.trashed.map { Self.resolved($0.path) } == [Self.resolved(oldModules)], "auto clean moved \(run.trashed.map(\.path))")
+        for item in run.trashed { try checkTrashed(item.path, trash: item.trashedTo) }
+        try expect(exists(projects + "/oldweb/src/index.js") && exists(projects + "/oldweb/package.json"), "the project's sources moved")
+        try expect(exists(projects + "/newweb/node_modules") && exists(projects + "/notes/node_modules"), "a recent or unmarked folder moved")
+        try expect(Notices.recorded.filter { $0.hasPrefix(AutoCleanWatch.identifierPrefix) }.count == noticesBefore + 1,
+                   "the run said nothing")
+
+        // Logged, and not due again until tomorrow.
+        auto.reloadLog()
+        try expect(auto.shownEntries.first?.trashed.count == 1, "the run is not in the history")
+        let again = await AutoCleanWatch.check(atLaunch: false, now: Date().addingTimeInterval(3_600))
+        try expect(again.isEmpty, "the rule ran again an hour later")
+        auto.section = .history
+        try? await Task.sleep(for: .milliseconds(400))
+        auto.section = .rules
+    }
+
     private func folderLimitsScenario() async throws {
         let limits = model.folderLimits
         for rule in limits.rules { limits.remove(rule.id) }

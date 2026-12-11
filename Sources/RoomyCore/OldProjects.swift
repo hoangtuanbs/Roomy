@@ -306,6 +306,40 @@ public struct OldProjectFinder: Sendable {
         )
     }
 
+    /// True when the project at `projectPath` still has a marker that makes a `kind` folder build output, such as
+    /// package.json next to node_modules. Auto Clean checks this right before it moves an output.
+    static func hasMarker(for kind: ProjectOutputKind, inProject projectPath: String) -> Bool {
+        let markers = Self.markers(in: DiskProjectSource().children(of: projectPath))
+        return !kind.requiredMarkers.isDisjoint(with: markers)
+    }
+
+    /// True when nothing in the project at `projectPath` changed within `minimumAge`, counted the way `find` counts it
+    /// (its outputs and node_modules left out). A project too big to read to the end counts as touched.
+    func isUntouched(projectPath: String) -> Bool {
+        let children = DiskProjectSource().children(of: projectPath)
+        let markers = Self.markers(in: children)
+        guard !markers.isEmpty else { return false }
+        let outputNames = Set(Self.outputKinds(in: children, markers: markers).map(\.child.name))
+        return lastTouched(atPath: projectPath, outputNames: outputNames) < now.addingTimeInterval(-minimumAge)
+    }
+
+    /// The nearest folder above `projectPath` (below the home folder) that is itself a project and changed within
+    /// `minimumAge`, or nil. A package of a monorepo someone works on is not old because its own files are.
+    func activeEnclosingProject(of projectPath: String) -> String? {
+        let home = homePath.lowercased()
+        var folder = (DiskScanner.standardize(projectPath) as NSString).deletingLastPathComponent
+        // Up to, not including, the home folder (or the top of the disk for projects outside home).
+        while folder != "/", !folder.isEmpty, folder.lowercased() != home {
+            if !Self.markers(in: DiskProjectSource().children(of: folder)).isEmpty, !isUntouched(projectPath: folder) {
+                return folder
+            }
+            let parent = (folder as NSString).deletingLastPathComponent
+            if parent == folder { break }
+            folder = parent
+        }
+        return nil
+    }
+
     /// The output folders directly inside a project. Only those whose marker the project has count.
     static func outputKinds<Node>(in children: [ProjectChild<Node>], markers: Set<ProjectKind>)
         -> [(child: ProjectChild<Node>, kind: ProjectOutputKind)] {

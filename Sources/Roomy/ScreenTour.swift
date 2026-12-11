@@ -110,6 +110,19 @@ enum ScreenTour {
                 for rule in limits.rules { limits.remove(rule.id) }
             }
 
+            // Auto Clean with a build artifacts rule over the sample folder, its preview open. It is never turned on, so
+            // nothing moves; the rule is kept in the tour's own folder and removed after the shot.
+            let auto = model.autoClean
+            for rule in auto.rules { auto.remove(rule.id) }
+            if let root = model.tree?.rootPath, let rule = auto.add(.buildArtifacts, folders: [root]) {
+                model.openAutoClean()
+                await waitWhile({ auto.isBusy }, limit: 40)
+                auto.previewing = rule.id
+                await shot("26-auto-clean", wait: 2.5)
+                model.showAutoClean = false
+                for rule in auto.rules { auto.remove(rule.id) }
+            }
+
             // Developer Space on the same sample folder. The tools this runner may not have show as calm rows, and
             // nothing is ticked or removed.
             // The projects and virtual machines are looked for in the sample folder only, and the tools are the fakes

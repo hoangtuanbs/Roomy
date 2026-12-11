@@ -68,6 +68,18 @@ enum AppEnvironment {
         }
         return .standard
     }()
+    /// The Auto Clean rules and the record of their runs. The flow test and the screen tour keep them away from the real
+    /// settings.
+    static let autoCleanStore: AutoCleanStore = {
+        if let flowSandbox { return AutoCleanStore(fileURL: URL(fileURLWithPath: flowSandbox + "/state/auto-clean.json")) }
+        if isScreenTour { return AutoCleanStore(fileURL: URL(fileURLWithPath: NSTemporaryDirectory() + "RoomyTour/auto-clean.json")) }
+        return .standard
+    }()
+    static let autoCleanLog: AutoCleanLog = {
+        if let flowSandbox { return AutoCleanLog(fileURL: URL(fileURLWithPath: flowSandbox + "/state/auto-clean-log.json")) }
+        if isScreenTour { return AutoCleanLog(fileURL: URL(fileURLWithPath: NSTemporaryDirectory() + "RoomyTour/auto-clean-log.json")) }
+        return .standard
+    }()
     /// The screen tour runs with the same fake tools as the flow test, so it never runs Docker, Xcode or Homebrew.
     static let isScreenTour = CommandLine.arguments.contains("--tour")
     /// The background check the launch agent starts (`RoomyDisk --background-check`): no window, one check, then quit.

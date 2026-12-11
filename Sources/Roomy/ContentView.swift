@@ -58,6 +58,9 @@ struct ContentView: View {
         .sheet(isPresented: $model.showFolderLimits) {
             FolderLimitsView().environment(model)
         }
+        .sheet(isPresented: $model.showAutoClean) {
+            AutoCleanView().environment(model)
+        }
         .sheet(isPresented: $model.showDeveloperSpace) {
             DeveloperSpaceView().environment(model)
         }

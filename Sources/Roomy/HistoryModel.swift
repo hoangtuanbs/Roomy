@@ -117,6 +117,7 @@ extension Optional where Wrapped == CleanupTool {
         case .commandLine?: return String(localized: "Command Line")
         case .developerSpace?: return String(localized: "Developer Space")
         case .folderLimits?: return String(localized: "Folder Limits")
+        case .autoClean?: return String(localized: "Auto Clean")
         case nil: return String(localized: "Earlier cleans")
         }
     }
@@ -135,6 +136,7 @@ extension Optional where Wrapped == CleanupTool {
         case .commandLine?: return "terminal.fill"
         case .developerSpace?: return "hammer.fill"
         case .folderLimits?: return "gauge.with.dots.needle.50percent"
+        case .autoClean?: return "wand.and.sparkles"
         case nil: return "clock.fill"
         }
     }
@@ -151,6 +153,7 @@ extension Optional where Wrapped == CleanupTool {
         case .commandLine?: return .tile(Color(red: 0.36, green: 0.40, blue: 0.48))
         case .developerSpace?: return .developerSpace
         case .folderLimits?: return .tile(FileCategory.folder.color)
+        case .autoClean?: return .autoClean
         case nil: return .tile(FileCategory.other.color)
         }
     }
@@ -167,6 +170,7 @@ extension Optional where Wrapped == CleanupTool {
         case .commandLine?: return Color(red: 0.36, green: 0.40, blue: 0.48)
         case .developerSpace?: return Color(red: 0.70, green: 0.36, blue: 0.86)
         case .folderLimits?: return FileCategory.folder.color
+        case .autoClean?: return Color(red: 0.98, green: 0.58, blue: 0.24)
         case nil: return FileCategory.other.color
         }
     }

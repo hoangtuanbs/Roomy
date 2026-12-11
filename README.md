@@ -176,6 +176,23 @@ A macOS app that shows what is using space on your disk and helps you free it up
   saves. With **Clean automatically** on, RoomyDisk does the action in the background and tells you what changed;
   without it, it sends one notice per time a folder goes over. Every item is checked again just before it changes,
   and symlinks are never followed out of the folder.
+- **Auto Clean** (below Folder Limits in the sidebar, or "Auto Clean…") cleans folders that fill up by themselves,
+  such as build output, on a schedule. Presets: **Build artifacts** (pick your project folders, such as ~/Developer;
+  RoomyDisk finds `node_modules`, `.build`, `Pods`, `target`, `.next`, Gradle's `build` and `.gradle`, `__pycache__`,
+  `.dart_tool` and project `DerivedData` up to 6 levels down, each only when its project has the file that proves it
+  is build output, such as `package.json` next to `node_modules`), **Xcode build data** (the folders in
+  `~/Library/Developer/Xcode/DerivedData`), **Old downloads** and **Old files in a folder**. Build output is cleaned
+  only when nothing in its project (or in a project around it, such as a monorepo) changed for 14 days (30 for old
+  files), counted by the newest file inside, and never when Git tracks files in it. Old files also count by when they
+  arrived and were last opened, so a download that keeps an old date is not taken. Each rule
+  runs every day, every week, or when RoomyDisk opens; a run missed while the Mac was off happens at the next launch,
+  and a rule waits while its folder is being scanned. Every rule starts off: turning it on shows a preview of what it
+  would move today and asks first. Auto Clean only ever moves to the Trash, never deletes or compresses; it skips
+  anything the safety rules block, links, other disks, cloud-only files, and items that changed since the plan, and
+  checks each item again right before it moves. Each run is kept for 90 days (`~/Library/Application Support/RoomyDisk/auto-clean-log.json`)
+  and shown under **History**, with **Show in Trash** for each item, and a notification says what moved.
+  `roomy-scan autoclean --dry-run ~/Developer [--days 14] [--preset build|xcode|downloads|files]` lists what a rule
+  would move, and moves nothing.
 - **Space Freed** (below Disk Health in the sidebar, or ⇧⌘T, "Space Freed History…") shows what RoomyDisk has freed
   from the cleanup history it keeps (`~/Library/Application Support/Roomy/cleanup-history.jsonl`): the total, a bar for
   each of the last 12 months, and every clean by date or by tool (Smart Clean, Duplicates, Uninstaller, Space Hunters,
@@ -250,6 +267,7 @@ There is also a command-line scanner:
 swift run roomy-scan ~ --top 20
 swift run -c release roomy-scan --benchmark /Applications   # scan time, item count and peak memory
 swift run roomy-scan clean --dry-run                         # what Smart Clean would move to the Trash
+swift run roomy-scan autoclean --dry-run ~/Developer         # build output Auto Clean would move to the Trash
 ```
 
 `--benchmark` scans the folder once, then twice more with the disk cache warm: once with and once without the APFS

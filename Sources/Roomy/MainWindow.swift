@@ -11,6 +11,8 @@ enum MainWindow {
         case main, smartClean, diskHealth
         /// Folder Limits, from a notice about a folder over its limit.
         case folderLimits
+        /// Auto Clean, from a notice about what a run moved.
+        case autoClean
         /// The Uninstaller with this app chosen, from the Finder service.
         case uninstall(String)
         /// Space Changes, with the watched folder at this path selected.
@@ -27,6 +29,7 @@ enum MainWindow {
         case .smartClean: model?.openSmartClean()
         case .diskHealth: model?.openDiskHealth()
         case .folderLimits: model?.openFolderLimits()
+        case .autoClean: model?.openAutoClean()
         case .uninstall(let path): model?.openUninstaller(choosing: path)
         case .watchedFolder(let path): model?.openWatchedFolder(path)
         }

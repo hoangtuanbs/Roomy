@@ -142,6 +142,14 @@ extension LinearGradient {
     )
 }
 
+/// The amber-to-coral gradient used for Auto Clean: warm, like a broom sweeping up after a build.
+extension LinearGradient {
+    static let autoClean = LinearGradient(
+        colors: [Color(red: 0.99, green: 0.72, blue: 0.27), Color(red: 0.96, green: 0.42, blue: 0.40)],
+        startPoint: .topLeading, endPoint: .bottomTrailing
+    )
+}
+
 /// The plum-to-rose gradient used for Developer Space.
 extension LinearGradient {
     static let developerSpace = LinearGradient(

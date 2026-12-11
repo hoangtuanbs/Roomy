@@ -168,6 +168,8 @@ final class AppModel {
     /// Folders kept under a size limit, and the plan for each.
     let folderLimits = FolderLimitsModel()
     var showFolderLimits = false
+    let autoClean = AutoCleanModel()
+    var showAutoClean = false
     let developerSpace = DeveloperSpaceModel()
     var showDeveloperSpace = false
     /// What each disk reports about its own health, shown in Disk Health and as dots in the menu bar.
@@ -295,6 +297,7 @@ final class AppModel {
         } else if !args.contains("--snapshot") {
             // The tour runs its own check; snapshots don't need one.
             autoCheck.start()
+            startAutoClean()
         }
         if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
             let output = (args[i + 1] as NSString).expandingTildeInPath
@@ -836,7 +839,7 @@ final class AppModel {
 
     private var anySheetOpen: Bool {
         showReview || showCompress || showSmartClean || showDuplicates || showUninstaller || showSpaceHunters
-            || showCloudSpace || showCloudBackup || showFolderLimits || showDeveloperSpace || showDiskHealth || showHistory
+            || showCloudSpace || showCloudBackup || showFolderLimits || showAutoClean || showDeveloperSpace || showDiskHealth || showHistory
             || showSpaceChanges
             || showExplain || showOnboarding
             || showWhatsNew
@@ -1089,6 +1092,21 @@ final class AppModel {
     }
 
     /// Opens Folder Limits and measures and plans every rule again, unless a look or a clean is running.
+    func openAutoClean() {
+        showAutoClean = true
+        autoClean.reloadLog()
+    }
+
+    /// Starts Auto Clean's checks. A rule waits while its folder is being scanned, and the sheet catches up after a run.
+    func startAutoClean() {
+        AutoCleanWatch.busyFolders = { [weak self] in
+            guard let self, self.state.isScanning || self.isRefreshing, let path = self.selectedPath else { return [] }
+            return [path]
+        }
+        AutoCleanWatch.onRun = { [weak self] _ in self?.autoClean.reloadLog() }
+        AutoCleanWatch.start()
+    }
+
     func openFolderLimits() {
         showFolderLimits = true
         if !folderLimits.isBusy { folderLimits.refreshAll() }

@@ -65,6 +65,8 @@ public enum CleanupTool: String, Codable, Sendable, CaseIterable {
     case developerSpace
     /// A folder limit that moved items to the Trash (see `FolderLimitCleaner`).
     case folderLimits
+    /// An Auto Clean rule that moved build output or old items to the Trash (see `AutoCleanRunner`).
+    case autoClean
 }
 
 public struct CleanupReport: Codable, Sendable, Equatable {

@@ -34,6 +34,8 @@ struct SidebarView: View {
                             help: "Move big files you haven't used for months to iCloud Drive or another cloud folder") { model.openCloudBackup() }
                     ToolRow(title: "Folder Limits", symbol: "gauge.with.dots.needle.67percent", gradient: .folderLimits,
                             help: "Keep folders such as Downloads under a size; over the limit, move the oldest or largest items to the Trash") { model.openFolderLimits() }
+                    ToolRow(title: "Auto Clean", symbol: "wand.and.sparkles", gradient: .autoClean,
+                            help: "Clean build folders such as node_modules and old downloads by themselves, on a schedule, to the Trash") { model.openAutoClean() }
                     ToolRow(title: "Developer Space", symbol: "hammer.fill", gradient: .developerSpace,
                             help: "Clean up old project builds, Docker, Xcode simulators, Homebrew and virtual machines") { model.openDeveloperSpace() }
                     ToolRow(title: "Disk Health", symbol: "stethoscope", gradient: .diskHealth,
