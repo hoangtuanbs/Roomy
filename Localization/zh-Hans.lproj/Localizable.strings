@@ -1572,3 +1572,4 @@
 "From now on, %@ RoomyDisk cleans what this rule finds by itself: items in %@ are deleted permanently and cannot be put back, the rest go to the Trash. Here is what it would clean today:" = "从现在起,RoomyDisk 会%@自动清理此规则找到的内容:%@ 中的项目将被永久删除且无法放回,其余移到废纸篓。以下是今天会清理的内容:";
 "This folder is inside another folder of the rule, or holds one. Use one of them." = "此文件夹位于规则的另一个文件夹中,或包含另一个文件夹。请只使用其中一个。";
 "The change could not be saved, so the rule is as it was: %@" = "无法保存更改,规则保持原样:%@";
+"Items go to the Trash, except in folders you confirmed for deleting permanently. Rules run while RoomyDisk is open and in the background check." = "项目会移到废纸篓,但你确认为永久删除的文件夹除外。规则会在 RoomyDisk 打开时以及后台检查中运行。";

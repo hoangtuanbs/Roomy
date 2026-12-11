@@ -151,8 +151,10 @@ struct AutoCleanView: View {
     @ViewBuilder
     private var footer: some View {
         HStack(spacing: 10) {
-            Label(String(localized: "Auto Clean only ever moves items to the Trash. Rules run while RoomyDisk is open and in the background check."),
-                  systemImage: "trash")
+            Label(model.autoClean.rules.contains(where: \.deletesAnywhere)
+                  ? String(localized: "Items go to the Trash, except in folders you confirmed for deleting permanently. Rules run while RoomyDisk is open and in the background check.")
+                  : String(localized: "Auto Clean only ever moves items to the Trash. Rules run while RoomyDisk is open and in the background check."),
+                  systemImage: model.autoClean.rules.contains(where: \.deletesAnywhere) ? "exclamationmark.triangle" : "trash")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)

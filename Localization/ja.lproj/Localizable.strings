@@ -1572,3 +1572,4 @@
 "From now on, %@ RoomyDisk cleans what this rule finds by itself: items in %@ are deleted permanently and cannot be put back, the rest go to the Trash. Here is what it would clean today:" = "今後、%@ RoomyDisk はこのルールで見つかったものを自動でクリーンアップします:%@ 内の項目は完全に削除され元に戻せません。それ以外はゴミ箱に入ります。今日クリーンアップされるものは次のとおりです:";
 "This folder is inside another folder of the rule, or holds one. Use one of them." = "このフォルダはルールの別のフォルダの中にあるか、別のフォルダを含んでいます。どちらか一方を使ってください。";
 "The change could not be saved, so the rule is as it was: %@" = "変更を保存できなかったため、ルールは元のままです: %@";
+"Items go to the Trash, except in folders you confirmed for deleting permanently. Rules run while RoomyDisk is open and in the background check." = "項目はゴミ箱に入ります。ただし、完全に削除することを確認したフォルダは除きます。ルールは RoomyDisk が開いているときとバックグラウンドチェックで実行されます。";
