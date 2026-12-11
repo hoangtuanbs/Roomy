@@ -28,6 +28,9 @@ final class AutoCleanModel {
     /// The last Run Now, shown in the card of its rule.
     private(set) var lastManualRun: AutoCleanLogEntry?
     var section: Section = .rules
+    /// The rule whose "Delete permanently" sheet is open, and the folders ticked in it.
+    var confirmingDelete: UUID?
+    var deleteTicks: Set<String> = []
     /// Said when a folder could not be added; shown in an alert.
     var refusal: String?
 
@@ -86,6 +89,11 @@ final class AutoCleanModel {
             AutoCleanRule.validate(folder: folder, preset: preset, policy: policy).map { (folder, $0) }
         }
         rule.folders.removeAll { folder in refused.contains { $0.0 == folder } }
+        var kept: [String] = []
+        for folder in rule.folders {
+            if let reason = AutoCleanRule.nestingProblem(folder: folder, others: kept) { refusal = reason } else { kept.append(folder) }
+        }
+        rule.folders = kept
         if let first = refused.first, rule.folders.isEmpty {
             refusal = first.1
             return nil
@@ -113,8 +121,11 @@ final class AutoCleanModel {
         if widened && old.confirmedAt != nil {
             rule = rule.needingConfirmation()
         }
+        // Deleting permanently is confirmed folder by folder, and again after the folders, the action or what is
+        // taken changed.
+        rule = rule.clearingDeleteConfirmations(from: old)
         rules[index] = rule
-        save()
+        guard save() else { return }
         previews[rule.id] = nil
         if previewing == rule.id { preview(rule.id) }
     }
@@ -123,7 +134,8 @@ final class AutoCleanModel {
     func addFolders(to id: UUID) {
         guard var rule = rule(id), let picked = AutoCleanFolderChooser.choose(preset: rule.preset, startingAt: nil) else { return }
         for folder in picked.map(DiskScanner.standardize) where !rule.folders.contains(folder) {
-            if let reason = AutoCleanRule.validate(folder: folder, preset: rule.preset, policy: policy) {
+            if let reason = AutoCleanRule.validate(folder: folder, preset: rule.preset, policy: policy)
+                ?? AutoCleanRule.nestingProblem(folder: folder, others: rule.folders) {
                 refusal = reason
             } else {
                 rule.folders.append(folder)
@@ -147,11 +159,23 @@ final class AutoCleanModel {
         if previewing == id { previewing = nil }
         if confirmingEnable == id { confirmingEnable = nil }
         if confirmingRun == id { confirmingRun = nil }
-        save()
+        if confirmingDelete == id { confirmingDelete = nil }
+        _ = save()
     }
 
-    private func save() {
-        try? store.save(rules)
+    /// Saves the rules. When that fails, the rules are read back from the file, so what the cards show is what the
+    /// background runs use (a rule switched to the Trash or turned off must not keep deleting unseen), and it is said.
+    @discardableResult
+    private func save() -> Bool {
+        do {
+            try store.save(rules)
+            return true
+        } catch {
+            rules = store.load()
+            refusal = String(format: String(localized: "The change could not be saved, so the rule is as it was: %@"),
+                             error.localizedDescription)
+            return false
+        }
     }
 
     // MARK: Turning on
@@ -182,7 +206,8 @@ final class AutoCleanModel {
     func confirmEnable() {
         guard let id = confirmingEnable, !busy.contains(id), var rule = rule(id), previews[id]?.rule == rule else { return }
         rule.enabled = true
-        rule.confirmedAt = now()
+        // Whole seconds, as the rules file keeps dates, so the saved rule equals this one.
+        rule.confirmedAt = Date(timeIntervalSince1970: now().timeIntervalSince1970.rounded(.down))
         confirmingEnable = nil
         // Saved directly: the plan just seen is for this rule, so it needs no new confirmation.
         if let index = rules.firstIndex(where: { $0.id == id }) {
@@ -194,6 +219,50 @@ final class AutoCleanModel {
 
     func cancelEnable() {
         confirmingEnable = nil
+    }
+
+    // MARK: Deleting permanently
+
+    /// Sets what the rule does with what it takes. Back to the Trash happens at once; deleting permanently opens the
+    /// sheet where each folder is confirmed after a fresh preview, and changes nothing until then.
+    func setAction(_ id: UUID, _ action: AutoCleanAction) {
+        guard var rule = rule(id) else { return }
+        switch action {
+        case .trash:
+            if confirmingDelete == id { confirmingDelete = nil }
+            guard rule.action != .trash else { return }
+            rule.action = .trash
+            rule.deleteConfirmedFolders = []
+            update(rule)
+        case .deletePermanently:
+            deleteTicks = []
+            confirmingDelete = id
+            previews[id] = nil
+            preview(id)
+        }
+    }
+
+    /// The person ticked `deleteTicks` in the sheet, after its preview, and said yes. Only those folders delete
+    /// permanently; the rule's other folders keep going to the Trash.
+    func confirmDelete() {
+        guard let id = confirmingDelete, !busy.contains(id), var rule = rule(id), previews[id]?.rule == rule else { return }
+        let folders = rule.folders.filter { deleteTicks.contains($0) }
+        guard !folders.isEmpty else { return }
+        rule.action = .deletePermanently
+        rule.deleteConfirmedFolders = folders
+        confirmingDelete = nil
+        deleteTicks = []
+        // Saved directly: update() would clear the confirmations this sheet just gave.
+        if let index = rules.firstIndex(where: { $0.id == id }) {
+            rules[index] = rule
+            save()
+        }
+        previews[id] = previews[id].map { AutoCleanPlan(rule: rule, date: $0.date, candidates: $0.candidates, skipped: $0.skipped) }
+    }
+
+    func cancelDelete() {
+        confirmingDelete = nil
+        deleteTicks = []
     }
 
     // MARK: Preview and Run Now

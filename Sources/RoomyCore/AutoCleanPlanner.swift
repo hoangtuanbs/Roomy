@@ -354,7 +354,8 @@ extension AutoCleanRunner {
     }
 }
 
-/// Runs a plan: each item is checked again right before it moves, and only ever goes to the Trash. The run is kept in
+/// Runs a plan: each item is checked again right before it moves. It goes to the Trash, or is deleted permanently
+/// only when its rule deletes and the user confirmed its folder for that (`AutoCleanRule.deletesPermanently(_:inRoot:)`). The run is kept in
 /// the Auto Clean log and, when anything moved, in the cleanup history.
 public struct AutoCleanRunner: Sendable {
     public let planner: AutoCleanPlanner
@@ -382,16 +383,29 @@ public struct AutoCleanRunner: Sendable {
         } else {
             for candidate in plan.candidates {
                 if Task.isCancelled { break }
-                if let reason = Self.ruleProblem(plan.rule, now: currentRule.map { $0() }, checked: currentRule != nil,
-                                                 trigger: trigger)
-                    ?? planner.reasonToSkip(candidate, rule: plan.rule) {
+                // The slow re-check of the item first, then the saved rule, right before the item is acted on: a
+                // rule turned off or switched to the Trash during the re-check stops this very item.
+                if let reason = planner.reasonToSkip(candidate, rule: plan.rule)
+                    ?? Self.ruleProblem(plan.rule, now: currentRule.map { $0() }, checked: currentRule != nil,
+                                        trigger: trigger) {
                     skipped.append(AutoCleanSkip(path: candidate.path, reason: reason))
                     progress?(nil)
                     continue
                 }
+                // The rule as checked above (it matches the saved rule): delete only in the folders confirmed for it.
+                let deleting = plan.rule.deletesPermanently(candidate.path, inRoot: candidate.root)
                 do {
-                    let destination = try trasher.moveToTrash(path: candidate.path)
-                    let moved = AutoCleanTrashed(path: candidate.path, bytes: candidate.bytes, trashedTo: destination)
+                    let destination: String?
+                    if deleting {
+                        // removeItem removes a link inside as the link, never what it points to; the item itself was
+                        // just checked not to be a link, to hold no cloud-only files and no other disk.
+                        try FileManager.default.removeItem(atPath: candidate.path)
+                        destination = nil
+                    } else {
+                        destination = try trasher.moveToTrash(path: candidate.path)
+                    }
+                    let moved = AutoCleanTrashed(path: candidate.path, bytes: candidate.bytes, trashedTo: destination,
+                                                 deletedPermanently: deleting)
                     trashed.append(moved)
                     results.append(CleanupResult(path: candidate.path, bytes: candidate.bytes, trashedTo: destination, error: nil))
                     progress?(moved)
@@ -400,8 +414,7 @@ public struct AutoCleanRunner: Sendable {
                     results.append(CleanupResult(path: candidate.path, bytes: candidate.bytes, trashedTo: nil,
                                                  error: error.localizedDescription))
                     progress?(nil)
-                }
-            }
+                }            }
         }
         let date = planner.now
         let entry = AutoCleanLogEntry(date: date, ruleID: plan.rule.id, ruleTitle: plan.rule.title,

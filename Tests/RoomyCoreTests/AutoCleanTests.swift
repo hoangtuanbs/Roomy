@@ -402,6 +402,154 @@ final class AutoCleanTests: XCTestCase {
         XCTAssertTrue(trash.moved.isEmpty)
     }
 
+    // MARK: Deleting permanently
+
+    func testOnlyConfirmedFoldersDeletePermanentlyTheRestGoToTheTrash() throws {
+        try file("Developer/web/package.json")
+        try file("Developer/web/node_modules/x.js", bytes: 50_000)
+        try file("Projects/api/package.json")
+        try file("Projects/api/node_modules/x.js", bytes: 30_000)
+        try age("Developer", days: 60)
+        try age("Projects", days: 60)
+        let rule = AutoCleanRule(preset: .buildArtifacts, folders: [home + "/Developer", home + "/Projects"],
+                                 enabled: true, confirmedAt: now, action: .deletePermanently,
+                                 deleteConfirmedFolders: [home + "/Developer"])
+        XCTAssertTrue(rule.deletesPermanently(home + "/Developer" + "/item", inRoot: home + "/Developer"))
+        XCTAssertFalse(rule.deletesPermanently(home + "/Projects" + "/item", inRoot: home + "/Projects"))
+        let plan = planner().plan(for: rule)
+        XCTAssertEqual(plan.candidates.count, 2)
+        let trash = TestTrasher(folder: home + "/.TestTrash")
+        let log = AutoCleanLog(fileURL: URL(fileURLWithPath: home + "/state/log.json"))
+        let entry = AutoCleanRunner(planner: planner(), trasher: trash, history: nil, log: log)
+            .run(plan, trigger: .schedule, currentRule: { rule })
+
+        // The confirmed folder's item is gone and not in the Trash; the other folder's item went to the Trash.
+        XCTAssertEqual(trash.moved, [home + "/Projects/api/node_modules"])
+        XCTAssertFalse(fm.fileExists(atPath: home + "/Developer/web/node_modules"))
+        let deleted = try XCTUnwrap(entry.trashed.first { $0.path == home + "/Developer/web/node_modules" })
+        XCTAssertTrue(deleted.deletedPermanently)
+        XCTAssertNil(deleted.trashedTo)
+        let trashed = try XCTUnwrap(entry.trashed.first { $0.path == home + "/Projects/api/node_modules" })
+        XCTAssertFalse(trashed.deletedPermanently)
+        XCTAssertNotNil(trashed.trashedTo)
+        XCTAssertEqual(entry.deletedCount, 1)
+        // The log keeps the label.
+        let logged = try XCTUnwrap(log.load().first)
+        XCTAssertEqual(logged.trashed.filter(\.deletedPermanently).map(\.path), [home + "/Developer/web/node_modules"])
+        XCTAssertEqual(logged.deletedCount, 1)
+    }
+
+    func testDeletingNeedsAConfirmedRuleAndConfirmedFolders() {
+        let folder = home + "/Downloads"
+        // No folder confirmed: the action is the Trash.
+        let none = AutoCleanRule(preset: .oldDownloads, folders: [folder], confirmedAt: now, action: .deletePermanently)
+        XCTAssertEqual(none.action, .trash)
+        XCTAssertFalse(none.deletesPermanently(folder + "/item", inRoot: folder))
+        // A folder that is not the rule's is never confirmed.
+        let other = AutoCleanRule(preset: .oldDownloads, folders: [folder], confirmedAt: now, action: .deletePermanently,
+                                  deleteConfirmedFolders: [home + "/Elsewhere"])
+        XCTAssertEqual(other.deleteConfirmedFolders, [])
+        XCTAssertEqual(other.action, .trash)
+        // A rule not turned on yet already shows it deletes in the folder confirmed in the sheet, so the preview and
+        // the turn-on panel say so before it runs by itself.
+        let notOn = AutoCleanRule(preset: .oldDownloads, folders: [folder], action: .deletePermanently,
+                                  deleteConfirmedFolders: [folder])
+        XCTAssertTrue(notOn.deletesPermanently(folder + "/item", inRoot: folder))
+        XCTAssertTrue(notOn.deletesAnywhere)
+        // Never outside the confirmed folder.
+        XCTAssertFalse(notOn.deletesPermanently(home + "/Desktop/item", inRoot: folder))
+        // The Trash action drops any confirmations.
+        let trash = AutoCleanRule(preset: .oldDownloads, folders: [folder], confirmedAt: now, action: .trash,
+                                  deleteConfirmedFolders: [folder])
+        XCTAssertEqual(trash.deleteConfirmedFolders, [])
+        XCTAssertFalse(trash.deletesPermanently(folder + "/item", inRoot: folder))
+    }
+
+    func testAnUntickedFolderInsideATickedOneKeepsGoingToTheTrash() {
+        let outer = home + "/Projects", inner = home + "/Projects/Client"
+        let rule = AutoCleanRule(preset: .oldFiles, folders: [outer, inner], confirmedAt: now,
+                                 action: .deletePermanently, deleteConfirmedFolders: [outer])
+        XCTAssertTrue(rule.deletesPermanently(outer + "/old.zip", inRoot: outer))
+        XCTAssertFalse(rule.deletesPermanently(inner + "/old.zip", inRoot: outer))
+        XCTAssertFalse(rule.deletesPermanently(inner, inRoot: outer), "the unticked folder itself")
+        XCTAssertNotNil(AutoCleanRule.nestingProblem(folder: inner, others: [outer]))
+        XCTAssertNotNil(AutoCleanRule.nestingProblem(folder: outer, others: [inner]))
+        XCTAssertNil(AutoCleanRule.nestingProblem(folder: home + "/Projects2", others: [outer]))
+    }
+
+    func testEditingTheRuleClearsDeleteConfirmations() {
+        let a = home + "/Developer", b = home + "/Projects"
+        let old = AutoCleanRule(preset: .buildArtifacts, folders: [a], enabled: true, confirmedAt: now,
+                                action: .deletePermanently, deleteConfirmedFolders: [a])
+        XCTAssertTrue(old.deletesPermanently(a + "/item", inRoot: a))
+
+        var folders = old; folders.folders.append(b)
+        var kinds = old; kinds.outputKinds.append(.virtualEnv)
+        var days = old; days.olderThanDays = 7
+        var depth = old; depth.maxDepth = 9
+        var action = old; action.action = .trash
+        for edited in [folders, kinds, days, depth, action] {
+            let saved = edited.clearingDeleteConfirmations(from: old)
+            XCTAssertEqual(saved.deleteConfirmedFolders, [], "\(edited)")
+            XCTAssertEqual(saved.action, .trash)
+            XCTAssertFalse(saved.deletesPermanently(a + "/item", inRoot: a))
+        }
+        // Narrowing or the schedule keeps them.
+        var schedule = old; schedule.schedule = .weekly
+        var longer = old; longer.olderThanDays = 30
+        for edited in [schedule, longer] {
+            XCTAssertTrue(edited.clearingDeleteConfirmations(from: old).deletesPermanently(a + "/item", inRoot: a))
+        }
+        // Turning the rule off clears them too.
+        let off = old.needingConfirmation()
+        XCTAssertEqual(off.deleteConfirmedFolders, [])
+        XCTAssertEqual(off.action, .trash)
+    }
+
+    func testARuleSwitchedBackToTheTrashDuringARunStopsDeleting() throws {
+        try file("Downloads/a.bin")
+        try file("Downloads/b.bin")
+        try age("Downloads", days: 60)
+        let folder = home + "/Downloads"
+        let rule = AutoCleanRule(preset: .oldDownloads, folders: [folder], enabled: true, confirmedAt: now,
+                                 action: .deletePermanently, deleteConfirmedFolders: [folder])
+        let plan = planner().plan(for: rule)
+        XCTAssertEqual(plan.candidates.count, 2)
+        let trash = TestTrasher(folder: home + "/.TestTrash")
+        var calls = 0
+        var switched = rule
+        switched.action = .trash
+        switched.deleteConfirmedFolders = []
+        let entry = AutoCleanRunner(planner: planner(), trasher: trash, history: nil, log: nil)
+            .run(plan, trigger: .schedule, currentRule: {
+                calls += 1
+                // After the first item, the person switches the rule to the Trash.
+                return calls == 1 ? rule : switched
+            })
+        XCTAssertEqual(entry.trashed.count, 1)
+        XCTAssertEqual(entry.deletedCount, 1)
+        XCTAssertEqual(entry.skipped.count, 1)
+        XCTAssertTrue(trash.moved.isEmpty)
+    }
+
+    func testDeleteSettingsRoundTripAndOldLogsReadAsTrash() throws {
+        let folder = home + "/Developer"
+        let rule = AutoCleanRule(preset: .buildArtifacts, folders: [folder], confirmedAt: now,
+                                 action: .deletePermanently, deleteConfirmedFolders: [folder])
+        let decoded = try JSONDecoder().decode(AutoCleanRule.self, from: JSONEncoder().encode(rule))
+        XCTAssertEqual(decoded, rule)
+        // An unknown action is read as the Trash.
+        let unknown = #"{"preset":"buildArtifacts","folders":["\#(folder)"],"action":"shred","deleteConfirmedFolders":["\#(folder)"]}"#
+        let read = try JSONDecoder().decode(AutoCleanRule.self, from: Data(unknown.utf8))
+        XCTAssertEqual(read.action, .trash)
+        XCTAssertEqual(read.deleteConfirmedFolders, [])
+        // An entry written before deleting existed is a Trash entry.
+        let old = try JSONDecoder().decode(AutoCleanTrashed.self, from: Data(#"{"path":"/x","bytes":5,"trashedTo":"/t"}"#.utf8))
+        XCTAssertFalse(old.deletedPermanently)
+        XCTAssertEqual(old.trashedTo, "/t")
+        XCTAssertNil(AutoCleanTrashed(path: "/x", bytes: 5, trashedTo: "/t", deletedPermanently: true).trashedTo)
+    }
+
     // MARK: Schedule
 
     func testScheduleDueDates() {
@@ -530,5 +678,16 @@ final class AutoCleanTests: XCTestCase {
         XCTAssertThrowsError(try AutoCleanCommand.options(["--dry-run"]))
         XCTAssertThrowsError(try AutoCleanCommand.options(["--dry-run", "x", "--days", "0"]))
         XCTAssertThrowsError(try AutoCleanCommand.options(["--dry-run", "x", "--preset", "nope"]))
+        XCTAssertThrowsError(try AutoCleanCommand.options(["--dry-run", "x", "--action", "shred"]))
+
+        let deleting = try AutoCleanCommand.options(["--dry-run", home + "/Developer", "--action", "delete"])
+        XCTAssertEqual(deleting.action, .deletePermanently)
+        lines = []
+        command = AutoCleanCommand(options: deleting, planner: planner())
+        command.write = { lines.append($0) }
+        XCTAssertEqual(command.run(), 0)
+        XCTAssertTrue(lines.contains { $0.contains("delete") && $0.contains("node_modules") }, "\(lines)")
+        XCTAssertTrue(lines.contains { $0.contains("deleted permanently") }, "\(lines)")
+        XCTAssertTrue(fm.fileExists(atPath: home + "/Developer/web/node_modules"))
     }
 }

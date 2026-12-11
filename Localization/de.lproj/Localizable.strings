@@ -1543,3 +1543,32 @@
 "The rule changed since this run started." = "Die Regel wurde geändert, seit dieser Lauf begonnen hat.";
 "RoomyDisk is scanning this folder. Run the rule again when the scan is done." = "RoomyDisk durchsucht gerade diesen Ordner. Führe die Regel erneut aus, wenn die Suche fertig ist.";
 "Later runs also move what becomes old in these folders after today, by the same rules." = "Spätere Läufe bewegen auch, was in diesen Ordnern nach heute alt wird, nach denselben Regeln.";
+
+/* Auto Clean: deleting permanently */
+"%@: deleted %lld %@ permanently and moved %lld to the Trash." = "%@: %lld %@ endgültig gelöscht und %lld in den Papierkorb gelegt.";
+"%@: deleted %lld %@ permanently. They are not in the Trash." = "%@: %lld %@ endgültig gelöscht. Sie sind nicht im Papierkorb.";
+"%lld %@, %@ today" = "%lld %@, heute %@";
+"%lld %@, %@, would be cleaned: %lld deleted permanently, the rest to the Trash." = "%lld %@, %@, würden bereinigt: %lld endgültig gelöscht, der Rest in den Papierkorb.";
+"%lld cleaned (%lld deleted permanently) · %lld left alone" = "%lld bereinigt (%lld endgültig gelöscht) · %lld übersprungen";
+"%lld deleted permanently, %lld moved to the Trash" = "%lld endgültig gelöscht, %lld in den Papierkorb gelegt";
+"Change Folders…" = "Ordner ändern …";
+"Clean %lld %@ (%@)? Some are deleted permanently." = "%lld %@ (%@) bereinigen? Einige werden endgültig gelöscht.";
+"Cleaned items" = "Bereinigte Objekte";
+"Delete Permanently in %lld %@" = "In %lld %@ endgültig löschen";
+"Delete permanently" = "Endgültig löschen";
+"Delete permanently instead of moving to the Trash?" = "Endgültig löschen statt in den Papierkorb legen?";
+"Deleted permanently" = "Endgültig gelöscht";
+"Deleted permanently in %@. Anything found elsewhere still goes to the Trash." = "Endgültig gelöscht in %@. Alles andere kommt weiter in den Papierkorb.";
+"Deleted permanently, not in the Trash" = "Endgültig gelöscht, nicht im Papierkorb";
+"Each item is checked again first. Items in the folders you confirmed for it are deleted permanently and cannot be put back; the rest go to the Trash." = "Jedes Objekt wird vorher erneut geprüft. Objekte in den dafür bestätigten Ordnern werden endgültig gelöscht und können nicht zurückgelegt werden; der Rest kommt in den Papierkorb.";
+"Later runs delete what becomes old in the ticked folders after today, by the same rules. Changing the rule's folders or what it cleans asks again." = "Spätere Durchläufe löschen, was in den markierten Ordnern ab heute alt wird, nach denselben Regeln. Wenn sich die Ordner oder der Inhalt der Regel ändern, wird erneut gefragt.";
+"Put Back in the Trash restores anything a run moved." = "„Zurücklegen“ im Papierkorb stellt alles wieder her, was ein Durchlauf verschoben hat.";
+"Show in the Trash" = "Im Papierkorb zeigen";
+"Shows the preview first, then cleans its items after you confirm." = "Zeigt zuerst die Vorschau und bereinigt die Objekte nach deiner Bestätigung.";
+"Shows the preview first, then moves its items to the Trash after you confirm." = "Zeigt zuerst die Vorschau und legt die Objekte nach deiner Bestätigung in den Papierkorb.";
+"These are your own files, not build output that can be made again." = "Das sind deine eigenen Dateien, keine Build-Ausgabe, die sich neu erzeugen lässt.";
+"This cannot be undone. Items deleted this way are not in the Trash and Put Back cannot restore them. Tick only the folders whose items you never need back." = "Dies kann nicht rückgängig gemacht werden. So gelöschte Objekte sind nicht im Papierkorb und „Zurücklegen“ kann sie nicht wiederherstellen. Markiere nur Ordner, deren Inhalt du nie zurückbrauchst.";
+"“%@” is not an action. Use trash or delete." = "„%@“ ist keine Aktion. Verwende trash oder delete.";
+"From now on, %@ RoomyDisk cleans what this rule finds by itself: items in %@ are deleted permanently and cannot be put back, the rest go to the Trash. Here is what it would clean today:" = "Ab jetzt bereinigt RoomyDisk %@ selbst, was diese Regel findet: Objekte in %@ werden endgültig gelöscht und können nicht zurückgelegt werden, der Rest kommt in den Papierkorb. Das würde heute bereinigt:";
+"This folder is inside another folder of the rule, or holds one. Use one of them." = "Dieser Ordner liegt in einem anderen Ordner der Regel oder enthält einen. Verwende einen davon.";
+"The change could not be saved, so the rule is as it was: %@" = "Die Änderung konnte nicht gesichert werden, die Regel bleibt wie sie war: %@";

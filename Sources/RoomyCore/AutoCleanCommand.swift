@@ -9,6 +9,8 @@ public struct AutoCleanCommand {
         public var preset: AutoCleanPreset = .buildArtifacts
         public var days: Int?
         public var depth: Int = AutoCleanRule.defaultMaxDepth
+        /// The action to show. The command never acts either way.
+        public var action: AutoCleanAction = .trash
     }
 
     public enum ParseError: Error, LocalizedError, Equatable {
@@ -16,6 +18,7 @@ public struct AutoCleanCommand {
         case missingFolder
         case missingValue(String)
         case unknownPreset(String)
+        case unknownAction(String)
         case invalidNumber(String)
         case unexpected(String)
 
@@ -29,6 +32,8 @@ public struct AutoCleanCommand {
                 return String(format: String(localized: "%@ needs a value."), option)
             case .unknownPreset(let name):
                 return String(format: String(localized: "“%@” is not a preset. Use build, xcode, downloads or files."), name)
+            case .unknownAction(let name):
+                return String(format: String(localized: "“%@” is not an action. Use trash or delete."), name)
             case .invalidNumber(let text):
                 return String(format: String(localized: "“%@” is not a number of days."), text)
             case .unexpected(let argument):
@@ -38,7 +43,7 @@ public struct AutoCleanCommand {
     }
 
     public static let usage = "usage: roomy-scan autoclean --dry-run <folder> [--preset build|xcode|downloads|files] "
-        + "[--days N] [--depth N]"
+        + "[--days N] [--depth N] [--action trash|delete]"
 
     public var options: Options
     public var planner: AutoCleanPlanner
@@ -56,6 +61,7 @@ public struct AutoCleanCommand {
         var preset = AutoCleanPreset.buildArtifacts
         var days: Int?
         var depth = AutoCleanRule.defaultMaxDepth
+        var action = AutoCleanAction.trash
         var index = 0
         func value(_ option: String) throws -> String {
             index += 1
@@ -77,6 +83,13 @@ public struct AutoCleanCommand {
                 preset = named
             case "--days": days = try number(argument)
             case "--depth": depth = try number(argument)
+            case "--action":
+                let name = try value(argument)
+                switch name {
+                case "trash": action = .trash
+                case "delete": action = .deletePermanently
+                default: throw ParseError.unknownAction(name)
+                }
             default:
                 guard !argument.hasPrefix("-"), folder == nil else { throw ParseError.unexpected(argument) }
                 folder = argument
@@ -87,7 +100,7 @@ public struct AutoCleanCommand {
         guard let folder else { throw ParseError.missingFolder }
         let full = (folder as NSString).expandingTildeInPath
         let absolute = full.hasPrefix("/") ? full : FileManager.default.currentDirectoryPath + "/" + full
-        return Options(folder: DiskScanner.standardize(absolute), preset: preset, days: days, depth: depth)
+        return Options(folder: DiskScanner.standardize(absolute), preset: preset, days: days, depth: depth, action: action)
     }
 
     /// Prints the plan. Returns the exit status: 0, or 1 when the folder cannot be cleaned.
@@ -99,16 +112,21 @@ public struct AutoCleanCommand {
             return 1
         }
         let plan = planner.plan(for: rule)
-        write("\(rule.preset.label) in \(options.folder), not changed for \(rule.olderThanDays) days (dry run, nothing moves):")
+        let deleting = options.action == .deletePermanently
+        let verb = deleting ? "delete" : "trash "
+        write("\(rule.preset.label) in \(options.folder), not changed for \(rule.olderThanDays) days, action: "
+              + (deleting ? "delete permanently (in the app, only in folders you confirm for it)" : "move to the Trash")
+              + " (dry run, nothing moves):")
         for candidate in plan.candidates {
             let kind = candidate.outputKind.map { " [\($0.folderName)]" } ?? ""
             let size = ByteFormat.string(candidate.bytes)
-            write(String(repeating: " ", count: max(0, 10 - size.count)) + size + "  " + candidate.path + kind)
+            write(String(repeating: " ", count: max(0, 10 - size.count)) + size + "  " + verb + "  " + candidate.path + kind)
         }
         for skip in plan.skipped {
             write("  skipped  \(skip.path): \(skip.reason)")
         }
-        write("\(plan.candidates.count) item(s), \(ByteFormat.string(plan.totalBytes)) would go to the Trash.")
+        write("\(plan.candidates.count) item(s), \(ByteFormat.string(plan.totalBytes)) "
+              + (deleting ? "would be deleted permanently and could not be put back." : "would go to the Trash."))
         return 0
     }
 }

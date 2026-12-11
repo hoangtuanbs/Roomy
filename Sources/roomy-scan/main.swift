@@ -13,7 +13,7 @@ import AppKit
 //                  [--keep-days N] [--delete-original] [--apply]
 //                                     lists what would be moved to the Trash to keep the folder within SIZE;
 //                                     --apply moves it, otherwise nothing is moved
-// roomy-scan autoclean --dry-run <folder> [--preset build|xcode|downloads|files] [--days N] [--depth N]
+// roomy-scan autoclean --dry-run <folder> [--preset build|xcode|downloads|files] [--days N] [--depth N] [--action trash|delete]
 //                                     lists what an Auto Clean rule would move to the Trash (build output in
 //                                     projects untouched for N days, by default); it never moves anything
 

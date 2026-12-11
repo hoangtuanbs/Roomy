@@ -1543,3 +1543,32 @@
 "The rule changed since this run started." = "この実行の開始後にルールが変更されました。";
 "RoomyDisk is scanning this folder. Run the rule again when the scan is done." = "RoomyDisk がこのフォルダをスキャン中です。スキャンが終わったらルールをもう一度実行してください。";
 "Later runs also move what becomes old in these folders after today, by the same rules." = "今後の実行では、今日以降にこれらのフォルダで古くなったものも同じルールで移動します。";
+
+/* Auto Clean: deleting permanently */
+"%@: deleted %lld %@ permanently and moved %lld to the Trash." = "%@: %lld 個の%@を完全に削除し、%lld 個をゴミ箱に入れました。";
+"%@: deleted %lld %@ permanently. They are not in the Trash." = "%@: %lld 個の%@を完全に削除しました。ゴミ箱にはありません。";
+"%lld %@, %@ today" = "%lld 個の%@、今日 %@";
+"%lld %@, %@, would be cleaned: %lld deleted permanently, the rest to the Trash." = "%lld 個の%@、%@ をクリーンアップします: %lld 個を完全に削除、残りはゴミ箱へ。";
+"%lld cleaned (%lld deleted permanently) · %lld left alone" = "%lld 個クリーンアップ(%lld 個は完全に削除)・%lld 個はそのまま";
+"%lld deleted permanently, %lld moved to the Trash" = "%lld 個を完全に削除、%lld 個をゴミ箱に移動";
+"Change Folders…" = "フォルダを変更…";
+"Clean %lld %@ (%@)? Some are deleted permanently." = "%lld 個の%@(%@)をクリーンアップしますか?一部は完全に削除されます。";
+"Cleaned items" = "クリーンアップした項目";
+"Delete Permanently in %lld %@" = "%lld 個の%@で完全に削除";
+"Delete permanently" = "完全に削除";
+"Delete permanently instead of moving to the Trash?" = "ゴミ箱に入れずに完全に削除しますか?";
+"Deleted permanently" = "完全に削除済み";
+"Deleted permanently in %@. Anything found elsewhere still goes to the Trash." = "%@ では完全に削除します。それ以外で見つかったものはゴミ箱に入ります。";
+"Deleted permanently, not in the Trash" = "完全に削除済み、ゴミ箱にはありません";
+"Each item is checked again first. Items in the folders you confirmed for it are deleted permanently and cannot be put back; the rest go to the Trash." = "各項目は事前にもう一度確認されます。確認したフォルダ内の項目は完全に削除され、元に戻せません。それ以外はゴミ箱に入ります。";
+"Later runs delete what becomes old in the ticked folders after today, by the same rules. Changing the rule's folders or what it cleans asks again." = "今後の実行では、チェックしたフォルダで今日以降に古くなったものを同じルールで削除します。ルールのフォルダや対象を変更すると、もう一度確認します。";
+"Put Back in the Trash restores anything a run moved." = "ゴミ箱の「戻す」で、実行が移動したものを元に戻せます。";
+"Show in the Trash" = "ゴミ箱で表示";
+"Shows the preview first, then cleans its items after you confirm." = "まずプレビューを表示し、確認後に項目をクリーンアップします。";
+"Shows the preview first, then moves its items to the Trash after you confirm." = "まずプレビューを表示し、確認後に項目をゴミ箱に入れます。";
+"These are your own files, not build output that can be made again." = "これは再生成できるビルド出力ではなく、あなた自身のファイルです。";
+"This cannot be undone. Items deleted this way are not in the Trash and Put Back cannot restore them. Tick only the folders whose items you never need back." = "この操作は取り消せません。この方法で削除した項目はゴミ箱になく、「戻す」で復元できません。中身が二度と必要ないフォルダだけにチェックを入れてください。";
+"“%@” is not an action. Use trash or delete." = "「%@」はアクションではありません。trash または delete を使用してください。";
+"From now on, %@ RoomyDisk cleans what this rule finds by itself: items in %@ are deleted permanently and cannot be put back, the rest go to the Trash. Here is what it would clean today:" = "今後、%@ RoomyDisk はこのルールで見つかったものを自動でクリーンアップします:%@ 内の項目は完全に削除され元に戻せません。それ以外はゴミ箱に入ります。今日クリーンアップされるものは次のとおりです:";
+"This folder is inside another folder of the rule, or holds one. Use one of them." = "このフォルダはルールの別のフォルダの中にあるか、別のフォルダを含んでいます。どちらか一方を使ってください。";
+"The change could not be saved, so the rule is as it was: %@" = "変更を保存できなかったため、ルールは元のままです: %@";

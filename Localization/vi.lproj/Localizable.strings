@@ -1543,3 +1543,32 @@
 "The rule changed since this run started." = "Quy tắc đã thay đổi kể từ khi lần chạy này bắt đầu.";
 "RoomyDisk is scanning this folder. Run the rule again when the scan is done." = "RoomyDisk đang quét thư mục này. Hãy chạy lại quy tắc khi quét xong.";
 "Later runs also move what becomes old in these folders after today, by the same rules." = "Những lần chạy sau cũng sẽ chuyển những gì trở nên cũ trong các thư mục này sau hôm nay, theo cùng quy tắc.";
+
+/* Auto Clean: deleting permanently */
+"%@: deleted %lld %@ permanently and moved %lld to the Trash." = "%@: đã xoá vĩnh viễn %lld %@ và chuyển %lld vào Thùng rác.";
+"%@: deleted %lld %@ permanently. They are not in the Trash." = "%@: đã xoá vĩnh viễn %lld %@. Chúng không có trong Thùng rác.";
+"%lld %@, %@ today" = "%lld %@, %@ hôm nay";
+"%lld %@, %@, would be cleaned: %lld deleted permanently, the rest to the Trash." = "%lld %@, %@, sẽ được dọn: %lld xoá vĩnh viễn, phần còn lại vào Thùng rác.";
+"%lld cleaned (%lld deleted permanently) · %lld left alone" = "%lld đã dọn (%lld xoá vĩnh viễn) · %lld được giữ lại";
+"%lld deleted permanently, %lld moved to the Trash" = "%lld đã xoá vĩnh viễn, %lld đã chuyển vào Thùng rác";
+"Change Folders…" = "Đổi thư mục…";
+"Clean %lld %@ (%@)? Some are deleted permanently." = "Dọn %lld %@ (%@)? Một số sẽ bị xoá vĩnh viễn.";
+"Cleaned items" = "Mục được dọn";
+"Delete Permanently in %lld %@" = "Xoá vĩnh viễn trong %lld %@";
+"Delete permanently" = "Xoá vĩnh viễn";
+"Delete permanently instead of moving to the Trash?" = "Xoá vĩnh viễn thay vì chuyển vào Thùng rác?";
+"Deleted permanently" = "Đã xoá vĩnh viễn";
+"Deleted permanently in %@. Anything found elsewhere still goes to the Trash." = "Xoá vĩnh viễn trong %@. Những gì tìm thấy ở nơi khác vẫn vào Thùng rác.";
+"Deleted permanently, not in the Trash" = "Đã xoá vĩnh viễn, không có trong Thùng rác";
+"Each item is checked again first. Items in the folders you confirmed for it are deleted permanently and cannot be put back; the rest go to the Trash." = "Mỗi mục được kiểm tra lại trước. Các mục trong những thư mục bạn đã xác nhận sẽ bị xoá vĩnh viễn và không thể khôi phục; phần còn lại vào Thùng rác.";
+"Later runs delete what becomes old in the ticked folders after today, by the same rules. Changing the rule's folders or what it cleans asks again." = "Các lần chạy sau sẽ xoá những gì trở nên cũ trong các thư mục đã đánh dấu kể từ hôm nay, theo cùng quy tắc. Đổi thư mục hoặc nội dung dọn của quy tắc sẽ hỏi lại.";
+"Put Back in the Trash restores anything a run moved." = "Đặt lại trong Thùng rác khôi phục mọi thứ một lần chạy đã chuyển đi.";
+"Show in the Trash" = "Hiện trong Thùng rác";
+"Shows the preview first, then cleans its items after you confirm." = "Hiện bản xem trước trước, rồi dọn các mục sau khi bạn xác nhận.";
+"Shows the preview first, then moves its items to the Trash after you confirm." = "Hiện bản xem trước trước, rồi chuyển các mục vào Thùng rác sau khi bạn xác nhận.";
+"These are your own files, not build output that can be made again." = "Đây là tệp của chính bạn, không phải sản phẩm build có thể tạo lại.";
+"This cannot be undone. Items deleted this way are not in the Trash and Put Back cannot restore them. Tick only the folders whose items you never need back." = "Không thể hoàn tác. Các mục bị xoá theo cách này không có trong Thùng rác và Đặt lại không thể khôi phục. Chỉ đánh dấu những thư mục mà bạn không bao giờ cần lấy lại.";
+"“%@” is not an action. Use trash or delete." = "“%@” không phải là hành động. Dùng trash hoặc delete.";
+"From now on, %@ RoomyDisk cleans what this rule finds by itself: items in %@ are deleted permanently and cannot be put back, the rest go to the Trash. Here is what it would clean today:" = "Từ giờ, %@ RoomyDisk tự dọn những gì quy tắc này tìm thấy: các mục trong %@ bị xoá vĩnh viễn và không thể khôi phục, phần còn lại vào Thùng rác. Đây là những gì nó sẽ dọn hôm nay:";
+"This folder is inside another folder of the rule, or holds one. Use one of them." = "Thư mục này nằm trong một thư mục khác của quy tắc, hoặc chứa một thư mục như vậy. Hãy dùng một trong hai.";
+"The change could not be saved, so the rule is as it was: %@" = "Không thể lưu thay đổi, nên quy tắc vẫn như cũ: %@";

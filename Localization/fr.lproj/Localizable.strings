@@ -1543,3 +1543,32 @@
 "The rule changed since this run started." = "La règle a changé depuis le début de cette exécution.";
 "RoomyDisk is scanning this folder. Run the rule again when the scan is done." = "RoomyDisk analyse ce dossier. Relancez la règle une fois l’analyse terminée.";
 "Later runs also move what becomes old in these folders after today, by the same rules." = "Les exécutions suivantes déplaceront aussi ce qui deviendra ancien dans ces dossiers après aujourd’hui, selon les mêmes règles.";
+
+/* Auto Clean: deleting permanently */
+"%@: deleted %lld %@ permanently and moved %lld to the Trash." = "%@ : %lld %@ supprimé(s) définitivement et %lld placé(s) dans la corbeille.";
+"%@: deleted %lld %@ permanently. They are not in the Trash." = "%@ : %lld %@ supprimé(s) définitivement. Ils ne sont pas dans la corbeille.";
+"%lld %@, %@ today" = "%lld %@, %@ aujourd’hui";
+"%lld %@, %@, would be cleaned: %lld deleted permanently, the rest to the Trash." = "%lld %@, %@, seraient nettoyés : %lld supprimés définitivement, le reste dans la corbeille.";
+"%lld cleaned (%lld deleted permanently) · %lld left alone" = "%lld nettoyés (%lld supprimés définitivement) · %lld laissés";
+"%lld deleted permanently, %lld moved to the Trash" = "%lld supprimés définitivement, %lld placés dans la corbeille";
+"Change Folders…" = "Changer les dossiers…";
+"Clean %lld %@ (%@)? Some are deleted permanently." = "Nettoyer %lld %@ (%@) ? Certains seront supprimés définitivement.";
+"Cleaned items" = "Éléments nettoyés";
+"Delete Permanently in %lld %@" = "Supprimer définitivement dans %lld %@";
+"Delete permanently" = "Supprimer définitivement";
+"Delete permanently instead of moving to the Trash?" = "Supprimer définitivement au lieu de placer dans la corbeille ?";
+"Deleted permanently" = "Supprimé définitivement";
+"Deleted permanently in %@. Anything found elsewhere still goes to the Trash." = "Supprimé définitivement dans %@. Ce qui est trouvé ailleurs va toujours dans la corbeille.";
+"Deleted permanently, not in the Trash" = "Supprimé définitivement, pas dans la corbeille";
+"Each item is checked again first. Items in the folders you confirmed for it are deleted permanently and cannot be put back; the rest go to the Trash." = "Chaque élément est d’abord revérifié. Les éléments des dossiers que vous avez confirmés sont supprimés définitivement et ne peuvent pas être remis en place ; le reste va dans la corbeille.";
+"Later runs delete what becomes old in the ticked folders after today, by the same rules. Changing the rule's folders or what it cleans asks again." = "Les prochaines exécutions supprimeront ce qui devient ancien dans les dossiers cochés à partir d’aujourd’hui, selon les mêmes règles. Modifier les dossiers de la règle ou ce qu’elle nettoie redemande une confirmation.";
+"Put Back in the Trash restores anything a run moved." = "« Remettre » dans la corbeille restaure tout ce qu’une exécution a déplacé.";
+"Show in the Trash" = "Afficher dans la corbeille";
+"Shows the preview first, then cleans its items after you confirm." = "Affiche d’abord l’aperçu, puis nettoie ses éléments après votre confirmation.";
+"Shows the preview first, then moves its items to the Trash after you confirm." = "Affiche d’abord l’aperçu, puis place ses éléments dans la corbeille après votre confirmation.";
+"These are your own files, not build output that can be made again." = "Ce sont vos propres fichiers, pas des résultats de compilation que l’on peut recréer.";
+"This cannot be undone. Items deleted this way are not in the Trash and Put Back cannot restore them. Tick only the folders whose items you never need back." = "Cette action est irréversible. Les éléments supprimés ainsi ne sont pas dans la corbeille et « Remettre » ne peut pas les restaurer. Ne cochez que les dossiers dont vous n’aurez jamais besoin du contenu.";
+"“%@” is not an action. Use trash or delete." = "« %@ » n’est pas une action. Utilisez trash ou delete.";
+"From now on, %@ RoomyDisk cleans what this rule finds by itself: items in %@ are deleted permanently and cannot be put back, the rest go to the Trash. Here is what it would clean today:" = "Désormais, %@ RoomyDisk nettoie seul ce que cette règle trouve : les éléments de %@ sont supprimés définitivement et ne peuvent pas être remis en place, le reste va dans la corbeille. Voici ce qu’il nettoierait aujourd’hui :";
+"This folder is inside another folder of the rule, or holds one. Use one of them." = "Ce dossier se trouve dans un autre dossier de la règle, ou en contient un. Utilisez l’un des deux.";
+"The change could not be saved, so the rule is as it was: %@" = "La modification n’a pas pu être enregistrée, la règle reste inchangée : %@";

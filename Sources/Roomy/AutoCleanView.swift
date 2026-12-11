@@ -100,19 +100,37 @@ struct AutoCleanView: View {
             Text(auto.refusal ?? "")
         }
         .alert(runTitle, isPresented: Binding(get: { auto.confirmingRun != nil }, set: { if !$0 { auto.confirmingRun = nil } })) {
-            Button(String(localized: "Move to Trash"), role: .destructive) {
+            Button(runDeletes ? String(localized: "Clean") : String(localized: "Move to Trash"), role: .destructive) {
                 if let id = auto.confirmingRun { auto.runNow(id) }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(String(localized: "Each item is checked again first. Everything goes to the Trash, where Put Back restores it."))
+            Text(runDeletes
+                 ? String(localized: "Each item is checked again first. Items in the folders you confirmed for it are deleted permanently and cannot be put back; the rest go to the Trash.")
+                 : String(localized: "Each item is checked again first. Everything goes to the Trash, where Put Back restores it."))
         }
+        .sheet(isPresented: Binding(get: { auto.confirmingDelete != nil }, set: { if !$0 { auto.cancelDelete() } })) {
+            if let id = auto.confirmingDelete, let rule = auto.rule(id) {
+                DeleteConfirmSheet(rule: rule).environment(model)
+            }
+        }
+    }
+
+    /// True when the rule waiting for Run Now deletes some of its items permanently.
+    private var runDeletes: Bool {
+        let auto = model.autoClean
+        guard let id = auto.confirmingRun, let rule = auto.rule(id), let plan = auto.previews[id] else { return false }
+        return plan.candidates.contains { rule.deletesPermanently($0.path, inRoot: $0.root) }
     }
 
     private var runTitle: String {
         let auto = model.autoClean
         guard let id = auto.confirmingRun, let plan = auto.previews[id] else { return "" }
         let count = plan.candidates.count
+        if runDeletes {
+            return String(format: String(localized: "Clean %lld %@ (%@)? Some are deleted permanently."), count,
+                          Plural.word(count, "item", "items"), ByteFormat.string(plan.totalBytes))
+        }
         return String(format: String(localized: "Move %lld %@ (%@) to the Trash?"), count, Plural.word(count, "item", "items"),
                       ByteFormat.string(plan.totalBytes))
     }
@@ -292,6 +310,7 @@ private struct AutoCleanCard: View {
             if rule.preset == .buildArtifacts {
                 KindsSection(rule: rule)
             }
+            ActionSection(rule: rule)
             StatusLine(rule: rule)
 
             if auto.confirmingEnable == rule.id {
@@ -328,7 +347,9 @@ private struct AutoCleanCard: View {
                 }
                 .buttonStyle(.bordered)
                 .disabled(busy || auto.confirmingEnable == rule.id || rule.folders.isEmpty)
-                .help("Shows the preview first, then moves its items to the Trash after you confirm.")
+                .help(rule.action == .deletePermanently
+                      ? "Shows the preview first, then cleans its items after you confirm."
+                      : "Shows the preview first, then moves its items to the Trash after you confirm.")
                 if busy {
                     ProgressView().controlSize(.small).transition(.opacity)
                 }
@@ -566,7 +587,8 @@ private struct KindsSection: View {
                         copy = AutoCleanRule(id: copy.id, preset: copy.preset, folders: copy.folders,
                                              olderThanDays: copy.olderThanDays, schedule: copy.schedule, enabled: copy.enabled,
                                              confirmedAt: copy.confirmedAt, maxDepth: copy.maxDepth,
-                                             outputKinds: copy.outputKinds, minimumBytes: copy.minimumBytes)
+                                             outputKinds: copy.outputKinds, minimumBytes: copy.minimumBytes,
+                                             action: copy.action, deleteConfirmedFolders: copy.deleteConfirmedFolders)
                         withAnimation(Motion.quick.unless(reduceMotion)) { model.autoClean.update(copy) }
                     } label: {
                         HStack(spacing: 4) {
@@ -677,9 +699,13 @@ private struct ManualRunResult: View {
                 .foregroundStyle(.green)
                 .symbolEffect(.bounce, value: entry.id)
             VStack(alignment: .leading, spacing: 2) {
-                CountUpBytes(bytes: entry.freedBytes, suffix: String(localized: " moved to the Trash"))
+                CountUpBytes(bytes: entry.freedBytes,
+                             suffix: entry.deletedCount > 0 ? String(localized: " freed") : String(localized: " moved to the Trash"))
                     .font(.headline)
-                Text(Plural.movedToTrash(entry.trashed.count))
+                Text(entry.deletedCount > 0
+                     ? String(format: String(localized: "%lld deleted permanently, %lld moved to the Trash"),
+                              entry.deletedCount, entry.trashed.count - entry.deletedCount)
+                     : Plural.movedToTrash(entry.trashed.count))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -698,14 +724,24 @@ private struct PlanList: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let plan: AutoCleanPlan
 
+    private var summary: String {
+        let count = plan.candidates.count
+        let deleting = plan.candidates.filter { plan.rule.deletesPermanently($0.path, inRoot: $0.root) }
+        if deleting.isEmpty {
+            return String(format: String(localized: "%lld %@, %@, would go to the Trash."), count,
+                          Plural.word(count, "item", "items"), ByteFormat.string(plan.totalBytes))
+        }
+        return String(format: String(localized: "%lld %@, %@, would be cleaned: %lld deleted permanently, the rest to the Trash."),
+                      count, Plural.word(count, "item", "items"), ByteFormat.string(plan.totalBytes), deleting.count)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if plan.candidates.isEmpty {
                 Label("Nothing to clean right now.", systemImage: "checkmark.seal.fill")
                     .foregroundStyle(.green)
             } else {
-                Text(String(format: String(localized: "%lld %@, %@, would go to the Trash."), plan.candidates.count,
-                            Plural.word(plan.candidates.count, "item", "items"), ByteFormat.string(plan.totalBytes)))
+                Text(summary)
                     .font(.callout.weight(.medium))
                     .contentTransition(.numericText())
                 if plan.isBelowMinimum {
@@ -717,7 +753,8 @@ private struct PlanList: View {
                 let shown = min(plan.candidates.count, Motion.listLimit)
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(0..<shown, id: \.self) { index in
-                        CandidateRow(candidate: plan.candidates[index], total: plan.totalBytes)
+                        CandidateRow(candidate: plan.candidates[index], total: plan.totalBytes,
+                                     deletes: plan.rule.deletesPermanently(plan.candidates[index].path, inRoot: plan.candidates[index].root))
                             .entrance(index: index, offset: 8, scale: 0.99)
                     }
                     if plan.candidates.count > shown {
@@ -749,6 +786,8 @@ private struct CandidateRow: View {
     @Environment(AppModel.self) private var model
     let candidate: AutoCleanCandidate
     let total: Int64
+    /// True when a run deletes this item permanently instead of moving it to the Trash.
+    var deletes = false
     @State private var hovering = false
 
     var body: some View {
@@ -760,10 +799,16 @@ private struct CandidateRow: View {
                 Text(displayPath(candidate.path))
                     .lineLimit(1)
                     .truncationMode(.middle)
-                Text(String(format: String(localized: "Last changed %@"),
-                            candidate.newest.formatted(date: .abbreviated, time: .omitted)))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    Text(String(format: String(localized: "Last changed %@"),
+                                candidate.newest.formatted(date: .abbreviated, time: .omitted)))
+                        .foregroundStyle(.secondary)
+                    if deletes {
+                        Label("Deleted permanently", systemImage: "xmark.bin.fill")
+                            .foregroundStyle(.red)
+                    }
+                }
+                .font(.caption)
             }
             Spacer(minLength: 12)
             // A small bar of the item's share of the plan.
@@ -817,8 +862,11 @@ private struct ConfirmPanel: View {
             Divider()
             Label("Turn on Auto Clean for this rule?", systemImage: "wand.and.sparkles")
                 .font(.headline)
-            Text(String(format: String(localized: "From now on, %@ RoomyDisk moves what this rule finds to the Trash by itself and tells you what moved. Here is what it would move today:"),
-                        rule.schedule.label.lowercased()))
+            Text(rule.deletesAnywhere
+                 ? String(format: String(localized: "From now on, %@ RoomyDisk cleans what this rule finds by itself: items in %@ are deleted permanently and cannot be put back, the rest go to the Trash. Here is what it would clean today:"),
+                          rule.schedule.label.lowercased(), rule.deleteConfirmedFolders.map(displayPath).joined(separator: ", "))
+                 : String(format: String(localized: "From now on, %@ RoomyDisk moves what this rule finds to the Trash by itself and tells you what moved. Here is what it would move today:"),
+                          rule.schedule.label.lowercased()))
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -850,6 +898,147 @@ private struct ConfirmPanel: View {
         }
         .padding(14)
         .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(rule.preset.tint.opacity(0.08)))
+    }
+}
+
+// MARK: Deleting permanently
+
+/// What a run does with what it takes: the Trash, or, in folders confirmed one by one, deleting permanently.
+private struct ActionSection: View {
+    @Environment(AppModel.self) private var model
+    let rule: AutoCleanRule
+
+    var body: some View {
+        let auto = model.autoClean
+        VStack(alignment: .leading, spacing: 6) {
+            SettingLabel("Cleaned items")
+            Picker("Cleaned items", selection: Binding(get: { rule.action }, set: { auto.setAction(rule.id, $0) })) {
+                Label(AutoCleanAction.trash.label, systemImage: "trash").tag(AutoCleanAction.trash)
+                Label(AutoCleanAction.deletePermanently.label, systemImage: "xmark.bin").tag(AutoCleanAction.deletePermanently)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .disabled(rule.folders.isEmpty || auto.busy.contains(rule.id))
+            if rule.action == .deletePermanently {
+                let confirmed = rule.deleteConfirmedFolders
+                Label(String(format: String(localized: "Deleted permanently in %@. Anything found elsewhere still goes to the Trash."),
+                             confirmed.map(displayPath).joined(separator: ", ")),
+                      systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Change Folders…") { auto.setAction(rule.id, .deletePermanently) }
+                    .buttonStyle(.link)
+                    .font(.caption)
+            } else {
+                Text("Put Back in the Trash restores anything a run moved.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+/// Asked before a rule deletes permanently: today's preview per folder, the words that it cannot be undone, and a
+/// tick for each folder. Only ticked folders delete; nothing changes until Delete Permanently is pressed.
+private struct DeleteConfirmSheet: View {
+    @Environment(AppModel.self) private var model
+    let rule: AutoCleanRule
+
+    var body: some View {
+        let auto = model.autoClean
+        let plan = auto.previews[rule.id].flatMap { $0.rule == rule ? $0 : nil }
+        let busy = auto.busy.contains(rule.id)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.largeTitle)
+                    .foregroundStyle(.red)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Delete permanently instead of moving to the Trash?").font(.title3.weight(.semibold))
+                    Text("This cannot be undone. Items deleted this way are not in the Trash and Put Back cannot restore them. Tick only the folders whose items you never need back.")
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if rule.preset == .oldDownloads || rule.preset == .oldFiles {
+                Label("These are your own files, not build output that can be made again.", systemImage: "person.crop.circle.badge.exclamationmark")
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(.orange)
+            }
+            Divider()
+            if let plan {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(rule.folders, id: \.self) { folder in
+                            folderRow(folder, plan: plan)
+                        }
+                    }
+                }
+                .frame(maxHeight: 320)
+            } else {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Looking…").foregroundStyle(.secondary)
+                }
+            }
+            Text("Later runs delete what becomes old in the ticked folders after today, by the same rules. Changing the rule's folders or what it cleans asks again.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { auto.cancelDelete() }
+                    .keyboardShortcut(.cancelAction)
+                Button(role: .destructive) {
+                    auto.confirmDelete()
+                } label: {
+                    Text(String(format: String(localized: "Delete Permanently in %lld %@"), auto.deleteTicks.count,
+                                Plural.word(auto.deleteTicks.count, "folder", "folders")))
+                }
+                .disabled(plan == nil || busy || auto.deleteTicks.isEmpty)
+            }
+        }
+        .padding(24)
+        .frame(width: 560)
+    }
+
+    private func folderRow(_ folder: String, plan: AutoCleanPlan) -> some View {
+        let auto = model.autoClean
+        let items = plan.candidates.filter { $0.root == folder }
+        let bytes = items.reduce(Int64(0)) { $0 + $1.bytes }
+        return VStack(alignment: .leading, spacing: 4) {
+            Toggle(isOn: Binding(get: { auto.deleteTicks.contains(folder) }, set: { on in
+                if on { auto.deleteTicks.insert(folder) } else { auto.deleteTicks.remove(folder) }
+            })) {
+                HStack {
+                    Text(displayPath(folder)).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
+                    Spacer()
+                    Text(String(format: String(localized: "%lld %@, %@ today"), items.count, Plural.word(items.count, "item", "items"),
+                                ByteFormat.string(bytes)))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .toggleStyle(.checkbox)
+            ForEach(items.prefix(5), id: \.path) { item in
+                HStack {
+                    Text(displayPath(item.path)).lineLimit(1).truncationMode(.middle)
+                    Spacer()
+                    Text(ByteFormat.string(item.bytes)).monospacedDigit()
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.leading, 22)
+            }
+            if items.count > 5 {
+                Text(String(format: String(localized: "and %lld more"), items.count - 5))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, 22)
+            }
+        }
     }
 }
 
@@ -911,7 +1100,10 @@ private struct HistoryEntryCard: View {
                             .font(.callout.weight(.semibold))
                             .monospacedDigit()
                             .foregroundStyle(entry.trashed.isEmpty ? Color.secondary : Color.green)
-                        Text(String(format: String(localized: "%lld moved · %lld left alone"), entry.trashed.count, entry.skipped.count))
+                        Text(entry.deletedCount > 0
+                             ? String(format: String(localized: "%lld cleaned (%lld deleted permanently) · %lld left alone"),
+                                      entry.trashed.count, entry.deletedCount, entry.skipped.count)
+                             : String(format: String(localized: "%lld moved · %lld left alone"), entry.trashed.count, entry.skipped.count))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -927,17 +1119,28 @@ private struct HistoryEntryCard: View {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(entry.trashed) { item in
                         HStack(spacing: 8) {
-                            Image(systemName: "trash.fill").foregroundStyle(.secondary).frame(width: 16)
-                            Text(displayPath(item.path)).lineLimit(1).truncationMode(.middle)
+                            Image(systemName: item.deletedPermanently ? "xmark.bin.fill" : "trash.fill")
+                                .foregroundStyle(item.deletedPermanently ? Color.red : Color.secondary)
+                                .frame(width: 16)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(displayPath(item.path)).lineLimit(1).truncationMode(.middle)
+                                if item.deletedPermanently {
+                                    Text("Deleted permanently, not in the Trash")
+                                        .font(.caption)
+                                        .foregroundStyle(.red)
+                                }
+                            }
                             Spacer()
                             Text(ByteFormat.string(item.bytes)).monospacedDigit().foregroundStyle(.secondary)
-                            Button {
-                                model.autoClean.revealInTrash(item)
-                            } label: {
-                                Image(systemName: "arrow.up.forward.app")
+                            if !item.deletedPermanently {
+                                Button {
+                                    model.autoClean.revealInTrash(item)
+                                } label: {
+                                    Image(systemName: "arrow.up.forward.app")
+                                }
+                                .buttonStyle(.borderless)
+                                .help("Show in the Trash")
                             }
-                            .buttonStyle(.borderless)
-                            .help("Show in the Trash")
                         }
                         .font(.callout)
                     }

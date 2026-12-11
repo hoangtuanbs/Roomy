@@ -1543,3 +1543,32 @@
 "The rule changed since this run started." = "此次运行开始后规则已更改。";
 "RoomyDisk is scanning this folder. Run the rule again when the scan is done." = "RoomyDisk 正在扫描此文件夹。扫描完成后请再次运行规则。";
 "Later runs also move what becomes old in these folders after today, by the same rules." = "以后的运行也会按相同规则移动这些文件夹中今天之后变旧的内容。";
+
+/* Auto Clean: deleting permanently */
+"%@: deleted %lld %@ permanently and moved %lld to the Trash." = "%@:已永久删除 %lld 个%@,并将 %lld 个移到废纸篓。";
+"%@: deleted %lld %@ permanently. They are not in the Trash." = "%@:已永久删除 %lld 个%@。它们不在废纸篓中。";
+"%lld %@, %@ today" = "%lld 个%@,今天 %@";
+"%lld %@, %@, would be cleaned: %lld deleted permanently, the rest to the Trash." = "%lld 个%@,%@,将被清理:%lld 个永久删除,其余移到废纸篓。";
+"%lld cleaned (%lld deleted permanently) · %lld left alone" = "已清理 %lld 个(%lld 个永久删除)· %lld 个保留";
+"%lld deleted permanently, %lld moved to the Trash" = "%lld 个已永久删除,%lld 个已移到废纸篓";
+"Change Folders…" = "更改文件夹…";
+"Clean %lld %@ (%@)? Some are deleted permanently." = "清理 %lld 个%@(%@)?部分将被永久删除。";
+"Cleaned items" = "清理的项目";
+"Delete Permanently in %lld %@" = "在 %lld 个%@中永久删除";
+"Delete permanently" = "永久删除";
+"Delete permanently instead of moving to the Trash?" = "永久删除而不是移到废纸篓?";
+"Deleted permanently" = "已永久删除";
+"Deleted permanently in %@. Anything found elsewhere still goes to the Trash." = "在 %@ 中永久删除。其他位置找到的仍会移到废纸篓。";
+"Deleted permanently, not in the Trash" = "已永久删除,不在废纸篓中";
+"Each item is checked again first. Items in the folders you confirmed for it are deleted permanently and cannot be put back; the rest go to the Trash." = "每个项目都会先再次检查。你确认过的文件夹中的项目将被永久删除且无法放回;其余移到废纸篓。";
+"Later runs delete what becomes old in the ticked folders after today, by the same rules. Changing the rule's folders or what it cleans asks again." = "之后的运行会按相同规则删除勾选文件夹中从今天起变旧的内容。更改规则的文件夹或清理内容时会再次询问。";
+"Put Back in the Trash restores anything a run moved." = "在废纸篓中使用“放回原处”可恢复运行移走的任何内容。";
+"Show in the Trash" = "在废纸篓中显示";
+"Shows the preview first, then cleans its items after you confirm." = "先显示预览,确认后再清理其中的项目。";
+"Shows the preview first, then moves its items to the Trash after you confirm." = "先显示预览,确认后再将其中的项目移到废纸篓。";
+"These are your own files, not build output that can be made again." = "这些是你自己的文件,而不是可以重新生成的构建输出。";
+"This cannot be undone. Items deleted this way are not in the Trash and Put Back cannot restore them. Tick only the folders whose items you never need back." = "此操作无法撤销。以这种方式删除的项目不在废纸篓中,“放回原处”无法恢复。只勾选你永远不需要取回其内容的文件夹。";
+"“%@” is not an action. Use trash or delete." = "“%@”不是一个操作。请使用 trash 或 delete。";
+"From now on, %@ RoomyDisk cleans what this rule finds by itself: items in %@ are deleted permanently and cannot be put back, the rest go to the Trash. Here is what it would clean today:" = "从现在起,RoomyDisk 会%@自动清理此规则找到的内容:%@ 中的项目将被永久删除且无法放回,其余移到废纸篓。以下是今天会清理的内容:";
+"This folder is inside another folder of the rule, or holds one. Use one of them." = "此文件夹位于规则的另一个文件夹中,或包含另一个文件夹。请只使用其中一个。";
+"The change could not be saved, so the rule is as it was: %@" = "无法保存更改,规则保持原样:%@";

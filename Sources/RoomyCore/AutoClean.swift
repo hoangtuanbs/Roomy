@@ -99,8 +99,25 @@ public enum AutoCleanTrigger: String, Codable, Sendable {
 
 // MARK: Rules
 
+/// What a run does with each item it takes.
+public enum AutoCleanAction: String, Codable, CaseIterable, Sendable {
+    /// Moved to the Trash, where Put Back restores it. The default.
+    case trash
+    /// Removed at once and for good, but only in the folders the user confirmed for it one by one
+    /// (`AutoCleanRule.deleteConfirmedFolders`); elsewhere the item still goes to the Trash.
+    case deletePermanently
+
+    public var label: String {
+        switch self {
+        case .trash: return String(localized: "Move to the Trash")
+        case .deletePermanently: return String(localized: "Delete permanently")
+        }
+    }
+}
+
 /// A folder (or several) that RoomyDisk cleans by itself, what it cleans there and when. Off until the user turns it
-/// on after seeing a preview (`confirmedAt`). Auto Clean only ever moves items to the Trash.
+/// on after seeing a preview (`confirmedAt`). Items go to the Trash, unless the action is to delete permanently and the
+/// item's folder is one the user confirmed for that.
 public struct AutoCleanRule: Codable, Identifiable, Equatable, Sendable {
     public var id: UUID
     public var preset: AutoCleanPreset
@@ -119,6 +136,12 @@ public struct AutoCleanRule: Codable, Identifiable, Equatable, Sendable {
     public var outputKinds: [ProjectOutputKind]
     /// The run cleans only when at least this much would be freed. 0 cleans whatever is found.
     public var minimumBytes: Int64
+    /// What a run does with what it takes. Trash unless the user chose otherwise.
+    public var action: AutoCleanAction
+    /// The rule folders the user confirmed, one by one, for deleting permanently. Items found elsewhere go to the
+    /// Trash. Cleared, and the action set back to the Trash, whenever the folders, the action or what the rule takes
+    /// changes, or the rule is turned off. Never empty while the action deletes.
+    public var deleteConfirmedFolders: [String]
 
     /// The build outputs a new rule cleans: rebuilt from the project by its own tool. Virtual environments and
     /// Composer's vendor folder are left out, since they can hold things installed by hand.
@@ -131,7 +154,7 @@ public struct AutoCleanRule: Codable, Identifiable, Equatable, Sendable {
     public init(id: UUID = UUID(), preset: AutoCleanPreset, folders: [String], olderThanDays: Int? = nil,
                 schedule: AutoCleanSchedule = .daily, enabled: Bool = false, confirmedAt: Date? = nil,
                 maxDepth: Int = AutoCleanRule.defaultMaxDepth, outputKinds: [ProjectOutputKind] = AutoCleanRule.defaultOutputKinds,
-                minimumBytes: Int64 = 0) {
+                minimumBytes: Int64 = 0, action: AutoCleanAction = .trash, deleteConfirmedFolders: [String] = []) {
         self.id = id
         self.preset = preset
         var seen = Set<String>()
@@ -143,6 +166,54 @@ public struct AutoCleanRule: Codable, Identifiable, Equatable, Sendable {
         self.maxDepth = min(12, max(1, maxDepth))
         self.outputKinds = ProjectOutputKind.allCases.filter { outputKinds.contains($0) }
         self.minimumBytes = max(0, minimumBytes)
+        self.action = action
+        // Only folders of the rule, and only while the action deletes.
+        let standardized = Set(deleteConfirmedFolders.map(DiskScanner.standardize))
+        self.deleteConfirmedFolders = action == .deletePermanently ? self.folders.filter { standardized.contains($0) } : []
+        // Deleting with no folder confirmed for it is the Trash.
+        self.action = self.deleteConfirmedFolders.isEmpty ? .trash : action
+    }
+
+    /// True when the item at `path`, found in `root`, is deleted permanently rather than moved to the Trash: the action
+    /// deletes, the user confirmed that very folder for deleting, and every other folder of the rule that holds the
+    /// item was confirmed too (so a folder left unticked inside a ticked one keeps going to the Trash). The rule need
+    /// not be on: the per-folder sheet is its own confirmation, and previews say "deleted permanently" from then on.
+    public func deletesPermanently(_ path: String, inRoot root: String) -> Bool {
+        guard action == .deletePermanently else { return false }
+        let root = DiskScanner.standardize(root), path = DiskScanner.standardize(path)
+        guard deleteConfirmedFolders.contains(root), SafetyPolicy.isSameOrInside(path, root) else { return false }
+        return folders.allSatisfy { folder in
+            !(SafetyPolicy.isSameOrInside(path, folder) || SafetyPolicy.isSameOrInside(folder, path))
+                || deleteConfirmedFolders.contains(folder)
+        }
+    }
+
+    /// True when a run would delete anything at all.
+    public var deletesAnywhere: Bool { action == .deletePermanently && !deleteConfirmedFolders.isEmpty }
+
+    /// Why `folder` cannot join a rule that already looks in `others`: one folder inside another would let the same
+    /// item be found twice, under two different confirmations.
+    public static func nestingProblem(folder: String, others: [String]) -> String? {
+        let folder = DiskScanner.standardize(folder).lowercased()
+        for other in others.map({ DiskScanner.standardize($0).lowercased() }) where other != folder {
+            if SafetyPolicy.isSameOrInside(folder, other) || SafetyPolicy.isSameOrInside(other, folder) {
+                return String(localized: "This folder is inside another folder of the rule, or holds one. Use one of them.")
+            }
+        }
+        return nil
+    }
+
+    /// The rule as edited from `old`: when the edit changes which folders are looked in, the action, or widens what is
+    /// taken, the folders confirmed for deleting are cleared, so deleting has to be confirmed again.
+    public func clearingDeleteConfirmations(from old: AutoCleanRule) -> AutoCleanRule {
+        let widened = folders != old.folders || preset != old.preset || action != old.action
+            || !Set(outputKinds).isSubset(of: Set(old.outputKinds)) || olderThanDays < old.olderThanDays
+            || maxDepth > old.maxDepth
+        guard widened, !deleteConfirmedFolders.isEmpty else { return self }
+        var copy = self
+        copy.deleteConfirmedFolders = []
+        copy.action = .trash
+        return copy
     }
 
     /// The preset's rule with its usual folders under `home`. Build artifacts start with the usual project folders that
@@ -181,6 +252,8 @@ public struct AutoCleanRule: Codable, Identifiable, Equatable, Sendable {
         var copy = self
         copy.enabled = false
         copy.confirmedAt = nil
+        copy.deleteConfirmedFolders = []
+        copy.action = .trash
         return copy
     }
 
@@ -210,6 +283,7 @@ public struct AutoCleanRule: Codable, Identifiable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, preset, folders, olderThanDays, schedule, enabled, confirmedAt, maxDepth, outputKinds, minimumBytes
+        case action, deleteConfirmedFolders
     }
 
     /// Keys an older version did not write take their defaults. A rule without a known preset fails to decode, and
@@ -228,7 +302,10 @@ public struct AutoCleanRule: Codable, Identifiable, Equatable, Sendable {
             confirmedAt: try? c.decodeIfPresent(Date.self, forKey: .confirmedAt),
             maxDepth: (try? c.decodeIfPresent(Int.self, forKey: .maxDepth)) ?? Self.defaultMaxDepth,
             outputKinds: kinds ?? Self.defaultOutputKinds,
-            minimumBytes: (try? c.decodeIfPresent(Int64.self, forKey: .minimumBytes)) ?? 0
+            minimumBytes: (try? c.decodeIfPresent(Int64.self, forKey: .minimumBytes)) ?? 0,
+            // An action this version does not know is read as the Trash, never as deleting.
+            action: (try? c.decodeIfPresent(AutoCleanAction.self, forKey: .action)) ?? .trash,
+            deleteConfirmedFolders: (try? c.decodeIfPresent([String].self, forKey: .deleteConfirmedFolders)) ?? []
         )
     }
 
@@ -244,6 +321,8 @@ public struct AutoCleanRule: Codable, Identifiable, Equatable, Sendable {
         try c.encode(maxDepth, forKey: .maxDepth)
         try c.encode(outputKinds.map(\.rawValue), forKey: .outputKinds)
         try c.encode(minimumBytes, forKey: .minimumBytes)
+        try c.encode(action, forKey: .action)
+        try c.encode(deleteConfirmedFolders, forKey: .deleteConfirmedFolders)
     }
 }
 
@@ -301,18 +380,30 @@ extension JSONDecoder {
 
 // MARK: Log
 
-/// An item a run moved to the Trash.
+/// An item a run moved to the Trash, or deleted permanently.
 public struct AutoCleanTrashed: Codable, Sendable, Equatable, Identifiable {
     public var id: String { path }
     public let path: String
     public let bytes: Int64
-    /// Where it is in the Trash, when known.
+    /// Where it is in the Trash, when known. Always nil for an item deleted permanently.
     public let trashedTo: String?
+    /// True when the item was deleted permanently: it is not in the Trash and cannot be put back.
+    public let deletedPermanently: Bool
 
-    public init(path: String, bytes: Int64, trashedTo: String?) {
+    public init(path: String, bytes: Int64, trashedTo: String?, deletedPermanently: Bool = false) {
         self.path = path
         self.bytes = bytes
-        self.trashedTo = trashedTo
+        self.trashedTo = deletedPermanently ? nil : trashedTo
+        self.deletedPermanently = deletedPermanently
+    }
+
+    private enum CodingKeys: String, CodingKey { case path, bytes, trashedTo, deletedPermanently }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(path: try c.decode(String.self, forKey: .path), bytes: try c.decode(Int64.self, forKey: .bytes),
+                  trashedTo: try? c.decodeIfPresent(String.self, forKey: .trashedTo),
+                  deletedPermanently: (try? c.decodeIfPresent(Bool.self, forKey: .deletedPermanently)) ?? false)
     }
 }
 
@@ -352,6 +443,8 @@ public struct AutoCleanLogEntry: Codable, Sendable, Equatable, Identifiable {
     }
 
     public var freedBytes: Int64 { trashed.reduce(0) { $0 + $1.bytes } }
+    /// The items deleted permanently rather than moved to the Trash.
+    public var deletedCount: Int { trashed.filter(\.deletedPermanently).count }
     /// True when the run moved or left out anything worth showing.
     public var isEmpty: Bool { trashed.isEmpty && skipped.isEmpty }
 }

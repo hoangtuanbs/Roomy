@@ -1543,3 +1543,32 @@
 "The rule changed since this run started." = "La regla cambió desde que empezó esta ejecución.";
 "RoomyDisk is scanning this folder. Run the rule again when the scan is done." = "RoomyDisk está analizando esta carpeta. Vuelve a ejecutar la regla cuando termine el análisis.";
 "Later runs also move what becomes old in these folders after today, by the same rules." = "Las próximas ejecuciones también moverán lo que se vuelva antiguo en estas carpetas a partir de hoy, con las mismas reglas.";
+
+/* Auto Clean: deleting permanently */
+"%@: deleted %lld %@ permanently and moved %lld to the Trash." = "%@: se eliminaron definitivamente %lld %@ y se movieron %lld a la Papelera.";
+"%@: deleted %lld %@ permanently. They are not in the Trash." = "%@: se eliminaron definitivamente %lld %@. No están en la Papelera.";
+"%lld %@, %@ today" = "%lld %@, %@ hoy";
+"%lld %@, %@, would be cleaned: %lld deleted permanently, the rest to the Trash." = "%lld %@, %@, se limpiarían: %lld eliminados definitivamente, el resto a la Papelera.";
+"%lld cleaned (%lld deleted permanently) · %lld left alone" = "%lld limpiados (%lld eliminados definitivamente) · %lld sin tocar";
+"%lld deleted permanently, %lld moved to the Trash" = "%lld eliminados definitivamente, %lld movidos a la Papelera";
+"Change Folders…" = "Cambiar carpetas…";
+"Clean %lld %@ (%@)? Some are deleted permanently." = "¿Limpiar %lld %@ (%@)? Algunos se eliminarán definitivamente.";
+"Cleaned items" = "Elementos limpiados";
+"Delete Permanently in %lld %@" = "Eliminar definitivamente en %lld %@";
+"Delete permanently" = "Eliminar definitivamente";
+"Delete permanently instead of moving to the Trash?" = "¿Eliminar definitivamente en lugar de mover a la Papelera?";
+"Deleted permanently" = "Eliminado definitivamente";
+"Deleted permanently in %@. Anything found elsewhere still goes to the Trash." = "Se elimina definitivamente en %@. Lo que se encuentre en otro lugar sigue yendo a la Papelera.";
+"Deleted permanently, not in the Trash" = "Eliminado definitivamente, no está en la Papelera";
+"Each item is checked again first. Items in the folders you confirmed for it are deleted permanently and cannot be put back; the rest go to the Trash." = "Cada elemento se vuelve a comprobar antes. Los elementos de las carpetas que confirmaste se eliminan definitivamente y no se pueden recuperar; el resto va a la Papelera.";
+"Later runs delete what becomes old in the ticked folders after today, by the same rules. Changing the rule's folders or what it cleans asks again." = "Las próximas ejecuciones eliminarán lo que se vuelva antiguo en las carpetas marcadas a partir de hoy, con las mismas reglas. Cambiar las carpetas de la regla o lo que limpia vuelve a preguntar.";
+"Put Back in the Trash restores anything a run moved." = "«Devolver» en la Papelera recupera todo lo que movió una ejecución.";
+"Show in the Trash" = "Mostrar en la Papelera";
+"Shows the preview first, then cleans its items after you confirm." = "Muestra primero la vista previa y limpia sus elementos cuando confirmes.";
+"Shows the preview first, then moves its items to the Trash after you confirm." = "Muestra primero la vista previa y mueve sus elementos a la Papelera cuando confirmes.";
+"These are your own files, not build output that can be made again." = "Son tus propios archivos, no resultados de compilación que se pueden volver a generar.";
+"This cannot be undone. Items deleted this way are not in the Trash and Put Back cannot restore them. Tick only the folders whose items you never need back." = "Esto no se puede deshacer. Los elementos eliminados así no están en la Papelera y «Devolver» no puede recuperarlos. Marca solo las carpetas cuyos elementos nunca necesitarás.";
+"“%@” is not an action. Use trash or delete." = "«%@» no es una acción. Usa trash o delete.";
+"From now on, %@ RoomyDisk cleans what this rule finds by itself: items in %@ are deleted permanently and cannot be put back, the rest go to the Trash. Here is what it would clean today:" = "A partir de ahora, %@ RoomyDisk limpia por sí mismo lo que encuentre esta regla: los elementos de %@ se eliminan definitivamente y no se pueden recuperar; el resto va a la Papelera. Esto es lo que limpiaría hoy:";
+"This folder is inside another folder of the rule, or holds one. Use one of them." = "Esta carpeta está dentro de otra carpeta de la regla o contiene una. Usa solo una de ellas.";
+"The change could not be saved, so the rule is as it was: %@" = "No se pudo guardar el cambio, así que la regla sigue como estaba: %@";

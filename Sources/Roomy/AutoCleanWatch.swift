@@ -4,7 +4,8 @@ import UserNotifications
 
 /// The background side of Auto Clean. At launch (after a short wait), every hour while RoomyDisk runs, and in the
 /// background check, each rule that is on, confirmed and due runs: its plan is made again, each item is checked once
-/// more right before it moves, and everything goes to the Trash only. A notice says what moved. A rule whose folder is
+/// more right before it moves, and it goes to the Trash (or is deleted permanently, only in the folders the person
+/// confirmed for that). A notice says what moved. A rule whose folder is
 /// being scanned waits for the next check.
 @MainActor
 enum AutoCleanWatch {
@@ -104,10 +105,19 @@ enum AutoCleanWatch {
     private static func postCleaned(_ entry: AutoCleanLogEntry) async {
         guard await LowSpaceNotifier.requestPermission() else { return }
         let content = UNMutableNotificationContent()
-        let count = entry.trashed.count
+        let deleted = entry.deletedCount
+        let trashed = entry.trashed.count - deleted
         content.title = String(format: String(localized: "Auto Clean freed %@"), ByteFormat.string(entry.freedBytes))
-        content.body = String(format: String(localized: "%@: moved %lld %@ to the Trash. Put Back restores them."),
-                              entry.ruleTitle, count, Plural.word(count, "item", "items"))
+        if deleted == 0 {
+            content.body = String(format: String(localized: "%@: moved %lld %@ to the Trash. Put Back restores them."),
+                                  entry.ruleTitle, trashed, Plural.word(trashed, "item", "items"))
+        } else if trashed == 0 {
+            content.body = String(format: String(localized: "%@: deleted %lld %@ permanently. They are not in the Trash."),
+                                  entry.ruleTitle, deleted, Plural.word(deleted, "item", "items"))
+        } else {
+            content.body = String(format: String(localized: "%@: deleted %lld %@ permanently and moved %lld to the Trash."),
+                                  entry.ruleTitle, deleted, Plural.word(deleted, "item", "items"), trashed)
+        }
         content.sound = .default
         try? await Notices.add(identifier: identifierPrefix + entry.id.uuidString, content: content)
     }
