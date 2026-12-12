@@ -187,7 +187,11 @@ A macOS app that shows what is using space on your disk and helps you free it up
   arrived and were last opened, so a download that keeps an old date is not taken. Each rule
   runs every day, every week, or when RoomyDisk opens; a run missed while the Mac was off happens at the next launch,
   and a rule waits while its folder is being scanned. Every rule starts off: turning it on shows a preview of what it
-  would move today and asks first. Items go to the Trash by default. A rule can be set to **Delete permanently**
+  would move today and asks first. Two more presets clean devices: **Xcode simulators** takes only simulators
+  `xcrun simctl` reports as unavailable (their runtime is gone), never one that is booted, plus CoreSimulator's caches,
+  and nothing while Xcode or Simulator is open; **Android emulators** takes an `.avd` folder in `~/.android/avd` with
+  its `.ini`, only when the `.ini` names it, no emulator process runs it (or any unnamed one), and it holds no lock
+  files, plus `~/.android/cache`. Items go to the Trash by default. A rule can be set to **Delete permanently**
   instead, but only in the folders you tick one by one in a sheet that shows today's preview per folder and says it
   cannot be undone; anything found in a folder you did not tick still goes to the Trash. Changing the rule's folders,
   turning on more kinds, lowering the days, raising the depth, or turning the rule off clears those ticks. Auto Clean
@@ -196,7 +200,7 @@ A macOS app that shows what is using space on your disk and helps you free it up
   checks each item again right before it moves. Each run is kept for 90 days (`~/Library/Application Support/RoomyDisk/auto-clean-log.json`)
   and shown under **History**, with **Show in Trash** for each item (items deleted permanently are labelled
   "Deleted permanently, not in the Trash"), and a notification says what moved or was deleted.
-  `roomy-scan autoclean --dry-run ~/Developer [--days 14] [--preset build|xcode|downloads|files] [--action trash|delete]`
+  `roomy-scan autoclean --dry-run ~/Developer [--days 14] [--preset build|xcode|downloads|files|simulators|android] [--action trash|delete]`
   lists what a rule would move or delete, and moves nothing.
 - **Space Freed** (below Disk Health in the sidebar, or ⇧⌘T, "Space Freed History…") shows what RoomyDisk has freed
   from the cleanup history it keeps (`~/Library/Application Support/Roomy/cleanup-history.jsonl`): the total, a bar for

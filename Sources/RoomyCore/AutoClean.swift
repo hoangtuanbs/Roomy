@@ -13,6 +13,12 @@ public enum AutoCleanPreset: String, Codable, CaseIterable, Sendable {
     case oldDownloads
     /// Items directly inside a folder the user picks, not used for the rule's days.
     case oldFiles
+    /// Simulators Xcode can no longer use (their runtime is gone) and CoreSimulator's caches. Never a simulator Xcode
+    /// can still use, one that is running, or anything while Xcode or Simulator is open.
+    case xcodeSimulators
+    /// Android virtual devices (an `.avd` folder with its `.ini`) and the emulator's cache. Never a device that is
+    /// running or in use.
+    case androidEmulators
 
     public var label: String {
         switch self {
@@ -20,24 +26,28 @@ public enum AutoCleanPreset: String, Codable, CaseIterable, Sendable {
         case .xcodeDerivedData: return String(localized: "Xcode build data")
         case .oldDownloads: return String(localized: "Old downloads")
         case .oldFiles: return String(localized: "Old files in a folder")
+        case .xcodeSimulators: return String(localized: "Xcode simulators")
+        case .androidEmulators: return String(localized: "Android emulators")
         }
     }
 
     /// The days a new rule of this preset starts with.
     public var defaultDays: Int {
         switch self {
-        case .buildArtifacts, .xcodeDerivedData: return 14
+        case .buildArtifacts, .xcodeDerivedData, .xcodeSimulators, .androidEmulators: return 14
         case .oldDownloads, .oldFiles: return 30
         }
     }
 
-    /// The command line name: `build`, `xcode`, `downloads` or `files`.
+    /// The command line name: `build`, `xcode`, `downloads`, `files`, `simulators` or `android`.
     public var commandName: String {
         switch self {
         case .buildArtifacts: return "build"
         case .xcodeDerivedData: return "xcode"
         case .oldDownloads: return "downloads"
         case .oldFiles: return "files"
+        case .xcodeSimulators: return "simulators"
+        case .androidEmulators: return "android"
         }
     }
 
@@ -229,8 +239,26 @@ public struct AutoCleanRule: Codable, Identifiable, Equatable, Sendable {
         case .xcodeDerivedData: folders = [xcodeDerivedDataPath(home: home)]
         case .oldDownloads: folders = [home + "/Downloads"]
         case .oldFiles: folders = []
+        case .xcodeSimulators, .androidEmulators:
+            // The usual folders that exist; the first one even when it does not, so the rule says what it looks for.
+            let usual = fixedFolders(preset, home: home)
+            let existing = usual.filter { DirectoryReader.entry(atPath: $0)?.kind == .directory }
+            folders = existing.isEmpty ? Array(usual.prefix(1)) : existing
         }
         return AutoCleanRule(preset: preset, folders: folders)
+    }
+
+    /// The only folders a simulator or emulator rule may look in. Empty for the other presets.
+    public static func fixedFolders(_ preset: AutoCleanPreset, home: String) -> [String] {
+        let home = DiskScanner.standardize(home)
+        switch preset {
+        case .xcodeSimulators:
+            return [home + "/Library/Developer/CoreSimulator/Devices", home + "/Library/Developer/CoreSimulator/Caches"]
+        case .androidEmulators:
+            return [home + "/.android/avd", home + "/.android/cache"]
+        default:
+            return []
+        }
     }
 
     public static func xcodeDerivedDataPath(home: String) -> String {
@@ -243,7 +271,8 @@ public struct AutoCleanRule: Codable, Identifiable, Equatable, Sendable {
     /// A name for lists and notices, such as "Build artifacts · Developer, Projects".
     public var title: String {
         let names = folders.map { ($0 as NSString).lastPathComponent }
-        if names.isEmpty || preset == .xcodeDerivedData || preset == .oldDownloads { return preset.label }
+        if names.isEmpty || preset == .xcodeDerivedData || preset == .oldDownloads || preset == .xcodeSimulators
+            || preset == .androidEmulators { return preset.label }
         return preset.label + " · " + names.joined(separator: ", ")
     }
 
@@ -262,6 +291,19 @@ public struct AutoCleanRule: Codable, Identifiable, Equatable, Sendable {
     /// only the Xcode preset may look inside Library, at DerivedData itself.
     public static func validate(folder rawFolder: String, preset: AutoCleanPreset, policy: SafetyPolicy) -> String? {
         let folder = DiskScanner.standardize(rawFolder)
+        let fixed = fixedFolders(preset, home: policy.homePath) + fixedFolders(preset, home: policy.resolvedHomePath)
+        if !fixed.isEmpty {
+            // Simulators and emulators: exactly their own folders, as real folders (not links to somewhere else).
+            let spelled = folder.lowercased()
+            guard fixed.contains(where: { $0.lowercased() == spelled }) else {
+                return preset == .xcodeSimulators
+                    ? String(localized: "This is not Xcode's simulator folder.")
+                    : String(localized: "This is not the Android emulator folder.")
+            }
+            guard let entry = DirectoryReader.entry(atPath: folder) else { return String(localized: "This folder does not exist.") }
+            guard entry.kind == .directory else { return String(localized: "This is a link or a file, not a folder.") }
+            return nil
+        }
         if let reason = FolderLimitRule.validate(folder: folder, policy: policy) { return reason }
         let library = (policy.homePath + "/Library").lowercased()
         let realLibrary = (policy.resolvedHomePath + "/Library").lowercased()

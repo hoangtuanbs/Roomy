@@ -135,6 +135,12 @@ public struct XcodeSimulatorSpace: Sendable {
         return .ready(devices.sorted { $0.bytes != $1.bytes ? $0.bytes > $1.bytes : $0.name < $1.name })
     }
 
+    /// Removes one simulator with `xcrun simctl delete <udid>`, which also tells CoreSimulator it is gone.
+    public func delete(udid: String) -> ToolActionOutcome {
+        guard UUID(uuidString: udid) != nil else { return .failed }
+        return perform(["simctl", "delete", udid], timeout: 120)
+    }
+
     /// Removes every unavailable simulator with `xcrun simctl delete unavailable`.
     public func deleteUnavailable() -> ToolActionOutcome {
         perform(["simctl", "delete", "unavailable"], timeout: 600)

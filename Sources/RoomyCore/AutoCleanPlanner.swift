@@ -18,9 +18,12 @@ public struct AutoCleanCandidate: Sendable, Equatable, Identifiable {
     public let projectPath: String?
     /// The rule folder it was found in.
     public let root: String
+    /// Files that go with the item, such as an Android virtual device's .ini beside its .avd folder.
+    public let companions: [String]
 
     public init(path: String, bytes: Int64, newest: Date, isDirectory: Bool, outputKind: ProjectOutputKind? = nil,
-                projectPath: String? = nil, root: String) {
+                projectPath: String? = nil, root: String, companions: [String] = []) {
+        self.companions = companions
         self.path = path
         self.bytes = bytes
         self.newest = newest
@@ -138,9 +141,31 @@ public struct AutoCleanPlanner: Sendable {
     /// The Git asked whether a folder is committed. Nil when none is installed; tests set their own.
     var git: String? = GitTracking.installedGit
 
+    /// Asks which simulators are unused or running. Tests set their own.
+    var simulatorStatus: @Sendable () -> SimulatorStatus?
+    /// The command lines of the running processes. Tests set their own.
+    var processes: @Sendable () -> [String]?
+    /// Runs `simctl delete` for a simulator a rule deletes permanently.
+    var simulators: XcodeSimulatorSpace
+
     public init(policy: SafetyPolicy = SafetyPolicy(), now: Date = Date()) {
         self.policy = policy
         self.now = now
+        let space = XcodeSimulatorSpace(home: policy.homePath)
+        simulators = space
+        simulatorStatus = { SimulatorStatus.query(space) }
+        processes = { RunningProcesses.commands() }
+    }
+
+    /// True for the presets whose items are devices that may be running: they are checked against `simctl` and `ps`.
+    static func isDevicePreset(_ preset: AutoCleanPreset) -> Bool {
+        preset == .xcodeSimulators || preset == .androidEmulators
+    }
+
+    /// What runs now, for a device preset; empty otherwise.
+    func snapshot(for rule: AutoCleanRule) -> DeviceSnapshot {
+        guard Self.isDevicePreset(rule.preset) else { return DeviceSnapshot() }
+        return DeviceSnapshot(simulators: rule.preset == .xcodeSimulators ? simulatorStatus() : nil, processes: processes())
     }
 
     func cutoff(_ rule: AutoCleanRule) -> Date {
@@ -151,6 +176,7 @@ public struct AutoCleanPlanner: Sendable {
         var candidates: [AutoCleanCandidate] = []
         var skipped: [AutoCleanSkip] = []
         var seen = Set<String>()
+        let devices = snapshot(for: rule)
         for folder in rule.folders {
             if Task.isCancelled { break }
             if let reason = AutoCleanRule.validate(folder: folder, preset: rule.preset, policy: policy) {
@@ -158,7 +184,7 @@ public struct AutoCleanPlanner: Sendable {
                 continue
             }
             for found in items(in: folder, rule: rule) where seen.insert(found.path).inserted {
-                switch evaluate(found, root: folder, rule: rule) {
+                switch evaluate(found, root: folder, rule: rule, snapshot: devices) {
                 case .candidate(let candidate): candidates.append(candidate)
                 case .skip(let reason): skipped.append(AutoCleanSkip(path: found.path, reason: reason))
                 case .ignore: break
@@ -194,6 +220,14 @@ public struct AutoCleanPlanner: Sendable {
                 .filter { $0.kind == .directory && !$0.name.hasPrefix(".") }
                 .sorted { $0.name < $1.name }
                 .map { Found(path: DiskScanner.join(folder, $0.name), outputKind: nil, projectPath: nil) }
+        case .xcodeSimulators, .androidEmulators:
+            // An Android device is its .avd folder; its .ini goes with it. Elsewhere, what is directly inside.
+            let devicesOnly = rule.preset == .androidEmulators && (folder as NSString).lastPathComponent == "avd"
+            return (DirectoryReader.list(path: folder) ?? [])
+                .filter { !$0.name.hasPrefix(".") && !Self.ignoredNames.contains($0.name) }
+                .filter { !devicesOnly || ($0.kind == .directory && $0.name.hasSuffix(".avd")) }
+                .sorted { $0.name < $1.name }
+                .map { Found(path: DiskScanner.join(folder, $0.name), outputKind: nil, projectPath: nil) }
         case .oldDownloads, .oldFiles:
             return (DirectoryReader.list(path: folder) ?? [])
                 .filter { !$0.name.hasPrefix(".") && !Self.ignoredNames.contains($0.name) }
@@ -214,7 +248,7 @@ public struct AutoCleanPlanner: Sendable {
     }
 
     /// Whether one item may go: it is checked the same way when planned and again right before it moves.
-    func evaluate(_ found: Found, root: String, rule: AutoCleanRule) -> Verdict {
+    func evaluate(_ found: Found, root: String, rule: AutoCleanRule, snapshot given: DeviceSnapshot? = nil) -> Verdict {
         let path = found.path
         guard let entry = DirectoryReader.entry(atPath: path) else {
             return .skip(String(localized: "The item is no longer there."))
@@ -241,10 +275,23 @@ public struct AutoCleanPlanner: Sendable {
         case .blocked(let reason):
             return .skip(reason)
         case .caution(let reason):
-            // DerivedData is in Library, which is caution; only its own folders are allowed, and only for that preset.
-            guard rule.preset == .xcodeDerivedData else { return .skip(reason) }
+            // DerivedData and the simulators are in Library, which is caution; only their own folders are allowed, and
+            // only for their presets.
+            guard rule.preset == .xcodeDerivedData || Self.isDevicePreset(rule.preset) else { return .skip(reason) }
         case .allowed:
             break
+        }
+        // A simulator or emulator: never one that runs or is in use, and only simulators Xcode can no longer use.
+        var companions: [String] = []
+        if Self.isDevicePreset(rule.preset) {
+            let devices = given ?? snapshot(for: rule)
+            let verdict = rule.preset == .xcodeSimulators
+                ? DeviceGuard.simulatorVerdict(path: path, root: root, snapshot: devices)
+                : DeviceGuard.emulatorVerdict(path: path, root: root, snapshot: devices)
+            if let verdict { return verdict }
+            if rule.preset == .androidEmulators, let ini = DeviceGuard.iniPath(forAVD: path, root: root) {
+                companions = [ini]
+            }
         }
         let isBuildOutput = found.outputKind != nil
         if let projectPath = found.projectPath, let kind = found.outputKind {
@@ -271,7 +318,7 @@ public struct AutoCleanPlanner: Sendable {
         }
         // Folders inside are judged too: a folder holding a library or a Git repository is never taken whole. Inside
         // build output and DerivedData only what is blocked counts (packages carry their own .git folders).
-        let strict = !isBuildOutput && rule.preset != .xcodeDerivedData
+        let strict = !isBuildOutput && rule.preset != .xcodeDerivedData && !Self.isDevicePreset(rule.preset)
         guard var probe = ContentProbe.walk(path, cap: entryCap, policy: policy, strict: strict) else {
             return .skip(String(localized: "The item is no longer there."))
         }
@@ -287,10 +334,18 @@ public struct AutoCleanPlanner: Sendable {
             probe.newest = max(probe.newest, Self.arrivalOrUse(path))
         }
         if probe.newest > cutoff(rule) { return .ignore(String(localized: "The item was used since it was planned.")) }
+        // Right before a move (no snapshot given), the walk above can take a while: ask again what runs now.
+        if given == nil, Self.isDevicePreset(rule.preset) {
+            let devices = snapshot(for: rule)
+            let verdict = rule.preset == .xcodeSimulators
+                ? DeviceGuard.simulatorVerdict(path: path, root: root, snapshot: devices)
+                : DeviceGuard.emulatorVerdict(path: path, root: root, snapshot: devices)
+            if let verdict { return verdict }
+        }
         guard probe.bytes > 0 else { return .ignore(String(localized: "The item is empty now.")) }
         return .candidate(AutoCleanCandidate(path: path, bytes: probe.bytes, newest: probe.newest,
                                              isDirectory: entry.kind == .directory, outputKind: found.outputKind,
-                                             projectPath: found.projectPath, root: root))
+                                             projectPath: found.projectPath, root: root, companions: companions))
     }
 
     /// Output kinds that are sometimes committed to a repository. When Git cannot be asked, these are left alone.
@@ -403,13 +458,30 @@ public struct AutoCleanRunner: Sendable {
                 let deleting = plan.rule.deletesPermanently(candidate.path, inRoot: candidate.root)
                 do {
                     let destination: String?
-                    if deleting {
+                    if deleting && plan.rule.preset == .xcodeSimulators
+                        && (candidate.root as NSString).lastPathComponent == "Devices" {
+                        // A simulator is deleted by simctl, so CoreSimulator forgets it too.
+                        guard planner.simulators.delete(udid: (candidate.path as NSString).lastPathComponent) == .succeeded else {
+                            throw CleanupError.blocked(String(localized: "Xcode's simulator tool could not delete this simulator."))
+                        }
+                        destination = nil
+                    } else if deleting {
                         // removeItem removes a link inside as the link, never what it points to; the item itself was
                         // just checked not to be a link, to hold no cloud-only files and no other disk.
                         try FileManager.default.removeItem(atPath: candidate.path)
                         destination = nil
                     } else {
                         destination = try trasher.moveToTrash(path: candidate.path)
+                    }
+                    // Files that go with it (an emulator's .ini), only as plain files beside it in the rule's folder.
+                    for companion in candidate.companions {
+                        guard let entry = DirectoryReader.entry(atPath: companion), entry.kind == .file,
+                              (companion as NSString).deletingLastPathComponent == candidate.root else { continue }
+                        do {
+                            if deleting { try FileManager.default.removeItem(atPath: companion) } else { _ = try trasher.moveToTrash(path: companion) }
+                        } catch {
+                            skipped.append(AutoCleanSkip(path: companion, reason: error.localizedDescription))
+                        }
                     }
                     let moved = AutoCleanTrashed(path: candidate.path, bytes: candidate.bytes, trashedTo: destination,
                                                  deletedPermanently: deleting)

@@ -10,6 +10,8 @@ extension AutoCleanPreset {
         case .xcodeDerivedData: return "swift"
         case .oldDownloads: return "arrow.down.circle.fill"
         case .oldFiles: return "folder.fill"
+        case .xcodeSimulators: return "iphone"
+        case .androidEmulators: return "smartphone"
         }
     }
 
@@ -19,6 +21,8 @@ extension AutoCleanPreset {
         case .xcodeDerivedData: return Color(red: 0.20, green: 0.55, blue: 0.95)
         case .oldDownloads: return Color(red: 0.25, green: 0.72, blue: 0.55)
         case .oldFiles: return FileCategory.folder.color
+        case .xcodeSimulators: return Color(red: 0.45, green: 0.45, blue: 0.95)
+        case .androidEmulators: return Color(red: 0.24, green: 0.66, blue: 0.36)
         }
     }
 
@@ -33,6 +37,10 @@ extension AutoCleanPreset {
             return String(localized: "Files and folders in Downloads you haven't used for a while.")
         case .oldFiles:
             return String(localized: "Files and folders directly inside a folder you pick, that haven't changed for a while.")
+        case .xcodeSimulators:
+            return String(localized: "Simulators Xcode can no longer use, because their iOS version was removed, and simulator caches. Never one that is running, or while Xcode or Simulator is open.")
+        case .androidEmulators:
+            return String(localized: "Android virtual devices you haven't started for a while, with their settings file, and the emulator's cache. Never one that is running.")
         }
     }
 }
