@@ -47,6 +47,14 @@ jobs:
       - name: Check the bundle
         run: |
           codesign --verify --deep --strict build/RoomyDisk.app
+          # One download for every Mac: the app and Sparkle must hold both Apple silicon and Intel code.
+          for bin in build/RoomyDisk.app/Contents/MacOS/RoomyDisk build/RoomyDisk.app/Contents/Frameworks/Sparkle.framework/Sparkle; do
+            archs=$(lipo -archs "$bin")
+            echo "$bin: $archs"
+            for arch in arm64 x86_64; do
+              [[ " $archs " == *" $arch "* ]] || { echo "::error::$bin has no $arch code ($archs)"; exit 1; }
+            done
+          done
           plutil -lint build/RoomyDisk.app/Contents/Info.plist
           test -f build/RoomyDisk.app/Contents/Resources/AppIcon.icns
           agent=build/RoomyDisk.app/Contents/Library/LaunchAgents/io.github.hoangtuanbs.Roomy.background.plist
@@ -77,6 +85,25 @@ jobs:
             exit 1
           fi
           echo "RoomyDisk is still running after 20 seconds"
+          kill "$pid"
+
+      - name: Launch the Intel build and check it stays up
+        # The runner is an Apple silicon Mac, so the Intel (x86_64) half runs under Rosetta, as it would for anyone
+        # who opens the app with "Open using Rosetta". Skipped, with a warning, where Rosetta is not installed.
+        run: |
+          if ! arch -x86_64 /usr/bin/true 2>/dev/null; then
+            echo "::warning::Rosetta is not installed on this runner, so the Intel build was not launched"
+            exit 0
+          fi
+          arch -x86_64 build/RoomyDisk.app/Contents/MacOS/RoomyDisk > "$RUNNER_TEMP/launch-intel.log" 2>&1 &
+          pid=$!
+          sleep 20
+          if ! kill -0 "$pid" 2>/dev/null; then
+            echo "::error::The Intel build quit or crashed within 20 seconds of launch"
+            cat "$RUNNER_TEMP/launch-intel.log"
+            exit 1
+          fi
+          echo "The Intel build is still running after 20 seconds: $(ps -o arch= -p "$pid" 2>/dev/null || true)"
           kill "$pid"
 
       - name: Run the app flow tests

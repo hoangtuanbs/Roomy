@@ -236,6 +236,7 @@ macOS 14 or later, and Swift 5.10 or later (Xcode or the Command Line Tools).
 ```sh
 ./scripts/build-app.sh            # builds build/RoomyDisk.app and build/RoomyDisk.zip
 ./scripts/build-app.sh --install  # also copies it to /Applications
+ARCHS=arm64 ./scripts/build-app.sh  # Apple silicon only, faster (the default is universal: arm64 and x86_64)
 open build/RoomyDisk.app
 ```
 

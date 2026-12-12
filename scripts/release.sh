@@ -124,7 +124,7 @@ if [[ "$PUBLISH" == "--publish" ]]; then
     cat > build/notes.md <<NOTES
 Download **RoomyDisk-$VERSION.zip**, unzip it and move **RoomyDisk.app** to Applications.
 This version is signed and notarized by Apple. Installed copies update themselves.
-Requires macOS 14 or later.
+Runs on Apple silicon and Intel Macs with macOS 14 or later.
 NOTES
     gh release create "$TAG" "$ZIP" "$ZIP.sha256" build/appcast.xml \
         --repo "$REPO" \

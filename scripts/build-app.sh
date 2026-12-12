@@ -2,11 +2,19 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 APP="build/RoomyDisk.app"
-swift build -c release --product Roomy
-BIN_DIR="$(swift build -c release --show-bin-path)"
+# A universal app: Apple silicon (arm64) and Intel (x86_64), each built on its own and joined with lipo. An Apple
+# silicon Mac builds the Intel half too, no Intel Mac needed. ARCHS=arm64 ./scripts/build-app.sh builds one, faster.
+ARCHS="${ARCHS:-arm64 x86_64}"
+BINARIES=()
+for arch in $ARCHS; do
+    swift build -c release --product Roomy --arch "$arch"
+    BINARIES+=("$(swift build -c release --arch "$arch" --show-bin-path)/Roomy")
+done
+# The first architecture's build folder gives Sparkle (a universal framework) and the Shortcuts metadata inputs.
+BIN_DIR="$(dirname "${BINARIES[0]}")"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
-cp "$BIN_DIR/Roomy" "$APP/Contents/MacOS/RoomyDisk"
+lipo -create "${BINARIES[@]}" -output "$APP/Contents/MacOS/RoomyDisk"
 # Sparkle (automatic updates) ships inside the app; ditto keeps the framework's symlinks.
 ditto "$BIN_DIR/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
 if ! otool -l "$APP/Contents/MacOS/RoomyDisk" | grep -q "@executable_path/../Frameworks"; then
@@ -90,7 +98,7 @@ codesign --verify --deep --strict "$APP"
 touch "$APP"
 rm -f build/RoomyDisk.zip
 ditto -c -k --keepParent "$APP" build/RoomyDisk.zip
-echo "Built $APP and build/RoomyDisk.zip"
+echo "Built $APP ($(lipo -archs "$APP/Contents/MacOS/RoomyDisk")) and build/RoomyDisk.zip"
 if [[ "${1:-}" == "--install" ]]; then
     rm -rf /Applications/RoomyDisk.app
     cp -R "$APP" /Applications/RoomyDisk.app

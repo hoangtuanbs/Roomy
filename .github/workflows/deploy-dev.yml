@@ -64,6 +64,9 @@ jobs:
           ditto -x -k build/RoomyDisk.zip "$RUNNER_TEMP/check"
           codesign --verify --deep --strict "$RUNNER_TEMP/check/RoomyDisk.app"
           plutil -lint "$RUNNER_TEMP/check/RoomyDisk.app/Contents/Info.plist"
+          archs=$(lipo -archs "$RUNNER_TEMP/check/RoomyDisk.app/Contents/MacOS/RoomyDisk")
+          echo "Architectures: $archs"
+          [[ " $archs " == *" arm64 "* && " $archs " == *" x86_64 "* ]] || { echo "::error::The app is not universal ($archs)"; exit 1; }
 
       - name: Publish the dev pre-release
         env:
