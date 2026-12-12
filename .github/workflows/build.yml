@@ -238,18 +238,23 @@ jobs:
             echo "=== END $name.jpg"
           done
 
+      # The organization shares 500 MB of artifact storage across all its repositories (free plan). Artifacts are kept
+      # 3 days, and a full quota only warns: the screenshots are also in the log above, and dev builds are published
+      # as releases.
       - name: Upload the screenshots
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: RoomyDisk-screenshots-${{ github.run_number }}
           path: ${{ runner.temp }}/screenshots
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 3
 
       - name: Upload the app
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: RoomyDisk-build-${{ github.run_number }}
           path: build/RoomyDisk.zip
-          retention-days: 14
+          retention-days: 3
