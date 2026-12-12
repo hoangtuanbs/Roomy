@@ -103,7 +103,7 @@ jobs:
             cat "$RUNNER_TEMP/launch-intel.log"
             exit 1
           fi
-          echo "The Intel build is still running after 20 seconds: $(ps -o arch= -p "$pid" 2>/dev/null || true)"
+          echo "The Intel build is still running after 20 seconds"
           kill "$pid"
 
       - name: Run the app flow tests

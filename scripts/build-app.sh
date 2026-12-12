@@ -3,8 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 APP="build/RoomyDisk.app"
 # A universal app: Apple silicon (arm64) and Intel (x86_64), each built on its own and joined with lipo. An Apple
-# silicon Mac builds the Intel half too, no Intel Mac needed. ARCHS=arm64 ./scripts/build-app.sh builds one, faster.
-ARCHS="${ARCHS:-arm64 x86_64}"
+# silicon Mac builds the Intel half too, no Intel Mac needed. ROOMY_ARCHS=arm64 ./scripts/build-app.sh builds one, faster.
+ARCHS="${ROOMY_ARCHS:-arm64 x86_64}"
 BINARIES=()
 for arch in $ARCHS; do
     swift build -c release --product Roomy --arch "$arch"
