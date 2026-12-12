@@ -1573,3 +1573,7 @@
 "This folder is inside another folder of the rule, or holds one. Use one of them." = "このフォルダはルールの別のフォルダの中にあるか、別のフォルダを含んでいます。どちらか一方を使ってください。";
 "The change could not be saved, so the rule is as it was: %@" = "変更を保存できなかったため、ルールは元のままです: %@";
 "Items go to the Trash, except in folders you confirmed for deleting permanently. Rules run while RoomyDisk is open and in the background check." = "項目はゴミ箱に入ります。ただし、完全に削除することを確認したフォルダは除きます。ルールは RoomyDisk が開いているときとバックグラウンドチェックで実行されます。";
+"This item was deleted, not moved to the Trash. Put Back cannot restore it." = "この項目はゴミ箱に入れずに削除されました。「戻す」で復元できません。";
+"Auto Clean is already running its rules. Run this rule again when that is done." = "Auto Clean はすでにルールを実行中です。終わったらもう一度このルールを実行してください。";
+"The Auto Clean rules file could not be read. A copy of it is kept next to it when you next change a rule." = "Auto Clean のルールファイルを読み込めませんでした。次にルールを変更するときに、そのコピーが隣に保存されます。";
+"The item is empty now." = "この項目は現在空です。";

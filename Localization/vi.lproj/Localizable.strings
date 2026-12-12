@@ -1573,3 +1573,7 @@
 "This folder is inside another folder of the rule, or holds one. Use one of them." = "Thư mục này nằm trong một thư mục khác của quy tắc, hoặc chứa một thư mục như vậy. Hãy dùng một trong hai.";
 "The change could not be saved, so the rule is as it was: %@" = "Không thể lưu thay đổi, nên quy tắc vẫn như cũ: %@";
 "Items go to the Trash, except in folders you confirmed for deleting permanently. Rules run while RoomyDisk is open and in the background check." = "Các mục được chuyển vào Thùng rác, trừ trong những thư mục bạn đã xác nhận để xoá vĩnh viễn. Các quy tắc chạy khi RoomyDisk đang mở và trong lần kiểm tra nền.";
+"This item was deleted, not moved to the Trash. Put Back cannot restore it." = "Mục này đã bị xoá, không được chuyển vào Thùng rác. Đặt lại không thể khôi phục nó.";
+"Auto Clean is already running its rules. Run this rule again when that is done." = "Auto Clean đang chạy các quy tắc. Hãy chạy lại quy tắc này khi xong.";
+"The Auto Clean rules file could not be read. A copy of it is kept next to it when you next change a rule." = "Không đọc được tệp quy tắc Auto Clean. Một bản sao sẽ được giữ cạnh nó khi bạn thay đổi quy tắc lần tới.";
+"The item is empty now." = "Mục này hiện đang trống.";

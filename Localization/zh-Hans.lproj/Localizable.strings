@@ -1573,3 +1573,7 @@
 "This folder is inside another folder of the rule, or holds one. Use one of them." = "此文件夹位于规则的另一个文件夹中,或包含另一个文件夹。请只使用其中一个。";
 "The change could not be saved, so the rule is as it was: %@" = "无法保存更改,规则保持原样:%@";
 "Items go to the Trash, except in folders you confirmed for deleting permanently. Rules run while RoomyDisk is open and in the background check." = "项目会移到废纸篓,但你确认为永久删除的文件夹除外。规则会在 RoomyDisk 打开时以及后台检查中运行。";
+"This item was deleted, not moved to the Trash. Put Back cannot restore it." = "此项目已被删除,而不是移到废纸篓。“放回原处”无法恢复它。";
+"Auto Clean is already running its rules. Run this rule again when that is done." = "Auto Clean 正在运行其规则。完成后请再次运行此规则。";
+"The Auto Clean rules file could not be read. A copy of it is kept next to it when you next change a rule." = "无法读取 Auto Clean 规则文件。下次更改规则时,会在其旁边保留一份副本。";
+"The item is empty now." = "该项目现在是空的。";

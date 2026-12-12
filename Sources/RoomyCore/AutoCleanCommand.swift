@@ -111,22 +111,32 @@ public struct AutoCleanCommand {
             write("roomy-scan: \(reason)")
             return 1
         }
-        let plan = planner.plan(for: rule)
+        // Planned with the action, as the app would: a rule that deletes skips more (such as folders Git cannot vouch for).
         let deleting = options.action == .deletePermanently
-        let verb = deleting ? "delete" : "trash "
+        let shown = AutoCleanRule(preset: rule.preset, folders: rule.folders, olderThanDays: rule.olderThanDays,
+                                  maxDepth: rule.maxDepth, action: options.action,
+                                  deleteConfirmedFolders: deleting ? rule.folders : [])
+        let plan = planner.plan(for: shown)
         write("\(rule.preset.label) in \(options.folder), not changed for \(rule.olderThanDays) days, action: "
               + (deleting ? "delete permanently (in the app, only in folders you confirm for it)" : "move to the Trash")
               + " (dry run, nothing moves):")
+        // The verb of each item comes from the app's own rule logic, as if this folder were ticked for deleting.
+        var deletedCount = 0
         for candidate in plan.candidates {
             let kind = candidate.outputKind.map { " [\($0.folderName)]" } ?? ""
             let size = ByteFormat.string(candidate.bytes)
-            write(String(repeating: " ", count: max(0, 10 - size.count)) + size + "  " + verb + "  " + candidate.path + kind)
+            let itemDeletes = shown.deletesPermanently(candidate.path, inRoot: candidate.root)
+            if itemDeletes { deletedCount += 1 }
+            write(String(repeating: " ", count: max(0, 10 - size.count)) + size + "  " + (itemDeletes ? "delete" : "trash ")
+                  + "  " + candidate.path + kind)
         }
         for skip in plan.skipped {
             write("  skipped  \(skip.path): \(skip.reason)")
         }
-        write("\(plan.candidates.count) item(s), \(ByteFormat.string(plan.totalBytes)) "
-              + (deleting ? "would be deleted permanently and could not be put back." : "would go to the Trash."))
+        write("\(plan.candidates.count) item(s), \(ByteFormat.string(plan.totalBytes)): "
+              + (deletedCount > 0
+                 ? "\(deletedCount) would be deleted permanently and could not be put back, the rest would go to the Trash."
+                 : "would go to the Trash."))
         return 0
     }
 }

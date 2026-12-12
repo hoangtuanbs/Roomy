@@ -2,6 +2,8 @@ import Foundation
 
 /// Asks Git whether it tracks files inside a folder, so committed folders are never taken for build output.
 enum GitTracking {
+    private final class DataBox: @unchecked Sendable { var data = Data() }
+
     enum Answer: Equatable {
         /// The folder is in no Git repository, or Git tracks nothing inside it.
         case untracked
@@ -13,7 +15,8 @@ enum GitTracking {
 
     /// The answer for `folder`. Git is only run when a `.git` is found in the folder or above it (up to `home`), and
     /// only a Git that is really installed is run, never the stub that asks to install the developer tools.
-    static func tracksFiles(inside folder: String, home: String, git: String? = installedGit) -> Answer {
+    static func tracksFiles(inside folder: String, home: String, git: String? = installedGit,
+                            timeout: TimeInterval = 20) -> Answer {
         guard repositoryRoot(of: folder, home: home) != nil else { return .untracked }
         guard let git else { return .unknown }
         let process = Process()
@@ -21,12 +24,32 @@ enum GitTracking {
         process.arguments = ["-C", folder, "ls-files", "-z", "--", "."]
         let out = Pipe()
         process.standardOutput = out
-        process.standardError = Pipe()
+        // Not read: a pipe nobody reads would stop Git once its warnings fill it.
+        process.standardError = FileHandle.nullDevice
+        let finished = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in finished.signal() }
         do { try process.run() } catch { return .unknown }
-        let data = out.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
+        // Read on another thread, so a Git that never ends is stopped after `timeout` instead of blocking the run.
+        let box = DataBox()
+        let reader = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .utility).async {
+            box.data = out.fileHandleForReading.readDataToEndOfFile()
+            reader.signal()
+        }
+        guard finished.wait(timeout: .now() + timeout) == .success else {
+            process.terminate()
+            // A child of Git may keep the pipe open: closing our end frees the reader.
+            try? out.fileHandleForReading.close()
+            _ = reader.wait(timeout: .now() + 2)
+            return .unknown
+        }
+        // Git ended, but something may still hold its output open: without all of it, there is no answer.
+        guard reader.wait(timeout: .now() + 5) == .success else {
+            try? out.fileHandleForReading.close()
+            return .unknown
+        }
         guard process.terminationStatus == 0 else { return .unknown }
-        return data.isEmpty ? .untracked : .tracked
+        return box.data.isEmpty ? .untracked : .tracked
     }
 
     /// The nearest folder at or above `folder` (not above `home`) that has a `.git` folder or file.

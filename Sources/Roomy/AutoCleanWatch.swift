@@ -73,7 +73,6 @@ enum AutoCleanWatch {
             print("roomy: auto clean waits: another RoomyDisk is running its rules")
             return []
         }
-        defer { log.unlock(lock) }
         var runs: [AutoCleanLogEntry] = []
         for planned in rules where planned.schedule.isDue(lastRun: lastRuns[planned.id], now: now, atLaunch: atLaunch) {
             let busy = busyFolders()
@@ -93,10 +92,12 @@ enum AutoCleanWatch {
             }.value
             guard let entry else { continue }
             runs.append(entry)
-            if !entry.trashed.isEmpty {
-                await postCleaned(entry)
-                onRun?(entry)
-            }
+        }
+        // Released before the notices: asking for permission to notify can wait on the person, and Run Now must not.
+        log.unlock(lock)
+        for entry in runs where !entry.trashed.isEmpty {
+            await postCleaned(entry)
+            onRun?(entry)
         }
         return runs
     }

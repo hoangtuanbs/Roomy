@@ -307,7 +307,12 @@ private struct HistoryItemRow: View {
                 .font(.callout)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
-            if history.isInTrash(item) {
+            if item.deletedPermanently {
+                Text("Deleted permanently")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .help("This item was deleted, not moved to the Trash. Put Back cannot restore it.")
+            } else if history.isInTrash(item) {
                 Button("Show in Trash") { history.showInTrash(item) }
                     .controlSize(.small)
             } else {

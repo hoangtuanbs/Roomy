@@ -1573,3 +1573,7 @@
 "This folder is inside another folder of the rule, or holds one. Use one of them." = "Ce dossier se trouve dans un autre dossier de la règle, ou en contient un. Utilisez l’un des deux.";
 "The change could not be saved, so the rule is as it was: %@" = "La modification n’a pas pu être enregistrée, la règle reste inchangée : %@";
 "Items go to the Trash, except in folders you confirmed for deleting permanently. Rules run while RoomyDisk is open and in the background check." = "Les éléments vont dans la corbeille, sauf dans les dossiers que vous avez confirmés pour la suppression définitive. Les règles s’exécutent quand RoomyDisk est ouvert et lors de la vérification en arrière-plan.";
+"This item was deleted, not moved to the Trash. Put Back cannot restore it." = "Cet élément a été supprimé, pas placé dans la corbeille. « Remettre » ne peut pas le restaurer.";
+"Auto Clean is already running its rules. Run this rule again when that is done." = "Auto Clean exécute déjà ses règles. Relancez cette règle quand ce sera terminé.";
+"The Auto Clean rules file could not be read. A copy of it is kept next to it when you next change a rule." = "Le fichier des règles d’Auto Clean n’a pas pu être lu. Une copie sera conservée à côté la prochaine fois que vous modifierez une règle.";
+"The item is empty now." = "L’élément est maintenant vide.";

@@ -17,8 +17,13 @@ final class AutoCleanModel {
     private(set) var entries: [AutoCleanLogEntry] = []
     /// The latest preview of each rule, by id.
     private(set) var previews: [UUID: AutoCleanPlan] = [:]
-    /// The rules being previewed or run.
-    private(set) var busy: Set<UUID> = []
+    /// The rules being previewed.
+    private(set) var previewingNow: Set<UUID> = []
+    /// The rules being run by Run Now. Kept apart from previews, so a preview that ends during a run (after a
+    /// setting changed) does not mark the rule idle while its run still goes.
+    private(set) var running: Set<UUID> = []
+    /// The rules being previewed or run: their buttons and settings wait.
+    var busy: Set<UUID> { previewingNow.union(running) }
     /// The rule whose preview is open in its card.
     var previewing: UUID?
     /// The rule waiting for the person to confirm turning it on, after its preview.
@@ -46,6 +51,9 @@ final class AutoCleanModel {
         self.store = store
         self.log = log
         rules = store.load()
+        if store.isDamaged {
+            refusal = String(localized: "The Auto Clean rules file could not be read. A copy of it is kept next to it when you next change a rule.")
+        }
         reloadLog()
     }
 
@@ -154,7 +162,7 @@ final class AutoCleanModel {
     func remove(_ id: UUID) {
         rules.removeAll { $0.id == id }
         previews[id] = nil
-        busy.remove(id)
+        previewingNow.remove(id)
         generation[id] = nil
         if previewing == id { previewing = nil }
         if confirmingEnable == id { confirmingEnable = nil }
@@ -168,7 +176,9 @@ final class AutoCleanModel {
     @discardableResult
     private func save() -> Bool {
         do {
-            try store.save(rules)
+            if let backup = try store.save(rules) {
+                print("roomy: auto clean: the rules file could not be read; kept a copy at \(backup)")
+            }
             return true
         } catch {
             rules = store.load()
@@ -272,7 +282,7 @@ final class AutoCleanModel {
         guard let rule = rule(id) else { return }
         let next = (generation[id] ?? 0) + 1
         generation[id] = next
-        busy.insert(id)
+        previewingNow.insert(id)
         let planner = AutoCleanPlanner(policy: policy, now: now())
         Task.detached(priority: .userInitiated) {
             let plan = planner.plan(for: rule)
@@ -283,7 +293,7 @@ final class AutoCleanModel {
     private func finishPreview(_ plan: AutoCleanPlan, generation next: Int) {
         let id = plan.rule.id
         guard generation[id] == next else { return }
-        busy.remove(id)
+        previewingNow.remove(id)
         guard rule(id) == plan.rule else { return }
         previews[id] = plan
     }
@@ -297,19 +307,31 @@ final class AutoCleanModel {
             refusal = String(localized: "RoomyDisk is scanning this folder. Run the rule again when the scan is done.")
             return
         }
-        busy.insert(id)
+        running.insert(id)
         let planner = AutoCleanPlanner(policy: policy, now: now())
         let runner = AutoCleanRunner(planner: planner, trasher: trasher, history: AppEnvironment.history, log: log)
         let store = self.store
+        let log = self.log
         Task.detached(priority: .userInitiated) {
+            // The same lock as the scheduled runs, in the app and in the background check: never two runs at once.
+            guard let lock = log.lock() else {
+                await self.refuseRun(id)
+                return
+            }
             let entry = runner.run(plan, trigger: .manual, currentRule: { store.load().first { $0.id == id } })
+            log.unlock(lock)
             try? await Task.sleep(for: .milliseconds(350))
             await self.finishRun(entry)
         }
     }
 
+    private func refuseRun(_ id: UUID) {
+        running.remove(id)
+        refusal = String(localized: "Auto Clean is already running its rules. Run this rule again when that is done.")
+    }
+
     private func finishRun(_ entry: AutoCleanLogEntry) {
-        busy.remove(entry.ruleID)
+        running.remove(entry.ruleID)
         lastManualRun = entry
         reloadLog()
         previews[entry.ruleID] = nil

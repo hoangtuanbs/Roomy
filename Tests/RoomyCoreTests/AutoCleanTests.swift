@@ -383,6 +383,162 @@ final class AutoCleanTests: XCTestCase {
         XCTAssertTrue(plan.skipped.contains { $0.path.hasSuffix("ios/Pods") })
     }
 
+    // MARK: Review fixes
+
+    /// A script standing in for Git, with `body` as its shell commands.
+    private func fakeGit(_ body: String) throws -> String {
+        let path = home + "/bin/git"
+        try fm.createDirectory(atPath: home + "/bin", withIntermediateDirectories: true)
+        try ("#!/bin/sh\n" + body + "\n").write(toFile: path, atomically: true, encoding: .utf8)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path)
+        return path
+    }
+
+    func testGitThatNeverEndsIsStoppedAndCannotAnswer() throws {
+        try file("Developer/web/package.json")
+        try fm.createDirectory(atPath: home + "/Developer/web/.git", withIntermediateDirectories: true)
+        let git = try fakeGit("sleep 30")
+        let start = Date()
+        let answer = GitTracking.tracksFiles(inside: home + "/Developer/web", home: home, git: git, timeout: 0.5)
+        XCTAssertEqual(answer, .unknown)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 5)
+    }
+
+    func testGitWarningsDoNotBlockTheAnswer() throws {
+        try file("Developer/web/package.json")
+        try fm.createDirectory(atPath: home + "/Developer/web/.git", withIntermediateDirectories: true)
+        // About 400 KB of warnings, far more than a pipe holds, then nothing tracked.
+        let git = try fakeGit("i=0; while [ $i -lt 4000 ]; do echo 'warning: a long warning line that repeats and repeats and repeats and repeats' >&2; i=$((i+1)); done; exit 0")
+        XCTAssertEqual(GitTracking.tracksFiles(inside: home + "/Developer/web", home: home, git: git, timeout: 20), .untracked)
+        let tracked = try fakeGit("printf 'node_modules/x.js\\0'")
+        XCTAssertEqual(GitTracking.tracksFiles(inside: home + "/Developer/web", home: home, git: tracked, timeout: 20), .tracked)
+    }
+
+    func testWhenGitCannotAnswerNodeModulesAndDeletingRulesAreSkipped() throws {
+        try file("Developer/web/package.json")
+        try file("Developer/web/node_modules/x.js")
+        try file("Developer/app/Package.swift")
+        try file("Developer/app/.build/debug/x.o")
+        try fm.createDirectory(atPath: home + "/Developer/web/.git", withIntermediateDirectories: true)
+        try fm.createDirectory(atPath: home + "/Developer/app/.git", withIntermediateDirectories: true)
+        try age("Developer", days: 60)
+        var planner = planner()
+        planner.git = try fakeGit("exit 128")
+        // Trash: committed node_modules is possible, so it waits; .build is never committed and may go.
+        XCTAssertEqual(names(planner.plan(for: buildRule())), ["Developer/app/.build"])
+        // Deleting permanently: nothing Git could not vouch for.
+        let folder = home + "/Developer"
+        let deleting = AutoCleanRule(preset: .buildArtifacts, folders: [folder], confirmedAt: now,
+                                     action: .deletePermanently, deleteConfirmedFolders: [folder])
+        XCTAssertEqual(names(planner.plan(for: deleting)), [])
+    }
+
+    func testAnItemEmptiedBeforeTheRunIsLoggedAsEmpty() throws {
+        try file("Downloads/old/a.bin")
+        try age("Downloads", days: 60)
+        let rule = AutoCleanRule(preset: .oldFiles, folders: [home + "/Downloads"])
+        let plan = planner().plan(for: rule)
+        XCTAssertEqual(plan.candidates.count, 1)
+        try fm.removeItem(atPath: home + "/Downloads/old/a.bin")
+        try age("Downloads", days: 60)
+        let candidate = try XCTUnwrap(plan.candidates.first)
+        XCTAssertEqual(planner().reasonToSkip(candidate, rule: rule), "The item is empty now.")
+    }
+
+    func testDeletedItemsAreMarkedInTheCleanupHistory() throws {
+        try file("Downloads/a.bin")
+        try age("Downloads", days: 60)
+        let folder = home + "/Downloads"
+        let rule = AutoCleanRule(preset: .oldDownloads, folders: [folder], enabled: true, confirmedAt: now,
+                                 action: .deletePermanently, deleteConfirmedFolders: [folder])
+        let history = CleanupHistory(fileURL: URL(fileURLWithPath: home + "/state/history.jsonl"))
+        _ = AutoCleanRunner(planner: planner(), trasher: TestTrasher(folder: home + "/.TestTrash"), history: history, log: nil)
+            .run(planner().plan(for: rule), trigger: .schedule, currentRule: { rule })
+        let result = try XCTUnwrap(history.load().first?.results.first)
+        XCTAssertTrue(result.deletedPermanently)
+        XCTAssertNil(result.trashedTo)
+        // History written before the flag reads as not deleted.
+        let old = try JSONDecoder().decode(CleanupResult.self, from: Data(#"{"path":"/x","bytes":1,"trashedTo":"/t"}"#.utf8))
+        XCTAssertFalse(old.deletedPermanently)
+        XCTAssertEqual(old.trashedTo, "/t")
+    }
+
+    func testSavingKeepsRulesThisVersionCannotRead() throws {
+        let url = URL(fileURLWithPath: home + "/state/auto-clean.json")
+        let store = AutoCleanStore(fileURL: url)
+        let known = AutoCleanRule(preset: .oldDownloads, folders: [home + "/Downloads"])
+        try store.save([known])
+        // A newer version adds a rule with a preset this one does not know.
+        var entries = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [Any])
+        entries.append(["preset": "fromTheFuture", "folders": ["/x"], "id": UUID().uuidString])
+        try JSONSerialization.data(withJSONObject: entries).write(to: url)
+
+        let loaded = store.load()
+        XCTAssertEqual(loaded.map(\.id), [known.id])
+        var changed = loaded[0]
+        changed.olderThanDays = 60
+        XCTAssertNil(try store.save([changed]))
+        let saved = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [[String: Any]])
+        XCTAssertEqual(saved.count, 2)
+        XCTAssertEqual(saved.compactMap { $0["preset"] as? String }.sorted(), ["fromTheFuture", "oldDownloads"])
+        XCTAssertEqual(store.load().first?.olderThanDays, 60)
+    }
+
+    func testSavingKeepsWhatANewerVersionAddedAndNeverBringsBackAConfirmation() throws {
+        let url = URL(fileURLWithPath: home + "/state/auto-clean.json")
+        let store = AutoCleanStore(fileURL: url)
+        let folder = home + "/Downloads"
+        let confirmed = AutoCleanRule(preset: .oldDownloads, folders: [folder], enabled: true, confirmedAt: now)
+        let other = AutoCleanRule(preset: .oldFiles, folders: [home + "/Old"])
+        try store.save([confirmed, other])
+        var entries = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [[String: Any]])
+        entries[0]["colorLabel"] = "blue"            // a key a newer version added
+        entries[1]["action"] = "archive"             // an action this version does not know
+        try JSONSerialization.data(withJSONObject: entries).write(to: url)
+
+        // The rule with an unknown action is not run, and comes back unchanged.
+        XCTAssertEqual(store.load().map(\.id), [confirmed.id])
+        try store.save([store.load()[0].needingConfirmation()])
+        let saved = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [[String: Any]])
+        XCTAssertEqual(saved.count, 2)
+        let first = try XCTUnwrap(saved.first { $0["id"] as? String == confirmed.id.uuidString })
+        XCTAssertEqual(first["colorLabel"] as? String, "blue")
+        XCTAssertNil(first["confirmedAt"], "turning the rule off was undone by the old entry")
+        XCTAssertNil(store.load().first?.confirmedAt)
+        XCTAssertEqual(saved.first { $0["id"] as? String == other.id.uuidString }?["action"] as? String, "archive")
+    }
+
+    func testARuleWithoutAnIDKeepsTheSameIDOnEveryRead() throws {
+        let url = URL(fileURLWithPath: home + "/state/auto-clean.json")
+        try fm.createDirectory(atPath: home + "/state", withIntermediateDirectories: true)
+        try Data(#"[{"preset":"oldDownloads","folders":["/x/Downloads"],"id":"not-a-uuid"}]"#.utf8).write(to: url)
+        let store = AutoCleanStore(fileURL: url)
+        XCTAssertEqual(store.load().first?.id, store.load().first?.id)
+        XCTAssertNotNil(store.load().first)
+    }
+
+    func testADamagedRulesFileIsCopiedBeforeItIsReplaced() throws {
+        let url = URL(fileURLWithPath: home + "/state/auto-clean.json")
+        try fm.createDirectory(atPath: home + "/state", withIntermediateDirectories: true)
+        try Data("{ not json".utf8).write(to: url)
+        let store = AutoCleanStore(fileURL: url)
+        XCTAssertTrue(store.isDamaged)
+        XCTAssertEqual(store.load(), [])
+        let backup = try XCTUnwrap(try store.save([AutoCleanRule(preset: .oldDownloads, folders: [home + "/Downloads"])]))
+        XCTAssertEqual(try String(contentsOfFile: backup, encoding: .utf8), "{ not json")
+        XCTAssertFalse(store.isDamaged)
+        XCTAssertEqual(store.load().count, 1)
+    }
+
+    func testRunsShareOneLock() throws {
+        let log = AutoCleanLog(fileURL: URL(fileURLWithPath: home + "/state/log.json"))
+        let held = try XCTUnwrap(log.lock())
+        XCTAssertNil(log.lock(), "a second run took the lock")
+        log.unlock(held)
+        let again = try XCTUnwrap(log.lock())
+        log.unlock(again)
+    }
+
     func testARuleChangedOrRemovedDuringARunStopsIt() throws {
         try file("Downloads/a.bin")
         try file("Downloads/b.bin")
@@ -614,7 +770,7 @@ final class AutoCleanTests: XCTestCase {
         XCTAssertFalse(on.needingConfirmation().isActive)
     }
 
-    func testRulesRoundTripAndBadEntriesAreDropped() throws {
+    func testRulesRoundTripAndUnreadableEntriesAreNotRun() throws {
         let store = AutoCleanStore(fileURL: URL(fileURLWithPath: home + "/state/rules.json"))
         var rule = buildRule()
         rule.enabled = true
@@ -624,13 +780,16 @@ final class AutoCleanTests: XCTestCase {
         XCTAssertEqual(store.load().first, rule)
 
         let json = """
-        [{"preset":"buildArtifacts","folders":["/x"],"outputKinds":["node_modules","someday"]},
+        [{"preset":"buildArtifacts","folders":["/x"],"outputKinds":["node_modules"]},
+         {"preset":"buildArtifacts","folders":["/w"],"outputKinds":["node_modules","someday"]},
          {"preset":"fromTheFuture","folders":["/y"]},
          {"folders":["/z"]}]
         """
         try json.write(to: store.fileURL, atomically: true, encoding: .utf8)
+        // A kind of build folder this version does not know makes the rule a newer version's: not run, kept as is.
         let loaded = store.load()
         XCTAssertEqual(loaded.count, 1)
+        XCTAssertEqual(loaded.first?.folders, ["/x"])
         XCTAssertEqual(loaded.first?.outputKinds, [.nodeModules])
         XCTAssertEqual(loaded.first?.enabled, false)
         XCTAssertEqual(loaded.first?.olderThanDays, 14)

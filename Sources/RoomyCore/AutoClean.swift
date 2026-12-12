@@ -281,7 +281,37 @@ public struct AutoCleanRule: Codable, Identifiable, Equatable, Sendable {
         return nil
     }
 
-    private enum CodingKeys: String, CodingKey {
+    /// A UUID that depends only on `text` (two FNV-1a hashes).
+    static func stableID(_ text: String) -> UUID {
+        func fnv(_ seed: UInt64) -> UInt64 {
+            var hash = seed
+            for byte in text.utf8 { hash = (hash ^ UInt64(byte)) &* 0x100000001b3 }
+            return hash
+        }
+        let a = fnv(0xcbf29ce484222325), b = fnv(0x84222325cbf29ce4)
+        let bytes = (0..<8).map { UInt8(truncatingIfNeeded: a >> ($0 * 8)) } + (0..<8).map { UInt8(truncatingIfNeeded: b >> ($0 * 8)) }
+        return UUID(uuid: (bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+                           bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]))
+    }
+
+    /// The rule in one entry of the rules file, or nil when this version cannot take it whole: it does not decode, or
+    /// it names an action or a build folder kind this version does not know (a newer version wrote it). Such an entry
+    /// is not run and is written back unchanged.
+    static func readable(_ entry: Any) -> AutoCleanRule? {
+        guard let object = entry as? [String: Any],
+              let data = try? JSONSerialization.data(withJSONObject: object),
+              let rule = try? JSONDecoder.autoClean.decode(AutoCleanRule.self, from: data) else { return nil }
+        if let action = object["action"], (action as? String).flatMap(AutoCleanAction.init(rawValue:)) == nil { return nil }
+        if let kinds = object["outputKinds"] {
+            guard let names = kinds as? [String], names.allSatisfy({ ProjectOutputKind(rawValue: $0) != nil }) else { return nil }
+        }
+        return rule
+    }
+
+    /// The keys this version reads and writes.
+    static let knownKeys: Set<String> = Set(CodingKeys.allCases.map(\.rawValue))
+
+    private enum CodingKeys: String, CodingKey, CaseIterable {
         case id, preset, folders, olderThanDays, schedule, enabled, confirmedAt, maxDepth, outputKinds, minimumBytes
         case action, deleteConfirmedFolders
     }
@@ -293,7 +323,9 @@ public struct AutoCleanRule: Codable, Identifiable, Equatable, Sendable {
         let preset = try c.decode(AutoCleanPreset.self, forKey: .preset)
         let kinds = (try? c.decodeIfPresent([String].self, forKey: .outputKinds))?.compactMap(ProjectOutputKind.init(rawValue:))
         self.init(
-            id: (try? c.decodeIfPresent(UUID.self, forKey: .id)) ?? UUID(),
+            // Without a readable id, one made from the rule itself, so every read of the file gives the same id.
+            id: (try? c.decodeIfPresent(UUID.self, forKey: .id))
+                ?? Self.stableID(preset.rawValue + "\u{0}" + ((try? c.decodeIfPresent([String].self, forKey: .folders)) ?? []).joined(separator: "\u{0}")),
             preset: preset,
             folders: (try? c.decodeIfPresent([String].self, forKey: .folders)) ?? [],
             olderThanDays: try? c.decodeIfPresent(Int.self, forKey: .olderThanDays),
@@ -340,15 +372,60 @@ public struct AutoCleanStore: Sendable {
         AutoCleanStore(fileURL: AutoCleanLog.supportFolder.appendingPathComponent("auto-clean.json"))
     }
 
-    /// The saved rules. A rule that cannot be read is left out and the others are kept.
+    /// The saved rules. A rule that cannot be read is left out here, and kept in the file by `save`.
     public func load() -> [AutoCleanRule] {
-        guard let data = try? Data(contentsOf: fileURL) else { return [] }
-        return (try? JSONDecoder.autoClean.decode([Lossy<AutoCleanRule>].self, from: data))?.compactMap(\.value) ?? []
+        entries().compactMap(AutoCleanRule.readable)
     }
 
-    public func save(_ rules: [AutoCleanRule]) throws {
-        try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONEncoder.autoClean.encode(rules).write(to: fileURL, options: .atomic)
+    /// The entries of the file, or none when it is missing or not a list.
+    private func entries() -> [Any] {
+        guard let data = try? Data(contentsOf: fileURL) else { return [] }
+        return (try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])) as? [Any] ?? []
+    }
+
+    /// True when the file is there but is not a list of rules at all. `save` keeps a copy of it before writing.
+    public var isDamaged: Bool {
+        guard let data = try? Data(contentsOf: fileURL) else { return false }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [Any] == nil
+    }
+
+    /// The entries of the file this version cannot read (a rule of a newer version, or a broken one), as they are.
+    func unreadableEntries() -> [Any] {
+        entries().filter { AutoCleanRule.readable($0) == nil }
+    }
+
+    /// Saves `rules`. Entries of the file this version cannot read are written back unchanged after them, so saving
+    /// never loses a rule a newer version made. A file that is not a list of rules is first copied beside itself
+    /// (auto-clean.json.damaged-<time>), and the copy's path is returned; nil otherwise.
+    @discardableResult
+    public func save(_ rules: [AutoCleanRule]) throws -> String? {
+        let manager = FileManager.default
+        try manager.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        var backup: String?
+        if isDamaged {
+            let copy = fileURL.path + ".damaged-" + String(Int(Date().timeIntervalSince1970))
+            try manager.copyItem(atPath: fileURL.path, toPath: copy)
+            backup = copy
+        }
+        let old = backup == nil ? entries() : []
+        let kept = old.filter { AutoCleanRule.readable($0) == nil }
+        // Keys a newer version added to a rule this one reads are kept: the rule is written over its old entry.
+        var oldByID: [String: [String: Any]] = [:]
+        for entry in old {
+            if let object = entry as? [String: Any], let rule = AutoCleanRule.readable(object) { oldByID[rule.id.uuidString] = object }
+        }
+        var data = try JSONEncoder.autoClean.encode(rules)
+        if !kept.isEmpty || !oldByID.isEmpty, let encoded = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] {
+            let merged: [Any] = encoded.map { object in
+                guard let id = object["id"] as? String, let previous = oldByID[id] else { return object }
+                // Only keys this version does not know: a known key it left out (confirmedAt after turning off) stays out.
+                let unknown = previous.filter { AutoCleanRule.knownKeys.contains($0.key) == false }
+                return object.merging(unknown) { mine, _ in mine }
+            }
+            data = try JSONSerialization.data(withJSONObject: merged + kept, options: [.prettyPrinted, .sortedKeys])
+        }
+        try data.write(to: fileURL, options: .atomic)
+        return backup
     }
 }
 

@@ -135,6 +135,8 @@ public struct AutoCleanPlanner: Sendable {
     public let now: Date
     /// The most entries read inside one item. Past it the item is left alone, since its newest date is not known.
     public var entryCap = 400_000
+    /// The Git asked whether a folder is committed. Nil when none is installed; tests set their own.
+    var git: String? = GitTracking.installedGit
 
     public init(policy: SafetyPolicy = SafetyPolicy(), now: Date = Date()) {
         self.policy = policy
@@ -206,8 +208,9 @@ public struct AutoCleanPlanner: Sendable {
     enum Verdict: Equatable {
         case candidate(AutoCleanCandidate)
         case skip(String)
-        /// Not old enough, or empty: not worth a line in the log.
-        case ignore
+        /// Not old enough, or empty: not worth a line in the plan. The reason is logged when it happens to a planned
+        /// item right before it moves.
+        case ignore(String)
     }
 
     /// Whether one item may go: it is checked the same way when planned and again right before it moves.
@@ -217,7 +220,9 @@ public struct AutoCleanPlanner: Sendable {
             return .skip(String(localized: "The item is no longer there."))
         }
         if entry.kind == .symlink { return .skip(String(localized: "This is a link, so it is left alone.")) }
-        guard entry.kind == .directory || entry.kind == .file else { return .ignore }
+        guard entry.kind == .directory || entry.kind == .file else {
+            return .ignore(String(localized: "The item changed since it was planned."))
+        }
         if found.outputKind != nil || rule.preset == .xcodeDerivedData {
             guard entry.kind == .directory else { return .skip(String(localized: "The item changed since it was planned.")) }
         }
@@ -253,10 +258,12 @@ public struct AutoCleanPlanner: Sendable {
                                     (active as NSString).lastPathComponent))
             }
             // Committed to Git, it is not throwaway build output (Pods with patches, a build folder of scripts).
-            switch GitTracking.tracksFiles(inside: path, home: policy.homePath) {
+            switch GitTracking.tracksFiles(inside: path, home: policy.homePath, git: git) {
             case .tracked:
                 return .skip(String(localized: "Git tracks files in this folder, so it is not only build output."))
-            case .unknown where Self.oftenCommitted.contains(kind):
+            // node_modules is committed in some repositories (GitHub Actions, vendored packages), and a rule that
+            // deletes permanently takes no folder Git could not vouch for.
+            case .unknown where Self.oftenCommitted.contains(kind) || kind == .nodeModules || rule.deletesAnywhere:
                 return .skip(String(localized: "This project uses Git, which cannot be asked whether it tracks this folder."))
             default:
                 break
@@ -279,8 +286,8 @@ public struct AutoCleanPlanner: Sendable {
             // look old. It counts by the latest of modified, added to the folder, and last opened.
             probe.newest = max(probe.newest, Self.arrivalOrUse(path))
         }
-        if probe.newest > cutoff(rule) { return .ignore }
-        guard probe.bytes > 0 else { return .ignore }
+        if probe.newest > cutoff(rule) { return .ignore(String(localized: "The item was used since it was planned.")) }
+        guard probe.bytes > 0 else { return .ignore(String(localized: "The item is empty now.")) }
         return .candidate(AutoCleanCandidate(path: path, bytes: probe.bytes, newest: probe.newest,
                                              isDirectory: entry.kind == .directory, outputKind: found.outputKind,
                                              projectPath: found.projectPath, root: root))
@@ -323,8 +330,8 @@ public struct AutoCleanPlanner: Sendable {
             if now.isDirectory != candidate.isDirectory { return String(localized: "The item changed since it was planned.") }
         case .skip(let reason):
             return reason
-        case .ignore:
-            return String(localized: "The item was used since it was planned.")
+        case .ignore(let reason):
+            return reason
         }
         if let project = candidate.projectPath,
            !OldProjectFinder(homePath: policy.homePath, now: now, minimumAge: Double(rule.olderThanDays) * 86_400)
@@ -407,7 +414,8 @@ public struct AutoCleanRunner: Sendable {
                     let moved = AutoCleanTrashed(path: candidate.path, bytes: candidate.bytes, trashedTo: destination,
                                                  deletedPermanently: deleting)
                     trashed.append(moved)
-                    results.append(CleanupResult(path: candidate.path, bytes: candidate.bytes, trashedTo: destination, error: nil))
+                    results.append(CleanupResult(path: candidate.path, bytes: candidate.bytes, trashedTo: destination, error: nil,
+                                                 deletedPermanently: deleting))
                     progress?(moved)
                 } catch {
                     skipped.append(AutoCleanSkip(path: candidate.path, reason: error.localizedDescription))

@@ -1667,6 +1667,46 @@ final class FlowTest {
         auto.section = .history
         try? await Task.sleep(for: .milliseconds(400))
         auto.section = .rules
+
+        // Run Now takes the same lock as the scheduled runs: while another run holds it, Run Now refuses.
+        try write("AutoCleanProjects/second/package.json", bytes: 2_000, fill: 57)
+        try write("AutoCleanProjects/second/node_modules/y.js", bytes: 800_000, fill: 58)
+        try age(projects + "/second", days: 60)
+        let secondModules = projects + "/second/node_modules"
+        auto.previewing = rule.id
+        auto.preview(rule.id)
+        try await waitUntil("the second preview", limit: 60) {
+            !auto.busy.contains(rule.id) && (auto.previews[rule.id]?.candidates.isEmpty == false)
+        }
+        guard let held = AppEnvironment.autoCleanLog.lock() else { throw Failure("the run lock is already held") }
+        auto.refusal = nil
+        auto.runNow(rule.id)
+        try await waitUntil("Run Now to refuse", limit: 10) { auto.refusal != nil && !auto.running.contains(rule.id) }
+        AppEnvironment.autoCleanLog.unlock(held)
+        auto.refusal = nil
+        try expect(exists(secondModules), "Run Now moved while another run held the lock")
+
+        // A preview that ends while Run Now still runs does not mark the rule idle.
+        let trasherBefore = auto.trasher
+        auto.trasher = SlowTrasher(inner: trasherBefore, delay: 4)
+        defer { auto.trasher = trasherBefore }
+        auto.runNow(rule.id)
+        try expect(auto.running.contains(rule.id), "Run Now did not start")
+        auto.preview(rule.id)
+        try await waitUntil("the preview during the run", limit: 30) { !auto.previewingNow.contains(rule.id) }
+        try expect(auto.running.contains(rule.id) && auto.busy.contains(rule.id), "the preview ended the run's busy state")
+        try await waitUntil("Run Now to finish", limit: 60) { !auto.busy.contains(rule.id) }
+        try expect(!exists(secondModules), "Run Now did not move the old build folder")
+    }
+
+    /// Moves to the Trash after a wait, so a test can act while a run is going.
+    private struct SlowTrasher: Trasher {
+        let inner: any Trasher
+        let delay: Double
+        func moveToTrash(path: String) throws -> String? {
+            Thread.sleep(forTimeInterval: delay)
+            return try inner.moveToTrash(path: path)
+        }
     }
 
     private func folderLimitsScenario() async throws {

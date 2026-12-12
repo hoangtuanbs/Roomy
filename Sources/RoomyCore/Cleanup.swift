@@ -48,12 +48,35 @@ public struct CleanupResult: Codable, Sendable, Equatable {
     public let bytes: Int64
     public let trashedTo: String?
     public let error: String?
+    /// True when the item was deleted permanently rather than moved to the Trash: Put Back cannot bring it back.
+    public let deletedPermanently: Bool
 
-    public init(path: String, bytes: Int64, trashedTo: String?, error: String?) {
+    public init(path: String, bytes: Int64, trashedTo: String?, error: String?, deletedPermanently: Bool = false) {
         self.path = path
         self.bytes = bytes
-        self.trashedTo = trashedTo
+        self.trashedTo = deletedPermanently ? nil : trashedTo
         self.error = error
+        self.deletedPermanently = deletedPermanently
+    }
+
+    private enum CodingKeys: String, CodingKey { case path, bytes, trashedTo, error, deletedPermanently }
+
+    /// History lines written before the flag existed read as not deleted permanently.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(path: try c.decode(String.self, forKey: .path), bytes: try c.decode(Int64.self, forKey: .bytes),
+                  trashedTo: try c.decodeIfPresent(String.self, forKey: .trashedTo),
+                  error: try c.decodeIfPresent(String.self, forKey: .error),
+                  deletedPermanently: (try? c.decodeIfPresent(Bool.self, forKey: .deletedPermanently)) ?? false)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(path, forKey: .path)
+        try c.encode(bytes, forKey: .bytes)
+        try c.encodeIfPresent(trashedTo, forKey: .trashedTo)
+        try c.encodeIfPresent(error, forKey: .error)
+        if deletedPermanently { try c.encode(true, forKey: .deletedPermanently) }
     }
 
     public var succeeded: Bool { error == nil }
