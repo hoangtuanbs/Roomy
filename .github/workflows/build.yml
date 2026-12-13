@@ -87,25 +87,6 @@ jobs:
           echo "RoomyDisk is still running after 20 seconds"
           kill "$pid"
 
-      - name: Launch the Intel build and check it stays up
-        # The runner is an Apple silicon Mac, so the Intel (x86_64) half runs under Rosetta, as it would for anyone
-        # who opens the app with "Open using Rosetta". Skipped, with a warning, where Rosetta is not installed.
-        run: |
-          if ! arch -x86_64 /usr/bin/true 2>/dev/null; then
-            echo "::warning::Rosetta is not installed on this runner, so the Intel build was not launched"
-            exit 0
-          fi
-          arch -x86_64 build/RoomyDisk.app/Contents/MacOS/RoomyDisk > "$RUNNER_TEMP/launch-intel.log" 2>&1 &
-          pid=$!
-          sleep 20
-          if ! kill -0 "$pid" 2>/dev/null; then
-            echo "::error::The Intel build quit or crashed within 20 seconds of launch"
-            cat "$RUNNER_TEMP/launch-intel.log"
-            exit 1
-          fi
-          echo "The Intel build is still running after 20 seconds"
-          kill "$pid"
-
       - name: Run the app flow tests
         # Drives the real models and sheets end to end (Sources/Roomy/FlowTest.swift) in a sandbox under $RUNNER_TEMP:
         # the app's home folder, settings, scan cache and cleanup history all point into it, and its safety rules block
@@ -237,6 +218,28 @@ jobs:
             base64 -i "$small" | fold -w 4000
             echo "=== END $name.jpg"
           done
+
+      - name: Launch the Intel build and check it stays up
+        # The runner is an Apple silicon Mac, so the Intel (x86_64) half runs under Rosetta, as it would for anyone
+        # who opens the app with "Open using Rosetta". Skipped, with a warning, where Rosetta is not installed.
+        # It runs after the flow tests and screenshots: right after an Intel launch, the next launch's main window
+        # came up too late for the flow tests on the runner.
+        run: |
+          if ! arch -x86_64 /usr/bin/true 2>/dev/null; then
+            echo "::warning::Rosetta is not installed on this runner, so the Intel build was not launched"
+            exit 0
+          fi
+          arch -x86_64 build/RoomyDisk.app/Contents/MacOS/RoomyDisk > "$RUNNER_TEMP/launch-intel.log" 2>&1 &
+          pid=$!
+          sleep 20
+          if ! kill -0 "$pid" 2>/dev/null; then
+            echo "::error::The Intel build quit or crashed within 20 seconds of launch"
+            cat "$RUNNER_TEMP/launch-intel.log"
+            exit 1
+          fi
+          echo "The Intel build is still running after 20 seconds"
+          kill "$pid"
+          wait "$pid" 2>/dev/null || true
 
       # Artifacts go to the organization's Cloudflare R2 bucket (shared action in danaexperts-org/ci-workflows): GitHub's
       # free plan has only 500 MB for every repository together. Each upload prints a download link valid for 7 days.
