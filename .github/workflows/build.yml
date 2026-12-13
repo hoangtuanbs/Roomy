@@ -244,14 +244,14 @@ jobs:
       - name: Upload the screenshots
         if: always()
         continue-on-error: true
-        uses: danaexperts-org/ci-workflows/r2-artifact@r2-artifacts
+        uses: danaexperts-org/ci-workflows/r2-artifact@main
         with:
           name: RoomyDisk-screenshots-${{ github.run_number }}
           path: ${{ runner.temp }}/screenshots
 
       - name: Upload the app
         continue-on-error: true
-        uses: danaexperts-org/ci-workflows/r2-artifact@r2-artifacts
+        uses: danaexperts-org/ci-workflows/r2-artifact@main
         with:
           name: RoomyDisk-build-${{ github.run_number }}
           path: build/RoomyDisk.zip
