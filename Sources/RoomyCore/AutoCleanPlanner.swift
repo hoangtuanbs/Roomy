@@ -352,12 +352,13 @@ public struct AutoCleanPlanner: Sendable {
     static let oftenCommitted: Set<ProjectOutputKind> = [.pods, .gradleBuild, .target, .composerVendor]
 
     /// When the item was added to its folder (or created) and when it was last opened, whichever is later.
+    /// When macOS can't say, it counts as now, so an item whose age is unknown is never taken as old.
     static func arrivalOrUse(_ path: String) -> Date {
         #if canImport(Darwin)
         let keys: Set<URLResourceKey> = [.addedToDirectoryDateKey, .creationDateKey, .contentAccessDateKey]
-        guard let values = try? URL(fileURLWithPath: path).resourceValues(forKeys: keys) else { return .distantPast }
+        guard let values = try? URL(fileURLWithPath: path).resourceValues(forKeys: keys) else { return Date() }
         return [values.addedToDirectoryDate ?? values.creationDate, values.contentAccessDate]
-            .compactMap { $0 }.max() ?? .distantPast
+            .compactMap { $0 }.max() ?? Date()
         #else
         return .distantPast
         #endif
