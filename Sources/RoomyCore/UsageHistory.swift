@@ -447,9 +447,13 @@ public enum UsageTrend {
         public var isHourly: Bool { self == .hours24 || self == .weekHourly }
     }
 
-    /// The `yyyy-MM-dd'T'HH` key of a date's hour.
+    /// The `yyyy-MM-dd'T'HH` key of a date's hour, always in UTC: local hours repeat when the clocks go back or the
+    /// time zone changes, and a repeated key would drop that hour's reading. `calendar` is accepted for symmetry with
+    /// `dayKey`; only its calendar system is used.
     public static func hourKey(_ date: Date, calendar: Calendar = .current) -> String {
-        let parts = calendar.dateComponents([.year, .month, .day, .hour], from: date)
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        let parts = utc.dateComponents([.year, .month, .day, .hour], from: date)
         return String(format: "%04d-%02d-%02dT%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0, parts.hour ?? 0)
     }
 
@@ -642,7 +646,8 @@ public enum UsageAlert {
         for volume in history.volumes {
             if let volumes, !volumes.contains(volume.id) { continue }
             guard let latest = volume.latest, latest.day == today else { continue }
-            if let any = lastAlerts["any:" + volume.id], any <= now, UsageTrend.dayKey(any, calendar: calendar) == today { continue }
+            // A second of slack: the times are saved as seconds since 1970 and can read back a hair after `now`.
+            if let any = lastAlerts["any:" + volume.id], any <= now.addingTimeInterval(1), UsageTrend.dayKey(any, calendar: calendar) == today { continue }
 
             if settings.jumpEnabled, let delta = UsageTrend.lastDayChange(volume.samples, calendar: calendar),
                delta > 0, delta >= settings.jumpThreshold(total: latest.total) {
@@ -652,7 +657,7 @@ public enum UsageAlert {
 
             if settings.fullEnabled, settings.fullWithinDays > 0,
                let days = UsageTrend.daysUntilFull(volume.samples, now: now), days <= Double(settings.fullWithinDays) {
-                if let last = lastAlerts["full:" + volume.id], last <= now,
+                if let last = lastAlerts["full:" + volume.id], last <= now.addingTimeInterval(1),
                    now.timeIntervalSince(last) < Double(fillingUpRepeatDays) * 86_400 { continue }
                 events.append(UsageAlertEvent(volumeID: volume.id, volumeName: volume.name,
                                               kind: .fillingUp(days: Int(days.rounded(.down)))))

@@ -56,7 +56,7 @@ private enum UsageColors {
     static let indigo = Color(red: 0.36, green: 0.40, blue: 0.93)
     /// Under the line: the teal fades out to clear.
     static let area = LinearGradient(
-        colors: [UsageColors.teal.opacity(0.35), UsageColors.indigo.opacity(0.10), UsageColors.indigo.opacity(0)],
+        colors: [UsageColors.teal.opacity(0.42), UsageColors.teal.opacity(0.22), UsageColors.indigo.opacity(0.06)],
         startPoint: .top, endPoint: .bottom
     )
 }
@@ -161,50 +161,65 @@ private struct UsageControls: View {
             get: { usage.range },
             set: { range in withAnimation(Motion.spring.unless(reduceMotion)) { usage.range = range } }
         )
-        HStack(spacing: Space.m) {
-            if volumes.count <= 3 {
-                Picker("Disk", selection: volumeSelection) {
-                    ForEach(volumes) { volume in
-                        Text(Self.title(for: volume, usage: usage)).tag(volume.id)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-            } else {
-                Picker("Disk", selection: volumeSelection) {
-                    ForEach(volumes) { volume in
-                        Text(Self.title(for: volume, usage: usage)).tag(volume.id)
-                    }
-                }
-                .pickerStyle(.menu)
-                .labelsHidden()
-                .fixedSize()
+        // Side by side when the sheet is wide enough, otherwise the range picker goes under the disks.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.m) {
+                volumePicker(volumes: volumes, selection: volumeSelection, usage: usage)
+                Spacer(minLength: Space.m)
+                rangePicker(selection: rangeSelection, usage: usage)
+                if !usage.isPremium { PremiumBadge() }
             }
+            VStack(alignment: .leading, spacing: Space.s) {
+                volumePicker(volumes: volumes, selection: volumeSelection, usage: usage)
+                HStack(spacing: Space.s) {
+                    rangePicker(selection: rangeSelection, usage: usage)
+                    if !usage.isPremium { PremiumBadge() }
+                }
+            }
+        }
+    }
 
-            Spacer(minLength: Space.m)
-
-            Picker("Range", selection: rangeSelection) {
-                ForEach(UsageTrend.Range.allCases) { range in
-                    rangeLabel(range, locked: range.isHourly && !usage.isPremium)
-                        .tag(range)
-                        .accessibilityLabel(range.spokenLabel)
+    @ViewBuilder
+    private func volumePicker(volumes: [VolumeUsageHistory], selection: Binding<String>, usage: UsageHistoryModel) -> some View {
+        if volumes.count <= 3 {
+            Picker("Disk", selection: selection) {
+                ForEach(volumes) { volume in
+                    Text(Self.title(for: volume, usage: usage)).tag(volume.id)
                 }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
             .fixedSize()
+        } else {
+            Picker("Disk", selection: selection) {
+                ForEach(volumes) { volume in
+                    Text(Self.title(for: volume, usage: usage)).tag(volume.id)
+                }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .fixedSize()
         }
+    }
+
+    private func rangePicker(selection: Binding<UsageTrend.Range>, usage: UsageHistoryModel) -> some View {
+        Picker("Range", selection: selection) {
+            ForEach(UsageTrend.Range.allCases) { range in
+                rangeLabel(range, locked: range.isHourly && !usage.isPremium)
+                    .tag(range)
+                    .accessibilityLabel(range.spokenLabel)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
     }
 
     /// A range's segment: its label, with a lock beside the hourly ones when Premium is not on.
     @ViewBuilder
     private func rangeLabel(_ range: UsageTrend.Range, locked: Bool) -> some View {
-        if locked {
-            Label(range.shortLabel, systemImage: "lock.fill")
-        } else {
-            Text(range.shortLabel)
-        }
+        // A segmented picker shows only text in a segment, so the lock is the Premium badge beside the picker.
+        Text(range.shortLabel)
     }
 
     /// The name, with "(not connected)" after one that is not plugged in now.
@@ -264,9 +279,10 @@ private struct UsageChartCard: View {
             }
 
             if samples.count < 2 {
-                Text(range.isHourly
-                     ? "Hourly readings start now. Come back in a few hours to see the first change."
-                     : "Not enough days recorded in this range yet.")
+                Text(!range.isHourly ? "Not enough days recorded in this range yet."
+                     : usage.isConnected && UsageMonitor.recordingEntitlements.allows(.hourlyUsage)
+                        ? "Hourly readings start now. Come back in a few hours to see the first change."
+                        : "No hourly readings for this disk in this range.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -313,7 +329,8 @@ private struct UsageChartCard: View {
         let low = used.min() ?? 0
         let high = used.max() ?? 0
         let spread = max(high - low, max(high * 0.02, 1))
-        let showCapacity = total > 0 && high > 0.7 * Double(total)
+        // The hourly ranges zoom in on small changes, so the capacity line would flatten them.
+        let showCapacity = !range.isHourly && total > 0 && high > 0.7 * Double(total)
         let lower = max(0, low - spread * 0.2)
         var upper = high + spread * 0.12
         if showCapacity { upper = max(upper, Double(total)) }
@@ -327,7 +344,8 @@ private struct UsageChartCard: View {
 
         return Chart {
             ForEach(samples, id: \.day) { sample in
-                AreaMark(x: .value("Date", sample.date), y: .value("Used", Double(sample.used)))
+                AreaMark(x: .value("Date", sample.date), yStart: .value("Used", lower),
+                         yEnd: .value("Used", Double(sample.used)))
                     .interpolationMethod(.catmullRom)
                     .foregroundStyle(UsageColors.area)
                 LineMark(x: .value("Date", sample.date), y: .value("Used", Double(sample.used)))
@@ -385,7 +403,7 @@ private struct UsageChartCard: View {
                 // Taller than the plot, so the tooltip and the capacity label above the line are not cut off.
                 GeometryReader { geo in
                     Rectangle()
-                        .frame(width: (geo.size.width + 120) * drawProgress, height: geo.size.height + 160)
+                        .frame(width: (geo.size.width + 120) * drawProgress, height: geo.size.height + 80)
                         .offset(x: -60, y: -80)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 }
@@ -448,6 +466,13 @@ private struct UsageChartCard: View {
 private struct UsageLockedCard: View {
     /// A made-up week of hourly readings for the backdrop, made once.
     private static let backdrop: [UsageSample] = UsageHistoryDemo.hourly().volumes.first?.samples ?? []
+    /// The backdrop's own range, so its curve fills the card instead of lying flat at the top.
+    private static let backdropDomain: ClosedRange<Double> = {
+        let used = backdrop.map { Double($0.used) }
+        let low = used.min() ?? 0, high = used.max() ?? 1
+        let pad = max((high - low) * 0.15, 1)
+        return (low - pad)...(high + pad)
+    }()
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
@@ -467,6 +492,7 @@ private struct UsageLockedCard: View {
                 }
                 .chartXAxis(.hidden)
                 .chartYAxis(.hidden)
+                .chartYScale(domain: Self.backdropDomain)
                 .blur(radius: 6)
                 .opacity(0.35)
                 .accessibilityHidden(true)
@@ -611,8 +637,8 @@ private struct UsageStatCard: View {
                 .font(.system(size: 20, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(color)
-                .lineLimit(2)
-                .minimumScaleFactor(0.6)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .contentTransition(.numericText())
             if let caption {
                 Text(caption)
@@ -674,7 +700,7 @@ private struct UsageJumpRow: View {
         ).day ?? 0
         // Hourly readings are an hour apart; a gap over an hour and five minutes means some were missed.
         let showSince = hourly
-            ? jump.date.timeIntervalSince(jump.previousDate) > 65 * 60
+            ? jump.date.timeIntervalSince(jump.previousDate) > 2 * 3_600
             : gapDays > 1
 
         HStack(spacing: 12) {
@@ -708,5 +734,21 @@ private struct UsageJumpRow: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .card(radius: Radius.control + 2, hoverable: false)
+    }
+}
+
+/// A small "Premium" capsule with a lock, beside the range picker when the hourly ranges are locked (a segmented
+/// picker cannot show an icon in a segment).
+private struct PremiumBadge: View {
+    var body: some View {
+        Label("Premium", systemImage: "lock.fill")
+            .font(.caption.weight(.semibold))
+            .labelStyle(.titleAndIcon)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(LinearGradient.usageHistory))
+            .foregroundStyle(.white)
+            .help("Hourly readings of the last week are part of RoomyDisk Premium.")
+            .accessibilityLabel(Text("Hourly ranges need Premium"))
     }
 }

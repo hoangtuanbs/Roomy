@@ -46,7 +46,7 @@ struct MenuBarView: View {
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }
             if let startup = model.usageHistory.history.volumes.first(where: \.isStartup), startup.samples.count >= 2 {
-                MenuBarUsageRow(volume: startup, liveUsed: disks.disks.first(where: \.isStartup)?.space.used)
+                MenuBarUsageRow(volume: startup, live: disks.disks.first(where: \.isStartup)?.space)
             }
             Divider()
             MenuBarQuickClean()
@@ -162,7 +162,8 @@ struct MenuBarUsageRow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let volume: VolumeUsageHistory
     /// Used space on the startup disk right now, from the live reading; nil before it is known.
-    let liveUsed: Int64?
+    /// The startup disk as read now.
+    let live: DiskSpace?
     @State private var hovered = false
     @State private var drawn: CGFloat = 0
 
@@ -174,9 +175,11 @@ struct MenuBarUsageRow: View {
     /// the last record is older than yesterday, and nothing is said rather than a wrong "since yesterday".
     private var change: Int64? {
         let now = model.usageHistory.now()
-        guard let liveUsed, let baseline = UsageTrend.baseline(volume.samples, now: now),
+        // A record of a disk of another size is not this disk (the startup disk was replaced or reformatted).
+        guard let live, let baseline = UsageTrend.baseline(volume.samples, now: now),
+              abs(Double(live.total - baseline.total)) <= Double(baseline.total) * 0.01,
               UsageTrend.isYesterday(baseline, now: now) else { return nil }
-        return liveUsed - baseline.used
+        return live.used - baseline.used
     }
 
     private var changeText: String? {
@@ -205,6 +208,8 @@ struct MenuBarUsageRow: View {
                     if let changeText {
                         Text(changeText)
                             .font(.system(size: 11))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                             .foregroundStyle(changeColor)
                             .monospacedDigit()
                     }

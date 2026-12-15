@@ -28,7 +28,7 @@ struct AlertSettingsView: View {
                 .tabItem { Label("Watched Folders", systemImage: "eye") }
                 .tag(Tab.watch)
             UsageSettings()
-                .frame(width: 480, height: 440)
+                .frame(width: 480, height: 540)
                 .tabItem { Label("Usage History", systemImage: "chart.xyaxis.line") }
                 .tag(Tab.usage)
             UpdateSettings()
@@ -147,6 +147,10 @@ private struct UsageSettings: View {
                 if isPremium {
                     Toggle("Also record every hour (last 7 days)", isOn: $hourlyRecording)
                         .disabled(!recording)
+                        // The first hourly reading is taken at once, not at the next scheduled hour.
+                        .onChange(of: hourlyRecording) { _, on in
+                            if on { Task { await UsageMonitor.shared.recordNow() } }
+                        }
                 } else {
                     HStack {
                         Label("Hourly tracking", systemImage: "lock.fill")

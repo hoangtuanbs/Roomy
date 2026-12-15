@@ -16,7 +16,7 @@ extension LinearGradient {
 @Observable
 final class UsageHistoryModel {
     private(set) var history = UsageHistory()
-    /// The hourly readings of the last week, kept beside the daily file. Only read or shown with Premium.
+    /// The hourly readings of the last week, kept beside the daily file. Read and shown only with Premium.
     private(set) var hourlyHistory = UsageHistory()
     /// Whether the hourly ranges are unlocked. Read from the saved flag and launch options on each load; the screen
     /// tour sets it directly.
@@ -43,9 +43,10 @@ final class UsageHistoryModel {
         isLoading = true
         reloadWhenDone = false
         let store = AppEnvironment.usageHistoryStore
+        let readsHourly = isPremium
         Task.detached {
             let history = store.load()
-            let hourly = store.hourly.load()
+            let hourly = readsHourly ? store.hourly.load() : UsageHistory()
             // The file is shown at once; which disks are connected (a share that does not answer can take seconds)
             // follows.
             await self.finish(history, hourly: hourly, connected: nil)
