@@ -1320,6 +1320,30 @@ final class FlowTest {
         let jump = usage.jumps.first?.delta ?? 0
         try expect(jump == 30_000_000_000, "the biggest jump is \(jump) bytes, expected 30 GB")
 
+        // Hourly readings are Premium only: a free copy saves none and reads none, and the hourly ranges are locked.
+        try? FileManager.default.removeItem(atPath: store.hourly.fileURL.path)
+        let freeAdded = try store.recordHourly([reading], now: now, entitlements: .free)
+        try expect(freeAdded.isEmpty, "a free copy recorded \(freeAdded) hourly")
+        try expect(!exists(store.hourly.fileURL.path), "the hourly file was written for a free copy")
+
+        // Premium: one reading an hour, so two readings in the same hour are one sample, and an hour later is another.
+        _ = try store.recordHourly([reading], now: now, entitlements: .premium)
+        _ = try store.recordHourly([reading], now: now, entitlements: .premium)
+        let sameHour = store.hourly.load().volume("FLOW-/")?.samples.count ?? 0
+        try expect(sameHour == 1, "two readings in one hour saved \(sameHour) hourly samples, not 1")
+        _ = try store.recordHourly([reading], now: now.addingTimeInterval(3_600), entitlements: .premium)
+        let nextHour = store.hourly.load().volume("FLOW-/")?.samples.count ?? 0
+        try expect(nextHour == 2, "readings in two hours saved \(nextHour) hourly samples, not 2")
+
+        usage.range = .weekHourly
+        usage.isPremium = false
+        try expect(usage.isLocked, "the hourly week is not locked for a free copy")
+        try expect(usage.samples.isEmpty, "a free copy has \(usage.samples.count) hourly samples on show")
+        usage.isPremium = true
+        try expect(!usage.isLocked, "the hourly week is still locked with Premium")
+        usage.range = .month
+        usage.isPremium = UsageMonitor.entitlements.isPremium
+
         try expect(AppDelegate.route(forNotification: "usage.FLOW-/") == .usageHistory("FLOW-/"),
                    "the usage notice leads to \(AppDelegate.route(forNotification: "usage.FLOW-/"))")
 

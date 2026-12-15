@@ -247,15 +247,42 @@ public struct FixedVolumeUsageSource: VolumeUsageSource {
 /// ~/Library/Application Support/RoomyDisk/usage-history.json). One sample per volume per day; samples older than
 /// `retentionDays` are dropped when a new one is recorded.
 public struct UsageHistoryStore: Sendable {
-    /// About two years.
+    /// One sample per day, or one per hour.
+    public enum Granularity: Sendable, Equatable {
+        case daily, hourly
+    }
+
+    /// About two years of daily samples.
     public static let retentionDays = 731
+    /// One week of hourly samples.
+    public static let hourlyRetentionDays = 7
 
     public let fileURL: URL
     public var calendar: Calendar
+    public var granularity: Granularity
 
-    public init(fileURL: URL, calendar: Calendar = .autoupdatingCurrent) {
+    public init(fileURL: URL, calendar: Calendar = .autoupdatingCurrent, granularity: Granularity = .daily) {
         self.fileURL = fileURL
         self.calendar = calendar
+        self.granularity = granularity
+    }
+
+    /// The hourly history kept next to this one (`usage-history-hourly.json` beside `usage-history.json`).
+    public var hourly: UsageHistoryStore {
+        if granularity == .hourly { return self }
+        let name = fileURL.deletingPathExtension().lastPathComponent + "-hourly.json"
+        return UsageHistoryStore(fileURL: fileURL.deletingLastPathComponent().appendingPathComponent(name),
+                                 calendar: calendar, granularity: .hourly)
+    }
+
+    /// How long samples are kept: two years daily, one week hourly.
+    public var retention: Int {
+        granularity == .daily ? Self.retentionDays : Self.hourlyRetentionDays
+    }
+
+    /// The key of the period `date` falls in: its day, or its hour.
+    public func periodKey(_ date: Date) -> String {
+        granularity == .daily ? UsageTrend.dayKey(date, calendar: calendar) : UsageTrend.hourKey(date, calendar: calendar)
     }
 
     public static var standard: UsageHistoryStore {
@@ -318,6 +345,16 @@ public struct UsageHistoryStore: Sendable {
         UsageTrend.dayKey(date, calendar: calendar)
     }
 
+    /// Adds this hour's sample for each reading, only when `entitlements` include hourly tracking (Premium). Without
+    /// it nothing is read from or written to the hourly file and nothing is added.
+    @discardableResult
+    public func recordHourly(_ readings: [VolumeUsageReading], now: Date = Date(),
+                             entitlements: Entitlements) throws -> [String] {
+        guard entitlements.allows(.hourlyUsage) else { return [] }
+        let store = granularity == .hourly ? self : hourly
+        return try store.record(readings, now: now).added
+    }
+
     /// Adds today's sample for each reading that has none yet, updates each volume's name and mount point, drops
     /// samples older than `retentionDays`, and saves. Volumes that are not in `readings` keep their samples.
     /// Returns the history as saved and the ids of the volumes that got a new sample.
@@ -325,7 +362,8 @@ public struct UsageHistoryStore: Sendable {
     public func record(_ readings: [VolumeUsageReading], now: Date = Date()) throws -> (history: UsageHistory, added: [String]) {
         try withLock {
             let saved = try loadForWriting()
-            let (history, added) = Self.recording(readings, into: saved, now: now, calendar: calendar)
+            let (history, added) = Self.recording(readings, into: saved, now: now, calendar: calendar,
+                                                  retentionDays: retention, period: periodKey)
             if history != saved {
                 try save(history)
             }
@@ -336,9 +374,10 @@ public struct UsageHistoryStore: Sendable {
     /// The pure part of `record`: the history with the readings added and old samples dropped.
     public static func recording(_ readings: [VolumeUsageReading], into history: UsageHistory, now: Date,
                                  calendar: Calendar = .current,
-                                 retentionDays: Int = UsageHistoryStore.retentionDays) -> (UsageHistory, [String]) {
+                                 retentionDays: Int = UsageHistoryStore.retentionDays,
+                                 period: ((Date) -> String)? = nil) -> (UsageHistory, [String]) {
         var history = history
-        let today = UsageTrend.dayKey(now, calendar: calendar)
+        let today = period?(now) ?? UsageTrend.dayKey(now, calendar: calendar)
         var added: [String] = []
         for reading in readings where reading.total > 0 {
             let sample = UsageSample(day: today, date: now, total: reading.total, free: reading.free, important: reading.important)
@@ -388,11 +427,30 @@ public struct UsageHistoryStore: Sendable {
 /// What the daily samples of one volume say: changes over a period, the average growth per day, when the disk would
 /// be full at the current pace, and the biggest jumps from one sample to the next.
 public enum UsageTrend {
-    /// The ranges the history screen offers.
-    public enum Range: Int, CaseIterable, Sendable, Identifiable {
-        case week = 7, month = 30, quarter = 90, year = 365
-        public var id: Int { rawValue }
-        public var days: Int { rawValue }
+    /// The ranges the history screen offers. The two hourly ones read the hourly history (Premium).
+    public enum Range: String, CaseIterable, Sendable, Identifiable {
+        case hours24 = "24h", weekHourly = "7d-hourly", week = "7d", month = "30d", quarter = "90d", year = "1y"
+        public var id: String { rawValue }
+
+        /// How many days back the range reaches.
+        public var days: Int {
+            switch self {
+            case .hours24: return 1
+            case .weekHourly, .week: return 7
+            case .month: return 30
+            case .quarter: return 90
+            case .year: return 365
+            }
+        }
+
+        /// True for the ranges drawn from hourly readings.
+        public var isHourly: Bool { self == .hours24 || self == .weekHourly }
+    }
+
+    /// The `yyyy-MM-dd'T'HH` key of a date's hour.
+    public static func hourKey(_ date: Date, calendar: Calendar = .current) -> String {
+        let parts = calendar.dateComponents([.year, .month, .day, .hour], from: date)
+        return String(format: "%04d-%02d-%02dT%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0, parts.hour ?? 0)
     }
 
     /// One rise from one sample to the next.
@@ -661,6 +719,31 @@ public enum UsageHistoryDemo {
         return UsageHistory(volumes: [
             VolumeUsageHistory(id: "DEMO-STARTUP", name: "Macintosh HD", path: "/", isStartup: true, lastSeen: now, samples: startup),
             VolumeUsageHistory(id: "DEMO-BACKUP", name: "Backup", path: "/Volumes/Backup", isStartup: false, lastSeen: now, samples: backup),
+        ])
+    }
+}
+
+extension UsageHistoryDemo {
+    /// Made-up hourly readings for the last `days` days, for the screen tour: the startup disk rises in the working
+    /// hours, drops a little at night when caches are purged, and gets one big download.
+    public static func hourly(now: Date = Date(), days: Int = 7, calendar: Calendar = .current) -> UsageHistory {
+        let total: Int64 = 994_662_584_320
+        var used = 790_000_000_000.0
+        var samples: [UsageSample] = []
+        let hours = days * 24
+        for back in stride(from: hours, through: 0, by: -1) {
+            let date = now.addingTimeInterval(-Double(back) * 3_600)
+            let hour = calendar.component(.hour, from: date)
+            let working = (9...18).contains(hour)
+            used += working ? 260_000_000 + sin(Double(back) / 2.3) * 180_000_000 : -70_000_000
+            if back == 30 { used += 6_400_000_000 }
+            if back == 52 { used -= 3_100_000_000 }
+            let free = Int64(Double(total) - used)
+            samples.append(UsageSample(day: UsageTrend.hourKey(date, calendar: calendar), date: date, total: total,
+                                       free: max(0, free - 4_000_000_000), important: free))
+        }
+        return UsageHistory(volumes: [
+            VolumeUsageHistory(id: "DEMO-STARTUP", name: "Macintosh HD", path: "/", isStartup: true, lastSeen: now, samples: samples),
         ])
     }
 }

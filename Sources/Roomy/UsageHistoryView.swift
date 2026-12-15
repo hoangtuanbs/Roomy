@@ -72,6 +72,8 @@ private extension UsageTrend.Range {
     /// The short label on the range picker.
     var shortLabel: LocalizedStringKey {
         switch self {
+        case .hours24: return "24H"
+        case .weekHourly: return "7D hourly"
         case .week: return "7D"
         case .month: return "30D"
         case .quarter: return "90D"
@@ -82,6 +84,8 @@ private extension UsageTrend.Range {
     /// What VoiceOver says for the range picker.
     var spokenLabel: LocalizedStringKey {
         switch self {
+        case .hours24: return "Last 24 hours"
+        case .weekHourly: return "Last 7 days, hourly"
         case .week: return "Last 7 days"
         case .month: return "Last 30 days"
         case .quarter: return "Last 90 days"
@@ -116,7 +120,11 @@ private struct UsageHistoryHeader: View {
 
 /// The controls, the chart, the four figures and the biggest jumps, on the well.
 private struct UsageHistoryContent: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
+        let locked = model.usageHistory.isLocked
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
                 UsageControls()
@@ -125,10 +133,14 @@ private struct UsageHistoryContent: View {
                     .entrance(index: 1)
                 UsageStatsRow()
                     .entrance(index: 2)
-                UsageJumpsSection()
-                    .entrance(index: 3)
+                // The jumps are read from the hourly readings, which a free copy does not have: they are left out.
+                if !locked {
+                    UsageJumpsSection()
+                        .entrance(index: 3)
+                }
             }
             .padding(18)
+            .animation(Motion.smooth.unless(reduceMotion), value: locked)
         }
     }
 }
@@ -174,7 +186,7 @@ private struct UsageControls: View {
 
             Picker("Range", selection: rangeSelection) {
                 ForEach(UsageTrend.Range.allCases) { range in
-                    Text(range.shortLabel)
+                    rangeLabel(range, locked: range.isHourly && !usage.isPremium)
                         .tag(range)
                         .accessibilityLabel(range.spokenLabel)
                 }
@@ -182,6 +194,16 @@ private struct UsageControls: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .fixedSize()
+        }
+    }
+
+    /// A range's segment: its label, with a lock beside the hourly ones when Premium is not on.
+    @ViewBuilder
+    private func rangeLabel(_ range: UsageTrend.Range, locked: Bool) -> some View {
+        if locked {
+            Label(range.shortLabel, systemImage: "lock.fill")
+        } else {
+            Text(range.shortLabel)
         }
     }
 
@@ -204,20 +226,36 @@ private struct UsageChartCard: View {
 
     var body: some View {
         let usage = model.usageHistory
+        Group {
+            if usage.isLocked {
+                UsageLockedCard()
+                    .transition(.opacity.combined(with: .scale(scale: 0.98)))
+            } else {
+                card
+            }
+        }
+        .animation(Motion.smooth.unless(reduceMotion), value: usage.isLocked)
+    }
+
+    private var card: some View {
+        let usage = model.usageHistory
         let volume = usage.volume
         let range = usage.range
         let samples = usage.samples
         let total = volume?.latest?.total ?? 0
-        let change: Int64? = volume.flatMap { UsageTrend.change($0.samples, overDays: range.days, now: usage.now()) }
+        // The hourly ranges compare the first and last reading on show; the daily ones use the day counts.
+        let change: Int64? = range.isHourly
+            ? Self.change(of: samples)
+            : volume.flatMap { UsageTrend.change($0.samples, overDays: range.days, now: usage.now()) }
         let drawKey = "\(volume?.id ?? "")|\(range.rawValue)"
 
-        VStack(alignment: .leading, spacing: Space.m) {
+        return VStack(alignment: .leading, spacing: Space.m) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Used space")
                     .font(.headline)
                 Spacer()
                 if let change {
-                    Text(String(format: String(localized: "%@ in %lld days"), SpaceChangeText.signed(change), range.days))
+                    Text(Self.changeTitle(change, range: range))
                         .font(.callout.weight(.medium))
                         .monospacedDigit()
                         .foregroundStyle(UsageChangeColor.of(change))
@@ -226,9 +264,12 @@ private struct UsageChartCard: View {
             }
 
             if samples.count < 2 {
-                Text("Not enough days recorded in this range yet.")
+                Text(range.isHourly
+                     ? "Hourly readings start now. Come back in a few hours to see the first change."
+                     : "Not enough days recorded in this range yet.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity, minHeight: 260)
             } else {
                 chart(samples: samples, total: total, range: range)
@@ -250,6 +291,21 @@ private struct UsageChartCard: View {
             try? await Task.sleep(for: .milliseconds(16))
             withAnimation(.easeOut(duration: 0.9)) { drawProgress = 1 }
         }
+    }
+
+    /// The change from the first sample to the last, for the hourly ranges. Nil with fewer than two samples.
+    private static func change(of samples: [UsageSample]) -> Int64? {
+        guard samples.count >= 2, let first = samples.first, let last = samples.last else { return nil }
+        return last.used - first.used
+    }
+
+    /// "+2 GB in 7 days", or "in 24 hours" for the last day.
+    private static func changeTitle(_ change: Int64, range: UsageTrend.Range) -> String {
+        let signed = SpaceChangeText.signed(change)
+        if range == .hours24 {
+            return String(format: String(localized: "%@ in 24 hours"), signed)
+        }
+        return String(format: String(localized: "%@ in %lld days"), signed, range.days)
     }
 
     private func chart(samples: [UsageSample], total: Int64, range: UsageTrend.Range) -> some View {
@@ -303,7 +359,7 @@ private struct UsageChartCard: View {
                     .foregroundStyle(UsageColors.teal)
                     .annotation(position: .top, spacing: 10,
                                 overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
-                        UsageTooltip(sample: sample, change: hoveredChange)
+                        UsageTooltip(sample: sample, change: hoveredChange, hourly: range.isHourly)
                     }
             }
         }
@@ -380,7 +436,67 @@ private struct UsageChartCard: View {
             return (.month, 1, Date.FormatStyle.dateTime.month(.abbreviated))
         case .year:
             return (.month, 2, Date.FormatStyle.dateTime.month(.abbreviated))
+        case .hours24:
+            return (.hour, 4, Date.FormatStyle.dateTime.hour())
+        case .weekHourly:
+            return (.day, 1, Date.FormatStyle.dateTime.weekday(.abbreviated))
         }
+    }
+}
+
+/// What a copy without Premium sees where the hourly chart would be: a blurred, made-up curve behind a short note.
+private struct UsageLockedCard: View {
+    /// A made-up week of hourly readings for the backdrop, made once.
+    private static let backdrop: [UsageSample] = UsageHistoryDemo.hourly().volumes.first?.samples ?? []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            Text("Used space")
+                .font(.headline)
+            ZStack {
+                Chart {
+                    ForEach(Self.backdrop, id: \.day) { sample in
+                        AreaMark(x: .value("Date", sample.date), y: .value("Used", Double(sample.used)))
+                            .interpolationMethod(.catmullRom)
+                            .foregroundStyle(UsageColors.area)
+                        LineMark(x: .value("Date", sample.date), y: .value("Used", Double(sample.used)))
+                            .interpolationMethod(.catmullRom)
+                            .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                            .foregroundStyle(LinearGradient.usageHistory)
+                    }
+                }
+                .chartXAxis(.hidden)
+                .chartYAxis(.hidden)
+                .blur(radius: 6)
+                .opacity(0.35)
+                .accessibilityHidden(true)
+
+                VStack(spacing: Space.m) {
+                    ZStack {
+                        Circle()
+                            .fill(LinearGradient.usageHistory)
+                            .frame(width: 44, height: 44)
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(.white)
+                    }
+                    .accessibilityHidden(true)
+                    Text("Hourly tracking is part of Premium")
+                        .font(.headline)
+                        .multilineTextAlignment(.center)
+                    Text("See how each disk changed hour by hour over the last week. Premium records a reading every hour while RoomyDisk runs.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 360)
+                }
+                .padding(Space.l)
+            }
+            .frame(maxWidth: .infinity, minHeight: 260, maxHeight: 260)
+            .clipped()
+        }
+        .padding(Space.l)
+        .card(hoverable: false)
     }
 }
 
@@ -388,10 +504,14 @@ private struct UsageChartCard: View {
 private struct UsageTooltip: View {
     let sample: UsageSample
     let change: Int64?
+    /// Hourly readings show the time as well as the day.
+    var hourly = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(sample.date.formatted(date: .abbreviated, time: .omitted))
+            Text(hourly
+                 ? sample.date.formatted(date: .abbreviated, time: .shortened)
+                 : sample.date.formatted(date: .abbreviated, time: .omitted))
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Text(sample.used.bytes)
@@ -546,20 +666,28 @@ private struct UsageJumpRow: View {
         let usage = model.usageHistory
         let volume = usage.volume
         let connected = usage.isConnected
+        let hourly = usage.range.isHourly
         let gapDays = Calendar.current.dateComponents(
             [.day],
             from: Calendar.current.startOfDay(for: jump.previousDate),
             to: Calendar.current.startOfDay(for: jump.date)
         ).day ?? 0
+        // Hourly readings are an hour apart; a gap over an hour and five minutes means some were missed.
+        let showSince = hourly
+            ? jump.date.timeIntervalSince(jump.previousDate) > 65 * 60
+            : gapDays > 1
 
         HStack(spacing: 12) {
             IconTile(symbol: "arrow.up.right", gradient: .tile(SpaceChangesView.grewColor), size: 30)
             VStack(alignment: .leading, spacing: 2) {
-                Text(jump.date.formatted(.dateTime.month(.abbreviated).day()))
+                Text(hourly
+                     ? jump.date.formatted(date: .abbreviated, time: .shortened)
+                     : jump.date.formatted(.dateTime.month(.abbreviated).day()))
                     .font(.body.weight(.medium))
-                if gapDays > 1 {
+                if showSince {
                     Text(String(format: String(localized: "since %@"),
-                                jump.previousDate.formatted(date: .abbreviated, time: .omitted)))
+                                jump.previousDate.formatted(date: .abbreviated,
+                                                            time: hourly ? .shortened : .omitted)))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

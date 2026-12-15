@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import RoomyCore
 import UserNotifications
@@ -22,16 +23,30 @@ final class UsageMonitor {
     static let jumpPercentKey = "usageJumpThresholdPercent"
     static let fullAlertKey = "usageFullAlertEnabled"
     static let fullDaysKey = "usageFullWithinDays"
+    /// Whether Premium also records every hour (the last week). On by default; Premium is still required.
+    static let hourlyEnabledKey = "usageHourlyEnabled"
 
     private static let schedulerIdentifier = "io.github.hoangtuanbs.Roomy.usage-history"
     private static let gigabyte: Int64 = 1_000_000_000
 
     private var activity: NSBackgroundActivityScheduler?
+    private var wakeObserver: NSObjectProtocol?
     private var isRecording = false
 
     /// Whether the history is recorded at all. On by default.
     static var isEnabled: Bool {
         AppEnvironment.defaults.object(forKey: enabledKey) as? Bool ?? true
+    }
+
+    /// What this copy of RoomyDisk may use: the saved Premium flag, or the launch option that forces it.
+    static var entitlements: Entitlements { Entitlements.current(defaults: AppEnvironment.defaults) }
+
+    /// The entitlements hourly readings are recorded under: Premium when hourly recording is on in Settings, otherwise
+    /// free, so nothing hourly is read or written.
+    static var recordingEntitlements: Entitlements {
+        let current = entitlements
+        let hourlyOn = AppEnvironment.defaults.object(forKey: hourlyEnabledKey) as? Bool ?? true
+        return hourlyOn ? current : .free
     }
 
     /// The alert rules as set in Settings.
@@ -57,17 +72,25 @@ final class UsageMonitor {
 
     // MARK: Schedule
 
-    /// Records today's usage now and then every hour while RoomyDisk runs. Does nothing in the flow test, the screen
-    /// tour, the background check, or when recording is off.
+    /// Records today's usage now and then every hour while RoomyDisk runs, and again after each wake from sleep (the
+    /// hours slept through are not filled in). Does nothing in the flow test, the screen tour, the background check, or
+    /// when recording is off.
     func start() {
         guard !AppEnvironment.isFlowTest, !AppEnvironment.isScreenTour, !AppEnvironment.isBackgroundCheck,
               Self.isEnabled else { return }
         Task { await recordNow() }
+        if wakeObserver == nil {
+            wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+            ) { _ in
+                Task { @MainActor in await self.recordNow() }
+            }
+        }
         guard activity == nil else { return }
         let scheduler = NSBackgroundActivityScheduler(identifier: Self.schedulerIdentifier)
         scheduler.repeats = true
         scheduler.interval = 60 * 60
-        scheduler.tolerance = 15 * 60
+        scheduler.tolerance = 10 * 60
         scheduler.qualityOfService = .utility
         scheduler.schedule { completion in
             Task { @MainActor in
@@ -82,6 +105,10 @@ final class UsageMonitor {
     func stop() {
         activity?.invalidate()
         activity = nil
+        if let wakeObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver)
+            self.wakeObserver = nil
+        }
     }
 
     // MARK: Recording
@@ -93,7 +120,7 @@ final class UsageMonitor {
         guard Self.isEnabled, !isRecording else { return 0 }
         isRecording = true
         defer { isRecording = false }
-        guard let recorded = await Self.record(now: now) else { return 0 }
+        guard let recorded = await Self.record(now: now, entitlements: Self.recordingEntitlements) else { return 0 }
         let posted = await Self.postAlerts(history: recorded.history, volumes: recorded.read, now: now)
         if MainWindow.model?.usageHistory.loaded == true {
             MainWindow.model?.usageHistory.load()
@@ -101,14 +128,19 @@ final class UsageMonitor {
         return posted
     }
 
-    /// Reads every recorded volume and saves today's sample of each that has none. Runs off the main thread. Returns
-    /// the history as saved and the ids of the volumes read, or nil when the save fails.
+    /// Reads every recorded volume and saves today's sample of each that has none, and with `entitlements` that allow
+    /// hourly tracking (Premium) this hour's sample too. Runs off the main thread. Returns the daily history as saved
+    /// and the ids of the volumes read, or nil when the daily save fails.
     nonisolated static func record(source: any VolumeUsageSource = AppEnvironment.usageSource,
                                    store: UsageHistoryStore = AppEnvironment.usageHistoryStore,
-                                   now: Date) async -> (history: UsageHistory, read: Set<String>)? {
+                                   now: Date,
+                                   entitlements: Entitlements = .free) async -> (history: UsageHistory, read: Set<String>)? {
         await Task.detached(priority: .utility) { () -> (history: UsageHistory, read: Set<String>)? in
             let readings = source.read()
             guard let result = try? store.record(readings, now: now) else { return nil }
+            if entitlements.allows(.hourlyUsage) {
+                _ = try? store.recordHourly(readings, now: now, entitlements: entitlements)
+            }
             return (result.history, Set(readings.map(\.id)))
         }.value
     }

@@ -214,12 +214,17 @@ enum ScreenTour {
     /// then a year, then the backup drive. The history is also what the menu bar sparkline shot shows.
     private static func usageHistoryShots(model: AppModel, shot: @MainActor (String, Double) async -> Void) async {
         try? AppEnvironment.usageHistoryStore.save(UsageHistoryDemo.history(now: Date()))
+        let hourlyDemo = UsageHistoryDemo.hourly(now: Date())
+        try? AppEnvironment.usageHistoryStore.hourly.save(hourlyDemo)
         model.openUsageHistory()
         let start = Date()
         while !model.usageHistory.loaded && Date().timeIntervalSince(start) < 20 {
             try? await Task.sleep(for: .milliseconds(250))
         }
-        if model.usageHistory.history.isEmpty { model.usageHistory.show(UsageHistoryDemo.history()) }
+        if model.usageHistory.history.isEmpty { model.usageHistory.show(UsageHistoryDemo.history(), hourly: hourlyDemo) }
+        if model.usageHistory.hourlyHistory.isEmpty {
+            model.usageHistory.show(model.usageHistory.history, hourly: hourlyDemo)
+        }
         let volumes = model.usageHistory.history.volumes
         for volume in volumes {
             print("tour: usage history \(volume.name) has \(volume.samples.count) samples")
@@ -233,8 +238,23 @@ enum ScreenTour {
         if volumes.count > 1 { model.usageHistory.selectedVolumeID = volumes[1].id }
         await shot("29-usage-history-backup", 2)
 
-        model.usageHistory.range = .month
+        // Hourly: the startup disk again, with Premium on, then the last day, then the same week as a free copy sees it.
         model.usageHistory.selectedVolumeID = nil
+        model.usageHistory.isPremium = true
+        model.usageHistory.range = .weekHourly
+        print("tour: usage history hourly week has \(model.usageHistory.samples.count) samples "
+              + "(\(model.usageHistory.hourlyHistory.volumes.first?.samples.count ?? 0) recorded)")
+        await shot("31-usage-history-hourly", 2.5)
+        model.usageHistory.range = .hours24
+        print("tour: usage history last 24 hours has \(model.usageHistory.samples.count) samples")
+        await shot("32-usage-history-24h", 2)
+        model.usageHistory.isPremium = false
+        model.usageHistory.range = .weekHourly
+        print("tour: usage history locked for a free copy: \(model.usageHistory.isLocked)")
+        await shot("33-usage-history-locked", 2)
+
+        model.usageHistory.isPremium = UsageMonitor.entitlements.isPremium
+        model.usageHistory.range = .month
         model.showUsageHistory = false
     }
 

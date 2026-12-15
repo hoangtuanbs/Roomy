@@ -16,6 +16,11 @@ extension LinearGradient {
 @Observable
 final class UsageHistoryModel {
     private(set) var history = UsageHistory()
+    /// The hourly readings of the last week, kept beside the daily file. Only read or shown with Premium.
+    private(set) var hourlyHistory = UsageHistory()
+    /// Whether the hourly ranges are unlocked. Read from the saved flag and launch options on each load; the screen
+    /// tour sets it directly.
+    var isPremium = UsageMonitor.entitlements.isPremium
     private(set) var loaded = false
     private(set) var isLoading = false
     /// A load was asked for while one ran; it runs again when that one finishes, so a new record is not missed.
@@ -30,6 +35,7 @@ final class UsageHistoryModel {
 
     /// Reads the history file again, off the main thread.
     func load() {
+        isPremium = UsageMonitor.entitlements.isPremium
         guard !isLoading else {
             reloadWhenDone = true
             return
@@ -39,23 +45,25 @@ final class UsageHistoryModel {
         let store = AppEnvironment.usageHistoryStore
         Task.detached {
             let history = store.load()
+            let hourly = store.hourly.load()
             // The file is shown at once; which disks are connected (a share that does not answer can take seconds)
             // follows.
-            await self.finish(history, connected: nil)
+            await self.finish(history, hourly: hourly, connected: nil)
             let connected = Set(await AppEnvironment.volumeLister.list().filter(\.isResponding).map(\.path))
             await self.finishConnected(connected)
         }
     }
 
-    /// Shows this history instead of the file. The screen tour uses it with made-up history.
-    func show(_ history: UsageHistory, connected: Set<String>? = nil) {
-        finish(history, connected: connected ?? Set(history.volumes.map(\.path)))
+    /// Shows this history instead of the file. The screen tour and the flow test use it with made-up history.
+    func show(_ history: UsageHistory, hourly: UsageHistory = UsageHistory(), connected: Set<String>? = nil) {
+        finish(history, hourly: hourly, connected: connected ?? Set(history.volumes.map(\.path)))
     }
 
-    private func finish(_ history: UsageHistory, connected: Set<String>?) {
+    private func finish(_ history: UsageHistory, hourly: UsageHistory, connected: Set<String>?) {
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         withAnimation(Motion.smooth.unless(reduceMotion)) {
             self.history = history
+            self.hourlyHistory = hourly
             if let connected { connectedPaths = connected }
             if let id = selectedVolumeID, history.volume(id) == nil { selectedVolumeID = nil }
             loaded = true
@@ -75,11 +83,19 @@ final class UsageHistoryModel {
         return history.volumes.first
     }
 
-    /// The samples of the volume on show inside the chosen range, oldest first.
+    /// The samples of the volume on show inside the chosen range, oldest first. The hourly ranges read the hourly
+    /// readings, and only with Premium; without it they are empty.
     var samples: [UsageSample] {
         guard let volume else { return [] }
+        if range.isHourly {
+            guard isPremium, let hourly = hourlyHistory.volume(volume.id) else { return [] }
+            return UsageTrend.samples(hourly.samples, lastDays: range.days, now: now())
+        }
         return UsageTrend.samples(volume.samples, lastDays: range.days, now: now())
     }
+
+    /// True when the range on show is an hourly one and Premium is not on, so the chart is replaced by the upgrade card.
+    var isLocked: Bool { range.isHourly && !isPremium }
 
     /// True when the volume on show is connected now, so it can be scanned.
     var isConnected: Bool {
@@ -99,8 +115,9 @@ final class UsageHistoryModel {
     /// Empties the history file and the screen.
     func clear() {
         try? AppEnvironment.usageHistoryStore.clear()
+        try? AppEnvironment.usageHistoryStore.hourly.clear()
         AppEnvironment.defaults.removeObject(forKey: UsageMonitor.lastAlertsKey)
-        finish(UsageHistory(), connected: connectedPaths)
+        finish(UsageHistory(), hourly: UsageHistory(), connected: connectedPaths)
         // A load that read the file before it was removed would bring it back on screen; read again after it.
         if isLoading { reloadWhenDone = true }
     }

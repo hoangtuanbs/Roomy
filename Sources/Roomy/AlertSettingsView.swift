@@ -28,7 +28,7 @@ struct AlertSettingsView: View {
                 .tabItem { Label("Watched Folders", systemImage: "eye") }
                 .tag(Tab.watch)
             UsageSettings()
-                .frame(width: 480, height: 400)
+                .frame(width: 480, height: 440)
                 .tabItem { Label("Usage History", systemImage: "chart.xyaxis.line") }
                 .tag(Tab.usage)
             UpdateSettings()
@@ -125,8 +125,17 @@ private struct UsageSettings: View {
     @AppStorage(UsageMonitor.jumpPercentKey, store: AppEnvironment.defaults) private var jumpPercent = 5
     @AppStorage(UsageMonitor.fullAlertKey, store: AppEnvironment.defaults) private var fullAlert = true
     @AppStorage(UsageMonitor.fullDaysKey, store: AppEnvironment.defaults) private var fullDays = 30
+    @AppStorage(UsageMonitor.hourlyEnabledKey, store: AppEnvironment.defaults) private var hourlyRecording = true
+    /// Read so the rows update when the saved Premium flag changes; the launch options still win (see `isPremium`).
+    @AppStorage(Entitlements.premiumKey, store: AppEnvironment.defaults) private var savedPremium = false
     @State private var permissionDenied = false
     @State private var confirmingClear = false
+
+    /// Whether Premium is on, from the saved flag or the launch option that forces it.
+    private var isPremium: Bool {
+        _ = savedPremium
+        return UsageMonitor.entitlements.isPremium
+    }
 
     var body: some View {
         Form {
@@ -135,6 +144,23 @@ private struct UsageSettings: View {
                     .onChange(of: recording) { _, on in
                         if on { UsageMonitor.shared.start() } else { UsageMonitor.shared.stop() }
                     }
+                if isPremium {
+                    Toggle("Also record every hour (last 7 days)", isOn: $hourlyRecording)
+                        .disabled(!recording)
+                } else {
+                    HStack {
+                        Label("Hourly tracking", systemImage: "lock.fill")
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text("Premium")
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(LinearGradient.usageHistory))
+                            .foregroundStyle(.white)
+                    }
+                    .help("Hourly readings of the last week are part of RoomyDisk Premium.")
+                }
             } footer: {
                 Text("RoomyDisk notes how full each disk is once a day while it runs, and in the background check. The history stays on this Mac for two years.")
                     .font(.footnote)
@@ -200,6 +226,7 @@ private struct UsageSettings: View {
             model.usageHistory.clear()
         } else {
             try? AppEnvironment.usageHistoryStore.clear()
+            try? AppEnvironment.usageHistoryStore.hourly.clear()
             UsageMonitor.clearAlertRecord()
         }
     }
