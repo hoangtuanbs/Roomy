@@ -322,9 +322,11 @@ private struct UsageChartCard: View {
         }
         .chartPlotStyle { plot in
             plot.mask {
+                // Taller than the plot, so the tooltip and the capacity label above the line are not cut off.
                 GeometryReader { geo in
                     Rectangle()
-                        .frame(width: geo.size.width * drawProgress, height: geo.size.height)
+                        .frame(width: (geo.size.width + 120) * drawProgress, height: geo.size.height + 160)
+                        .offset(x: -60, y: -80)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 }
             }
