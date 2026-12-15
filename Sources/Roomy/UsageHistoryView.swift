@@ -243,7 +243,11 @@ private struct UsageChartCard: View {
                 drawProgress = 1
                 return
             }
-            drawProgress = 0
+            var reset = Transaction()
+            reset.disablesAnimations = true
+            withTransaction(reset) { drawProgress = 0 }
+            await Task.yield()
+            try? await Task.sleep(for: .milliseconds(16))
             withAnimation(.easeOut(duration: 0.9)) { drawProgress = 1 }
         }
     }
@@ -449,13 +453,14 @@ private struct UsageStatsRow: View {
         if let days = usage.daysUntilFull {
             let count = Int(days.rounded(.down))
             UsageStatCard(title: "Full in",
-                          value: "\(count) \(Plural.word(count, "day", "days"))",
-                          color: days < 30 ? .red : SpaceChangesView.grewColor,
+                          value: count <= 1 ? String(localized: "Within a day")
+                              : String(format: String(localized: "%lld days"), Int64(count)),
+                          color: days <= Double(UsageMonitor.alertSettings.fullWithinDays) ? .red : SpaceChangesView.grewColor,
                           caption: usage.projectedFullDate.map {
                               String(format: String(localized: "around %@"), $0.formatted(date: .abbreviated, time: .omitted))
                           },
                           index: 3)
-        } else if sampleCount >= 3 {
+        } else if let volume = usage.volume, UsageTrend.hasEnoughHistory(volume.samples, now: usage.now()) {
             UsageStatCard(title: "Full in",
                           value: String(localized: "Not filling up"),
                           color: SpaceChangesView.shrankColor,

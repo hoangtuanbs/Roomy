@@ -170,9 +170,12 @@ struct MenuBarUsageRow: View {
         UsageTrend.samples(volume.samples, lastDays: 30, now: model.usageHistory.now())
     }
 
-    /// The change since the last recorded day before today, when both it and the live reading are known.
+    /// The change since yesterday's record, when there is one and the live reading is known. After a few days away
+    /// the last record is older than yesterday, and nothing is said rather than a wrong "since yesterday".
     private var change: Int64? {
-        guard let liveUsed, let baseline = UsageTrend.baseline(volume.samples, now: model.usageHistory.now()) else { return nil }
+        let now = model.usageHistory.now()
+        guard let liveUsed, let baseline = UsageTrend.baseline(volume.samples, now: now),
+              UsageTrend.isYesterday(baseline, now: now) else { return nil }
         return liveUsed - baseline.used
     }
 

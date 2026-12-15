@@ -92,6 +92,47 @@ final class UsageHistoryTests: XCTestCase {
 
     // MARK: Store
 
+    func testAnUnreadableFileIsMovedAsideNotOverwritten() throws {
+        try Data("{ not json".utf8).write(to: storeURL)
+        let result = try store().record([reading()], now: day(0))
+        XCTAssertEqual(result.added, ["A"])
+        let names = try FileManager.default.contentsOfDirectory(atPath: storeURL.deletingLastPathComponent().path)
+        let aside = try XCTUnwrap(names.first { $0.hasPrefix("usage-history.unreadable-") })
+        let kept = try String(contentsOf: storeURL.deletingLastPathComponent().appendingPathComponent(aside), encoding: .utf8)
+        XCTAssertEqual(kept, "{ not json")
+        XCTAssertEqual(store().load().volume("A")?.samples.count, 1)
+    }
+
+    func testAFileFromANewerVersionIsNotOverwritten() throws {
+        var newer = UsageHistory(volumes: [VolumeUsageHistory(id: "Z", name: "Z", path: "/", isStartup: true,
+                                                              lastSeen: day(0), samples: [sample(0, used: 1)])])
+        newer.version = UsageHistory.currentVersion + 1
+        try store().save(newer)
+        try store().record([reading()], now: day(1))
+        let names = try FileManager.default.contentsOfDirectory(atPath: storeURL.deletingLastPathComponent().path)
+        XCTAssertTrue(names.contains { $0.hasPrefix("usage-history.unreadable-") })
+        XCTAssertNil(store().load().volume("Z"))
+    }
+
+    func testAlertTimesOfVolumesNoLongerInTheHistoryAreDropped() {
+        let history = history(id: "V", samples: [sample(0, used: 1)])
+        let alerts: [String: Date] = ["any:V": base, "jump:V": base, "any:gone": base, "full:gone": base, "junk": base]
+        XCTAssertEqual(Set(UsageAlert.pruned(alerts, keeping: history).keys), ["any:V", "jump:V"])
+    }
+
+    func testEnoughHistoryNeedsThreeSamplesOverTwoDaysInTheWindow() {
+        XCTAssertFalse(UsageTrend.hasEnoughHistory([sample(0, used: 1), sample(1, used: 2)], now: day(1)))
+        XCTAssertTrue(UsageTrend.hasEnoughHistory(linear(start: 1, step: 0, count: 3), now: day(2)))
+        // Old samples outside the last 30 days do not count.
+        XCTAssertFalse(UsageTrend.hasEnoughHistory(linear(start: 1, step: 0, count: 3), now: day(60)))
+    }
+
+    func testIsYesterdayComparesCalendarDays() {
+        XCTAssertTrue(UsageTrend.isYesterday(sample(0, used: 1), now: day(1), calendar: calendar))
+        XCTAssertFalse(UsageTrend.isYesterday(sample(0, used: 1), now: day(3), calendar: calendar))
+        XCTAssertFalse(UsageTrend.isYesterday(sample(1, used: 1), now: day(1), calendar: calendar))
+    }
+
     func testRecordingTwiceOnTheSameDayKeepsOneSample() throws {
         let first = try store().record([reading()], now: day(0))
         XCTAssertEqual(first.added, ["A"])
@@ -102,7 +143,6 @@ final class UsageHistoryTests: XCTestCase {
         let volume = try XCTUnwrap(store().load().volume("A"))
         XCTAssertEqual(volume.samples.count, 1)
         XCTAssertEqual(volume.samples.first?.used, 500 * gb)
-        XCTAssertTrue(store().hasRecordedToday([reading()], now: day(0).addingTimeInterval(7_200)))
     }
 
     func testRecordingOnTheNextDayAddsASecondSample() throws {

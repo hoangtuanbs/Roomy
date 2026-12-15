@@ -118,7 +118,7 @@ final class UsageMonitor {
     /// Evaluates the alert rules for the volumes just read, posts a notice for each alert, and notes the alert time
     /// once its notice is added. Returns how many notices were added.
     static func postAlerts(history: UsageHistory, volumes: Set<String>, now: Date) async -> Int {
-        var alerts = lastAlerts
+        var alerts = UsageAlert.pruned(lastAlerts, keeping: history)
         let events = UsageAlert.evaluate(history, settings: alertSettings, lastAlerts: alerts,
                                          volumes: volumes, now: now)
         guard !events.isEmpty, await LowSpaceNotifier.requestPermission() else { return 0 }
@@ -131,7 +131,7 @@ final class UsageMonitor {
                                        event.volumeName, ByteFormat.string(delta))
                 content.body = String(localized: "That is more than usual. Open Usage History to see when it happened, then find what grew.")
             case .fillingUp(let days):
-                if days == 0 {
+                if days <= 1 {
                     content.title = String(format: String(localized: "%@ is almost full"), event.volumeName)
                 } else {
                     content.title = String(format: String(localized: "%@ could be full in %lld days"),

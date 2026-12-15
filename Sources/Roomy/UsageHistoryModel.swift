@@ -18,6 +18,8 @@ final class UsageHistoryModel {
     private(set) var history = UsageHistory()
     private(set) var loaded = false
     private(set) var isLoading = false
+    /// A load was asked for while one ran; it runs again when that one finishes, so a new record is not missed.
+    private var reloadWhenDone = false
     /// The volume on show; nil means the first one (the startup disk).
     var selectedVolumeID: String?
     var range: UsageTrend.Range = .month
@@ -28,13 +30,20 @@ final class UsageHistoryModel {
 
     /// Reads the history file again, off the main thread.
     func load() {
-        guard !isLoading else { return }
+        guard !isLoading else {
+            reloadWhenDone = true
+            return
+        }
         isLoading = true
+        reloadWhenDone = false
         let store = AppEnvironment.usageHistoryStore
         Task.detached {
             let history = store.load()
+            // The file is shown at once; which disks are connected (a share that does not answer can take seconds)
+            // follows.
+            await self.finish(history, connected: nil)
             let connected = Set(await AppEnvironment.volumeLister.list().filter(\.isResponding).map(\.path))
-            await self.finish(history, connected: connected)
+            await self.finishConnected(connected)
         }
     }
 
@@ -43,15 +52,21 @@ final class UsageHistoryModel {
         finish(history, connected: connected ?? Set(history.volumes.map(\.path)))
     }
 
-    private func finish(_ history: UsageHistory, connected: Set<String>) {
+    private func finish(_ history: UsageHistory, connected: Set<String>?) {
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         withAnimation(Motion.smooth.unless(reduceMotion)) {
             self.history = history
-            connectedPaths = connected
+            if let connected { connectedPaths = connected }
             if let id = selectedVolumeID, history.volume(id) == nil { selectedVolumeID = nil }
             loaded = true
-            isLoading = false
         }
+        if connected != nil { isLoading = false }
+    }
+
+    private func finishConnected(_ connected: Set<String>) {
+        connectedPaths = connected
+        isLoading = false
+        if reloadWhenDone { load() }
     }
 
     /// The volume on show: the chosen one, or the first.
@@ -86,5 +101,7 @@ final class UsageHistoryModel {
         try? AppEnvironment.usageHistoryStore.clear()
         AppEnvironment.defaults.removeObject(forKey: UsageMonitor.lastAlertsKey)
         finish(UsageHistory(), connected: connectedPaths)
+        // A load that read the file before it was removed would bring it back on screen; read again after it.
+        if isLoading { reloadWhenDone = true }
     }
 }

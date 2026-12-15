@@ -253,7 +253,7 @@ public struct UsageHistoryStore: Sendable {
     public let fileURL: URL
     public var calendar: Calendar
 
-    public init(fileURL: URL, calendar: Calendar = .current) {
+    public init(fileURL: URL, calendar: Calendar = .autoupdatingCurrent) {
         self.fileURL = fileURL
         self.calendar = calendar
     }
@@ -266,9 +266,35 @@ public struct UsageHistoryStore: Sendable {
 
     /// The saved history. Empty when there is no file or it cannot be read.
     public func load() -> UsageHistory {
-        guard let data = try? Data(contentsOf: fileURL),
-              let history = try? JSONDecoder().decode(UsageHistory.self, from: data) else { return UsageHistory() }
-        return history
+        (try? loadForWriting()) ?? UsageHistory()
+    }
+
+    /// The saved history, for a change that is saved again. A file that cannot be read, or that a newer RoomyDisk
+    /// wrote, is moved aside (`usage-history.unreadable-<time>.json`) first, so saving never overwrites it.
+    func loadForWriting() throws -> UsageHistory {
+        guard let data = try? Data(contentsOf: fileURL) else { return UsageHistory() }
+        if let history = try? JSONDecoder().decode(UsageHistory.self, from: data),
+           history.version <= UsageHistory.currentVersion {
+            return history
+        }
+        let stamp = Int(Date().timeIntervalSince1970)
+        let aside = fileURL.deletingLastPathComponent()
+            .appendingPathComponent(fileURL.deletingPathExtension().lastPathComponent + ".unreadable-\(stamp).json")
+        try FileManager.default.moveItem(at: fileURL, to: aside)
+        return UsageHistory()
+    }
+
+    /// Runs `body` holding a lock on the history, so the app and the background check never save over each other's
+    /// change. The lock is a file next to the history, released when `body` returns.
+    func withLock<T>(_ body: () throws -> T) throws -> T {
+        try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let lockPath = fileURL.path + ".lock"
+        let fd = open(lockPath, O_CREAT | O_RDWR, 0o644)
+        guard fd >= 0 else { return try body() }
+        defer { close(fd) }
+        flock(fd, LOCK_EX)
+        defer { flock(fd, LOCK_UN) }
+        return try body()
     }
 
     public func save(_ history: UsageHistory) throws {
@@ -280,8 +306,10 @@ public struct UsageHistoryStore: Sendable {
 
     /// Removes the whole history.
     public func clear() throws {
-        if FileManager.default.fileExists(atPath: fileURL.path) {
-            try FileManager.default.removeItem(at: fileURL)
+        try withLock {
+            if FileManager.default.fileExists(atPath: fileURL.path) {
+                try FileManager.default.removeItem(at: fileURL)
+            }
         }
     }
 
@@ -290,24 +318,19 @@ public struct UsageHistoryStore: Sendable {
         UsageTrend.dayKey(date, calendar: calendar)
     }
 
-    /// True when every reading already has a sample for the day of `now`, so recording would change nothing.
-    public func hasRecordedToday(_ readings: [VolumeUsageReading], now: Date = Date()) -> Bool {
-        let history = load()
-        let today = dayKey(now)
-        return readings.allSatisfy { reading in history.volume(reading.id)?.samples.last?.day == today }
-    }
-
     /// Adds today's sample for each reading that has none yet, updates each volume's name and mount point, drops
     /// samples older than `retentionDays`, and saves. Volumes that are not in `readings` keep their samples.
     /// Returns the history as saved and the ids of the volumes that got a new sample.
     @discardableResult
     public func record(_ readings: [VolumeUsageReading], now: Date = Date()) throws -> (history: UsageHistory, added: [String]) {
-        let saved = load()
-        let (history, added) = Self.recording(readings, into: saved, now: now, calendar: calendar)
-        if history != saved {
-            try save(history)
+        try withLock {
+            let saved = try loadForWriting()
+            let (history, added) = Self.recording(readings, into: saved, now: now, calendar: calendar)
+            if history != saved {
+                try save(history)
+            }
+            return (history, added)
         }
-        return (history, added)
     }
 
     /// The pure part of `record`: the history with the readings added and old samples dropped.
@@ -471,10 +494,25 @@ public enum UsageTrend {
         return last.used - before.used
     }
 
-    /// The latest sample from a day before `now`'s day, to compare the live reading against ("since yesterday").
+    /// The latest sample from a day before `now`'s day, to compare the live reading against. Nil when there is none.
     public static func baseline(_ samples: [UsageSample], now: Date, calendar: Calendar = .current) -> UsageSample? {
         let today = dayKey(now, calendar: calendar)
         return samples.last { $0.day < today }
+    }
+
+    /// True when `sample` was taken on the calendar day before `now`'s.
+    public static func isYesterday(_ sample: UsageSample, now: Date, calendar: Calendar = .current) -> Bool {
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: sample.date),
+                                           to: calendar.startOfDay(for: now)).day ?? 0
+        return days == 1
+    }
+
+    /// True when the last `days` days hold enough samples to say whether the disk is filling up: the same rule
+    /// `daysUntilFull` uses (three samples over at least two days).
+    public static func hasEnoughHistory(_ samples: [UsageSample], overDays days: Int = 30, now: Date) -> Bool {
+        let period = self.samples(samples, lastDays: days, now: now)
+        guard period.count >= 3, let first = period.first, let last = period.last else { return false }
+        return last.date.timeIntervalSince(first.date) >= 2 * 86_400
     }
 }
 
@@ -563,6 +601,15 @@ public enum UsageAlert {
             }
         }
         return events
+    }
+
+    /// The alert times of volumes that are still in the history; the others are dropped.
+    public static func pruned(_ lastAlerts: [String: Date], keeping history: UsageHistory) -> [String: Date] {
+        let ids = Set(history.volumes.map(\.id))
+        return lastAlerts.filter { key, _ in
+            guard let colon = key.firstIndex(of: ":") else { return false }
+            return ids.contains(String(key[key.index(after: colon)...]))
+        }
     }
 
     /// The alert times with these events noted at `now`.

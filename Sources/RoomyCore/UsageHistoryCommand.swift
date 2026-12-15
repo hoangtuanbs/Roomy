@@ -79,6 +79,7 @@ public struct UsageHistoryCommand {
                 return 1
             }
         }
+        let all = Dictionary(volumes.map { ($0.id, $0.samples) }, uniquingKeysWith: { a, _ in a })
         for index in volumes.indices {
             volumes[index].samples = UsageTrend.samples(volumes[index].samples, lastDays: options.days, now: now)
         }
@@ -100,13 +101,15 @@ public struct UsageHistoryCommand {
         }
         for (n, volume) in volumes.enumerated() where !volume.samples.isEmpty {
             if n > 0 { output("") }
-            output(Self.table(for: volume, now: now))
+            output(Self.table(for: volume, allSamples: all[volume.id] ?? volume.samples, now: now))
         }
         return 0
     }
 
-    /// One volume's samples as a table, newest day first, with a summary line under it.
-    public static func table(for volume: VolumeUsageHistory, now: Date) -> String {
+    /// One volume's samples as a table, newest day first, with a summary line under it worked out over the last 30
+    /// days of `allSamples` (all the volume's samples; the table's by default).
+    public static func table(for volume: VolumeUsageHistory, allSamples: [UsageSample]? = nil, now: Date) -> String {
+        let trendSamples = allSamples ?? volume.samples
         var lines = ["\(volume.name) (\(volume.path))\(volume.isStartup ? ", startup disk" : "")"]
         lines.append(pad("Day", 12) + pad("Used", 12, right: true) + pad("Free", 12, right: true)
                      + pad("Total", 12, right: true) + pad("Change", 12, right: true))
@@ -119,12 +122,12 @@ public struct UsageHistoryCommand {
                          + pad(ByteFormat.string(sample.total), 12, right: true) + pad(change, 12, right: true))
         }
         var summary: [String] = []
-        if let growth = UsageTrend.dailyGrowth(samples, overDays: 30, now: now) {
+        if let growth = UsageTrend.dailyGrowth(trendSamples, overDays: 30, now: now) {
             summary.append("average \(signed(Int64(growth))) a day")
         }
-        if let days = UsageTrend.daysUntilFull(samples, now: now) {
+        if let days = UsageTrend.daysUntilFull(trendSamples, now: now) {
             summary.append("full in about \(Int(days)) days at this pace")
-        } else if samples.count >= 3 {
+        } else if UsageTrend.hasEnoughHistory(trendSamples, now: now) {
             summary.append("not filling up")
         }
         if !summary.isEmpty { lines.append(summary.joined(separator: ", ")) }

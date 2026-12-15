@@ -1297,7 +1297,7 @@ final class FlowTest {
         // Yesterday the disk held 200 GB in use; today it holds 30 GB more, on a 500 GB disk.
         let base: Int64 = 200_000_000_000
         let total: Int64 = 500_000_000_000
-        let yesterday = now.addingTimeInterval(-86_400)
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: now) ?? now.addingTimeInterval(-86_400)
         let history = UsageHistory(volumes: [
             VolumeUsageHistory(id: "FLOW-/", name: "Macintosh HD", path: "/", isStartup: true, lastSeen: now, samples: [
                 UsageSample(day: UsageTrend.dayKey(yesterday), date: yesterday, total: total, free: total - base),
