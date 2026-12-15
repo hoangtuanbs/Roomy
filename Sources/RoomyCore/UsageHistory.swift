@@ -1,0 +1,619 @@
+import Foundation
+
+// MARK: Samples
+
+/// One day's reading of one volume: its size, what is free, and what macOS could free on its own.
+///
+/// Stored with short keys so two years of daily samples for a few disks stay small.
+public struct UsageSample: Codable, Sendable, Equatable {
+    /// The calendar day the sample belongs to, as `yyyy-MM-dd` in the time zone it was recorded in.
+    public var day: String
+    /// When the sample was read.
+    public var date: Date
+    public var total: Int64
+    /// Free right now.
+    public var free: Int64
+    /// Free plus what macOS can free when an app needs room (what Finder calls "available"). Nil when macOS does not say.
+    public var important: Int64?
+
+    public init(day: String, date: Date, total: Int64, free: Int64, important: Int64? = nil) {
+        self.day = day
+        self.date = date
+        self.total = max(0, total)
+        self.free = min(max(0, free), self.total)
+        self.important = important.map { min(max(self.free, $0), self.total) }
+    }
+
+    /// Space that macOS reports as available to the user, counting purgeable space, as Finder shows it.
+    public var available: Int64 { important ?? free }
+    /// Used space as Finder shows it: everything that is not available.
+    public var used: Int64 { total - available }
+    /// Space macOS frees by itself when it needs room, such as local snapshots and cached iCloud files.
+    public var purgeable: Int64 { available - free }
+
+    enum CodingKeys: String, CodingKey {
+        case day = "d", date = "at", total = "t", free = "f", important = "i"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(day: try c.decode(String.self, forKey: .day),
+                  date: Date(timeIntervalSince1970: try c.decode(Double.self, forKey: .date)),
+                  total: try c.decode(Int64.self, forKey: .total),
+                  free: try c.decode(Int64.self, forKey: .free),
+                  important: try c.decodeIfPresent(Int64.self, forKey: .important))
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(day, forKey: .day)
+        try c.encode(date.timeIntervalSince1970.rounded(), forKey: .date)
+        try c.encode(total, forKey: .total)
+        try c.encode(free, forKey: .free)
+        try c.encodeIfPresent(important, forKey: .important)
+    }
+}
+
+/// The daily samples of one volume, kept under the volume's UUID so a renamed volume keeps its history and a volume
+/// that is not connected keeps it until it ages out.
+public struct VolumeUsageHistory: Codable, Sendable, Equatable, Identifiable {
+    /// The volume's UUID, or `path:<mount point>` when macOS gives none.
+    public var id: String
+    /// The name the volume had when it was last seen.
+    public var name: String
+    /// The mount point it had when it was last seen.
+    public var path: String
+    public var isStartup: Bool
+    /// When the volume was last read.
+    public var lastSeen: Date
+    /// Oldest first, at most one per day.
+    public var samples: [UsageSample]
+
+    public init(id: String, name: String, path: String, isStartup: Bool, lastSeen: Date, samples: [UsageSample] = []) {
+        self.id = id
+        self.name = name
+        self.path = path
+        self.isStartup = isStartup
+        self.lastSeen = lastSeen
+        self.samples = samples
+    }
+
+    public var latest: UsageSample? { samples.last }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, path, isStartup = "startup", lastSeen = "seen", samples
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        path = try c.decode(String.self, forKey: .path)
+        isStartup = try c.decodeIfPresent(Bool.self, forKey: .isStartup) ?? false
+        lastSeen = Date(timeIntervalSince1970: try c.decode(Double.self, forKey: .lastSeen))
+        samples = try c.decode([UsageSample].self, forKey: .samples)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(name, forKey: .name)
+        try c.encode(path, forKey: .path)
+        if isStartup { try c.encode(true, forKey: .isStartup) }
+        try c.encode(lastSeen.timeIntervalSince1970.rounded(), forKey: .lastSeen)
+        try c.encode(samples, forKey: .samples)
+    }
+}
+
+/// Every volume's daily samples. The startup disk comes first, then the others by name.
+public struct UsageHistory: Codable, Sendable, Equatable {
+    public static let currentVersion = 1
+    public var version: Int
+    public var volumes: [VolumeUsageHistory]
+
+    public init(volumes: [VolumeUsageHistory] = []) {
+        self.version = Self.currentVersion
+        self.volumes = volumes
+    }
+
+    public var isEmpty: Bool { volumes.allSatisfy { $0.samples.isEmpty } }
+
+    public func volume(_ id: String) -> VolumeUsageHistory? {
+        volumes.first { $0.id == id }
+    }
+
+    /// Sorts the volumes: the startup disk first, then by name.
+    mutating func sortVolumes() {
+        volumes.sort { a, b in
+            if a.isStartup != b.isStartup { return a.isStartup }
+            return a.name.localizedStandardCompare(b.name) == .orderedAscending
+        }
+    }
+}
+
+// MARK: Readings
+
+/// What one volume holds right now, as `UsageHistoryStore.record` stores it.
+public struct VolumeUsageReading: Sendable, Equatable {
+    public var id: String
+    public var name: String
+    public var path: String
+    public var isStartup: Bool
+    public var total: Int64
+    public var free: Int64
+    public var important: Int64?
+
+    public init(id: String, name: String, path: String, isStartup: Bool, total: Int64, free: Int64, important: Int64? = nil) {
+        self.id = id
+        self.name = name
+        self.path = path
+        self.isStartup = isStartup
+        self.total = total
+        self.free = free
+        self.important = important
+    }
+
+    /// Used space as Finder shows it.
+    public var used: Int64 {
+        UsageSample(day: "", date: Date(), total: total, free: free, important: important).used
+    }
+}
+
+/// Reads the volumes whose use is recorded.
+public protocol VolumeUsageSource: Sendable {
+    func read() -> [VolumeUsageReading]
+}
+
+/// Reads the startup disk and every other local disk that can be written to: internal, external and removable drives.
+/// Network shares, disk images and read-only volumes are left out. Uses `VolumeLister`, which reads the mount table
+/// without contacting any volume, and then asks each local volume for its UUID and capacity.
+public struct SystemVolumeUsageSource: VolumeUsageSource {
+    public var lister: VolumeLister
+    /// The UUID of the volume mounted at a path; nil when macOS gives none.
+    public var uuid: @Sendable (String) -> String?
+    /// Total, free and available-for-important-usage of the volume mounted at a path.
+    public var capacity: @Sendable (String) -> (total: Int64, free: Int64, important: Int64?)?
+
+    public init(lister: VolumeLister = VolumeLister(),
+                uuid: @escaping @Sendable (String) -> String? = SystemVolumeUsageSource.systemUUID,
+                capacity: @escaping @Sendable (String) -> (total: Int64, free: Int64, important: Int64?)? = SystemVolumeUsageSource.systemCapacity) {
+        self.lister = lister
+        self.uuid = uuid
+        self.capacity = capacity
+    }
+
+    public func read() -> [VolumeUsageReading] {
+        lister.listNow().compactMap { volume in
+            guard Self.isRecorded(volume) else { return nil }
+            let isStartup = volume.kind == .startup
+            let reading = capacity(volume.path)
+            let total = reading?.total ?? volume.totalBytes
+            guard total > 0 else { return nil }
+            // The startup disk's own UUID belongs to the sealed system snapshot, which changes with every macOS update;
+            // the data volume's UUID stays the same.
+            let idPath = isStartup && FileManager.default.fileExists(atPath: "/System/Volumes/Data") ? "/System/Volumes/Data" : volume.path
+            let id = uuid(idPath) ?? uuid(volume.path) ?? "path:" + volume.path
+            return VolumeUsageReading(id: id, name: volume.name, path: volume.path, isStartup: isStartup,
+                                      total: total, free: reading?.free ?? volume.freeBytes,
+                                      important: reading?.important ?? volume.freeBytes)
+        }
+    }
+
+    /// Whether a listed volume's use is recorded: local, answering, writable, and not a disk image.
+    public static func isRecorded(_ volume: MountedVolume) -> Bool {
+        guard volume.isResponding else { return false }
+        switch volume.kind {
+        case .startup: return true
+        case .internalOther, .external, .removable: return !volume.isReadOnly
+        case .network, .diskImage: return false
+        }
+    }
+
+    public static let systemUUID: @Sendable (String) -> String? = { path in
+        let values = try? URL(fileURLWithPath: path).resourceValues(forKeys: [.volumeUUIDStringKey])
+        return values?.volumeUUIDString
+    }
+
+    public static let systemCapacity: @Sendable (String) -> (total: Int64, free: Int64, important: Int64?)? = { path in
+        #if os(macOS)
+        let keys: Set<URLResourceKey> = [.volumeTotalCapacityKey, .volumeAvailableCapacityKey,
+                                         .volumeAvailableCapacityForImportantUsageKey]
+        guard let values = try? URL(fileURLWithPath: path).resourceValues(forKeys: keys),
+              let total = values.volumeTotalCapacity, let free = values.volumeAvailableCapacity else { return nil }
+        return (Int64(total), Int64(free), values.volumeAvailableCapacityForImportantUsage)
+        #else
+        let keys: Set<URLResourceKey> = [.volumeTotalCapacityKey, .volumeAvailableCapacityKey]
+        guard let values = try? URL(fileURLWithPath: path).resourceValues(forKeys: keys),
+              let total = values.volumeTotalCapacity, let free = values.volumeAvailableCapacity else { return nil }
+        return (Int64(total), Int64(free), nil)
+        #endif
+    }
+}
+
+/// Fixed readings, for the tests, the flow test and the screen tour.
+public struct FixedVolumeUsageSource: VolumeUsageSource {
+    public var readings: [VolumeUsageReading]
+
+    public init(_ readings: [VolumeUsageReading]) {
+        self.readings = readings
+    }
+
+    public func read() -> [VolumeUsageReading] { readings }
+}
+
+// MARK: Store
+
+/// The daily usage history, kept as compact JSON (normally
+/// ~/Library/Application Support/RoomyDisk/usage-history.json). One sample per volume per day; samples older than
+/// `retentionDays` are dropped when a new one is recorded.
+public struct UsageHistoryStore: Sendable {
+    /// About two years.
+    public static let retentionDays = 731
+
+    public let fileURL: URL
+    public var calendar: Calendar
+
+    public init(fileURL: URL, calendar: Calendar = .current) {
+        self.fileURL = fileURL
+        self.calendar = calendar
+    }
+
+    public static var standard: UsageHistoryStore {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSHomeDirectory() + "/Library/Application Support")
+        return UsageHistoryStore(fileURL: support.appendingPathComponent("RoomyDisk/usage-history.json"))
+    }
+
+    /// The saved history. Empty when there is no file or it cannot be read.
+    public func load() -> UsageHistory {
+        guard let data = try? Data(contentsOf: fileURL),
+              let history = try? JSONDecoder().decode(UsageHistory.self, from: data) else { return UsageHistory() }
+        return history
+    }
+
+    public func save(_ history: UsageHistory) throws {
+        try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        try encoder.encode(history).write(to: fileURL, options: .atomic)
+    }
+
+    /// Removes the whole history.
+    public func clear() throws {
+        if FileManager.default.fileExists(atPath: fileURL.path) {
+            try FileManager.default.removeItem(at: fileURL)
+        }
+    }
+
+    /// The `yyyy-MM-dd` day of a date in this store's calendar.
+    public func dayKey(_ date: Date) -> String {
+        UsageTrend.dayKey(date, calendar: calendar)
+    }
+
+    /// True when every reading already has a sample for the day of `now`, so recording would change nothing.
+    public func hasRecordedToday(_ readings: [VolumeUsageReading], now: Date = Date()) -> Bool {
+        let history = load()
+        let today = dayKey(now)
+        return readings.allSatisfy { reading in history.volume(reading.id)?.samples.last?.day == today }
+    }
+
+    /// Adds today's sample for each reading that has none yet, updates each volume's name and mount point, drops
+    /// samples older than `retentionDays`, and saves. Volumes that are not in `readings` keep their samples.
+    /// Returns the history as saved and the ids of the volumes that got a new sample.
+    @discardableResult
+    public func record(_ readings: [VolumeUsageReading], now: Date = Date()) throws -> (history: UsageHistory, added: [String]) {
+        let saved = load()
+        let (history, added) = Self.recording(readings, into: saved, now: now, calendar: calendar)
+        if history != saved {
+            try save(history)
+        }
+        return (history, added)
+    }
+
+    /// The pure part of `record`: the history with the readings added and old samples dropped.
+    public static func recording(_ readings: [VolumeUsageReading], into history: UsageHistory, now: Date,
+                                 calendar: Calendar = .current,
+                                 retentionDays: Int = UsageHistoryStore.retentionDays) -> (UsageHistory, [String]) {
+        var history = history
+        let today = UsageTrend.dayKey(now, calendar: calendar)
+        var added: [String] = []
+        for reading in readings where reading.total > 0 {
+            let sample = UsageSample(day: today, date: now, total: reading.total, free: reading.free, important: reading.important)
+            if let index = history.volumes.firstIndex(where: { $0.id == reading.id }) {
+                var volume = history.volumes[index]
+                volume.name = reading.name
+                volume.path = reading.path
+                volume.isStartup = reading.isStartup
+                volume.lastSeen = max(volume.lastSeen, now)
+                if volume.samples.last?.day != today && !volume.samples.contains(where: { $0.day == today }) {
+                    volume.samples.append(sample)
+                    volume.samples.sort { $0.date < $1.date }
+                    added.append(reading.id)
+                }
+                history.volumes[index] = volume
+            } else {
+                history.volumes.append(VolumeUsageHistory(id: reading.id, name: reading.name, path: reading.path,
+                                                          isStartup: reading.isStartup, lastSeen: now, samples: [sample]))
+                added.append(reading.id)
+            }
+        }
+        // Only one volume can be the startup disk: the one read now, when there is one.
+        if let startup = readings.first(where: \.isStartup) {
+            for index in history.volumes.indices where history.volumes[index].id != startup.id {
+                history.volumes[index].isStartup = false
+            }
+        }
+        history = pruned(history, now: now, retentionDays: retentionDays)
+        history.sortVolumes()
+        return (history, added)
+    }
+
+    /// The history without samples older than `retentionDays` before `now`, and without volumes left with no samples.
+    public static func pruned(_ history: UsageHistory, now: Date, retentionDays: Int = UsageHistoryStore.retentionDays) -> UsageHistory {
+        let cutoff = now.addingTimeInterval(-Double(retentionDays) * 86_400)
+        var history = history
+        for index in history.volumes.indices {
+            history.volumes[index].samples.removeAll { $0.date < cutoff }
+        }
+        history.volumes.removeAll { $0.samples.isEmpty }
+        return history
+    }
+}
+
+// MARK: Trend
+
+/// What the daily samples of one volume say: changes over a period, the average growth per day, when the disk would
+/// be full at the current pace, and the biggest jumps from one sample to the next.
+public enum UsageTrend {
+    /// The ranges the history screen offers.
+    public enum Range: Int, CaseIterable, Sendable, Identifiable {
+        case week = 7, month = 30, quarter = 90, year = 365
+        public var id: Int { rawValue }
+        public var days: Int { rawValue }
+    }
+
+    /// One rise from one sample to the next.
+    public struct Jump: Sendable, Equatable, Identifiable {
+        public var id: String { day }
+        /// The day of the later sample.
+        public let day: String
+        public let date: Date
+        /// The day of the sample before it.
+        public let previousDate: Date
+        public let delta: Int64
+        /// How full the disk was after the jump.
+        public let used: Int64
+    }
+
+    /// The `yyyy-MM-dd` key of a date's day.
+    public static func dayKey(_ date: Date, calendar: Calendar = .current) -> String {
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
+    /// The samples from the last `days` days up to `now`, oldest first.
+    public static func samples(_ samples: [UsageSample], lastDays days: Int, now: Date) -> [UsageSample] {
+        let start = now.addingTimeInterval(-Double(days) * 86_400)
+        return samples.filter { $0.date >= start && $0.date <= now.addingTimeInterval(86_400) }
+    }
+
+    /// How much more is used now than `days` days ago: the latest sample against the oldest sample in the period.
+    /// Nil when the period has fewer than two samples.
+    public static func change(_ samples: [UsageSample], overDays days: Int, now: Date) -> Int64? {
+        let period = self.samples(samples, lastDays: days, now: now)
+        guard let first = period.first, let last = period.last, period.count >= 2 else { return nil }
+        return last.used - first.used
+    }
+
+    /// The average change in used space per day over the last `days` days, by least squares over the samples, so one
+    /// odd day does not swing it. Nil with fewer than two samples or when they all fall on the same day.
+    public static func dailyGrowth(_ samples: [UsageSample], overDays days: Int = 30, now: Date) -> Double? {
+        let period = self.samples(samples, lastDays: days, now: now)
+        guard period.count >= 2, let origin = period.first?.date else { return nil }
+        let xs = period.map { $0.date.timeIntervalSince(origin) / 86_400 }
+        let ys = period.map { Double($0.used) }
+        let n = Double(period.count)
+        let meanX = xs.reduce(0, +) / n
+        let meanY = ys.reduce(0, +) / n
+        var covariance = 0.0, variance = 0.0
+        for (x, y) in zip(xs, ys) {
+            covariance += (x - meanX) * (y - meanY)
+            variance += (x - meanX) * (x - meanX)
+        }
+        guard variance > 0.0001 else { return nil }
+        return covariance / variance
+    }
+
+    /// The smallest growth per day that counts as filling up (1 MB a day). Below it the disk is called steady.
+    public static let minimumGrowthPerDay: Double = 1_000_000
+
+    /// How many days until the disk is full at the average pace of the last `days` days, counted from the latest
+    /// sample. Nil when the disk is not filling up (steady or shrinking), or there is too little history (at least
+    /// three samples over three days).
+    public static func daysUntilFull(_ samples: [UsageSample], overDays days: Int = 30, now: Date) -> Double? {
+        let period = self.samples(samples, lastDays: days, now: now)
+        guard period.count >= 3, let first = period.first, let last = period.last,
+              last.date.timeIntervalSince(first.date) >= 2 * 86_400,
+              let growth = dailyGrowth(samples, overDays: days, now: now), growth >= minimumGrowthPerDay
+        else { return nil }
+        let left = Double(last.available)
+        return max(0, left / growth)
+    }
+
+    /// The date the disk would be full at the current pace, or nil (see `daysUntilFull`).
+    public static func projectedFullDate(_ samples: [UsageSample], overDays days: Int = 30, now: Date) -> Date? {
+        guard let last = self.samples(samples, lastDays: days, now: now).last,
+              let left = daysUntilFull(samples, overDays: days, now: now) else { return nil }
+        return last.date.addingTimeInterval(left * 86_400)
+    }
+
+    /// The biggest rises from one sample to the next, largest first. Falls are left out.
+    public static func biggestJumps(_ samples: [UsageSample], limit: Int = 5) -> [Jump] {
+        guard samples.count >= 2 else { return [] }
+        var jumps: [Jump] = []
+        for (before, after) in zip(samples, samples.dropFirst()) {
+            let delta = after.used - before.used
+            guard delta > 0 else { continue }
+            jumps.append(Jump(day: after.day, date: after.date, previousDate: before.date, delta: delta, used: after.used))
+        }
+        jumps.sort { $0.delta != $1.delta ? $0.delta > $1.delta : $0.date > $1.date }
+        return Array(jumps.prefix(limit))
+    }
+
+    /// The latest change from the sample of the day before: the latest sample against the one before it, when that one
+    /// is from the previous calendar day. Nil otherwise.
+    public static func lastDayChange(_ samples: [UsageSample], calendar: Calendar = .current) -> Int64? {
+        guard samples.count >= 2 else { return nil }
+        let last = samples[samples.count - 1], before = samples[samples.count - 2]
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: before.date),
+                                           to: calendar.startOfDay(for: last.date)).day ?? 0
+        guard days == 1 else { return nil }
+        return last.used - before.used
+    }
+
+    /// The latest sample from a day before `now`'s day, to compare the live reading against ("since yesterday").
+    public static func baseline(_ samples: [UsageSample], now: Date, calendar: Calendar = .current) -> UsageSample? {
+        let today = dayKey(now, calendar: calendar)
+        return samples.last { $0.day < today }
+    }
+}
+
+// MARK: Alerts
+
+/// When to alert about a volume's daily use.
+public struct UsageAlertSettings: Sendable, Equatable {
+    /// Alert when used space grew by more than `jumpBytes` or `jumpPercent` of the disk, whichever is smaller, in a day.
+    public var jumpEnabled: Bool
+    public var jumpBytes: Int64
+    /// Percent of the disk's size, such as 5.
+    public var jumpPercent: Double
+    /// Alert when the disk would be full within `fullWithinDays` days at the current pace.
+    public var fullEnabled: Bool
+    public var fullWithinDays: Int
+
+    public init(jumpEnabled: Bool = true, jumpBytes: Int64 = 10_000_000_000, jumpPercent: Double = 5,
+                fullEnabled: Bool = true, fullWithinDays: Int = 30) {
+        self.jumpEnabled = jumpEnabled
+        self.jumpBytes = jumpBytes
+        self.jumpPercent = jumpPercent
+        self.fullEnabled = fullEnabled
+        self.fullWithinDays = fullWithinDays
+    }
+
+    /// The growth in one day that alerts for a disk of `total` bytes: the smaller of the two thresholds that are set.
+    public func jumpThreshold(total: Int64) -> Int64 {
+        let byPercent = jumpPercent > 0 ? Int64(Double(total) * jumpPercent / 100) : Int64.max
+        let byBytes = jumpBytes > 0 ? jumpBytes : Int64.max
+        return min(byPercent, byBytes)
+    }
+}
+
+/// One alert about one volume.
+public struct UsageAlertEvent: Sendable, Equatable {
+    public enum Kind: Sendable, Equatable {
+        /// Used space grew by `delta` since the day before.
+        case jump(delta: Int64)
+        /// At the current pace the disk is full in `days` days.
+        case fillingUp(days: Int)
+
+        public var key: String {
+            switch self {
+            case .jump: return "jump"
+            case .fillingUp: return "full"
+            }
+        }
+    }
+
+    public let volumeID: String
+    public let volumeName: String
+    public let kind: Kind
+}
+
+/// Decides which volumes should alert after a new sample. At most one alert per volume per day: a jump comes before
+/// the filling-up warning. The filling-up warning repeats at most once a week per volume.
+public enum UsageAlert {
+    public static let fillingUpRepeatDays = 7
+
+    /// - Parameters:
+    ///   - lastAlerts: when each volume last alerted, by `"<kind>:<volume id>"` and `"any:<volume id>"`. A time in the
+    ///     future (the clock went back) does not hold an alert back.
+    ///   - volumes: only these volume ids are looked at; nil for all. Pass the volumes just read, so a disk that is not
+    ///     connected does not alert about old samples.
+    public static func evaluate(_ history: UsageHistory, settings: UsageAlertSettings, lastAlerts: [String: Date],
+                                volumes: Set<String>? = nil, now: Date, calendar: Calendar = .current) -> [UsageAlertEvent] {
+        var events: [UsageAlertEvent] = []
+        let today = UsageTrend.dayKey(now, calendar: calendar)
+        for volume in history.volumes {
+            if let volumes, !volumes.contains(volume.id) { continue }
+            guard let latest = volume.latest, latest.day == today else { continue }
+            if let any = lastAlerts["any:" + volume.id], any <= now, UsageTrend.dayKey(any, calendar: calendar) == today { continue }
+
+            if settings.jumpEnabled, let delta = UsageTrend.lastDayChange(volume.samples, calendar: calendar),
+               delta > 0, delta >= settings.jumpThreshold(total: latest.total) {
+                events.append(UsageAlertEvent(volumeID: volume.id, volumeName: volume.name, kind: .jump(delta: delta)))
+                continue
+            }
+
+            if settings.fullEnabled, settings.fullWithinDays > 0,
+               let days = UsageTrend.daysUntilFull(volume.samples, now: now), days <= Double(settings.fullWithinDays) {
+                if let last = lastAlerts["full:" + volume.id], last <= now,
+                   now.timeIntervalSince(last) < Double(fillingUpRepeatDays) * 86_400 { continue }
+                events.append(UsageAlertEvent(volumeID: volume.id, volumeName: volume.name,
+                                              kind: .fillingUp(days: Int(days.rounded(.down)))))
+            }
+        }
+        return events
+    }
+
+    /// The alert times with these events noted at `now`.
+    public static func noting(_ events: [UsageAlertEvent], in lastAlerts: [String: Date], at now: Date) -> [String: Date] {
+        var alerts = lastAlerts
+        for event in events {
+            alerts["any:" + event.volumeID] = now
+            alerts[event.kind.key + ":" + event.volumeID] = now
+        }
+        return alerts
+    }
+}
+
+// MARK: Demo data
+
+/// Made-up history for the screen tour and the README pictures: a startup disk that fills up slowly with a few
+/// jumps and a cleanup, and an external drive that grows in steps.
+public enum UsageHistoryDemo {
+    public static func history(now: Date = Date(), days: Int = 400, calendar: Calendar = .current) -> UsageHistory {
+        let startupTotal: Int64 = 994_662_584_320
+        let backupTotal: Int64 = 2_000_189_177_856
+        var startup: [UsageSample] = []
+        var backup: [UsageSample] = []
+        var used = 380_000_000_000.0
+        var backupUsed = 760_000_000_000.0
+        for back in stride(from: days, through: 0, by: -1) {
+            guard let date = calendar.date(byAdding: .day, value: -back, to: now) else { continue }
+            let day = UsageTrend.dayKey(date, calendar: calendar)
+            let index = days - back
+            // A steady creep with a weekly wave, a few downloads and builds, and a big cleanup.
+            used += 620_000_000 + sin(Double(index) / 3.2) * 900_000_000
+            if index % 37 == 11 { used += 14_000_000_000 }
+            if index % 53 == 20 { used += 8_500_000_000 }
+            if index == days - 120 { used -= 60_000_000_000 }
+            if index == days - 3 { used += 18_400_000_000 }
+            used = min(used, Double(startupTotal) * 0.94)
+            let free = Int64(Double(startupTotal) - used)
+            let purgeable = Int64(6_000_000_000 + (sin(Double(index) / 5) + 1) * 4_000_000_000)
+            startup.append(UsageSample(day: day, date: date, total: startupTotal, free: max(0, free - purgeable),
+                                       important: free))
+            // The backup drive is plugged in now and then and grows in steps.
+            if index % 3 == 0 || back < 10 {
+                if index % 30 == 0 { backupUsed += 45_000_000_000 }
+                backupUsed += 300_000_000
+                let backupFree = Int64(Double(backupTotal) - backupUsed)
+                backup.append(UsageSample(day: day, date: date, total: backupTotal, free: backupFree, important: backupFree))
+            }
+        }
+        return UsageHistory(volumes: [
+            VolumeUsageHistory(id: "DEMO-STARTUP", name: "Macintosh HD", path: "/", isStartup: true, lastSeen: now, samples: startup),
+            VolumeUsageHistory(id: "DEMO-BACKUP", name: "Backup", path: "/Volumes/Backup", isStartup: false, lastSeen: now, samples: backup),
+        ])
+    }
+}

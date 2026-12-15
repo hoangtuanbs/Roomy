@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Developer option for CI: `RoomyDisk --scan <folder> --tour <dir>` waits for the scan, then saves a PNG of each
 /// main screen into <dir> (treemap, rings, Smart Clean, Duplicates, Uninstaller, Space Hunters, Cloud Space, Cloud Backup, Disk Health, Disk overview,
-/// the menu bar popover with Quick Clean, and each Settings tab) and quits.
+/// the menu bar popover with Quick Clean, Space Freed history, Usage History and each Settings tab) and quits.
 /// It only opens screens; nothing is ticked, moved or removed.
 @MainActor
 enum ScreenTour {
@@ -151,6 +151,7 @@ enum ScreenTour {
             model.showDiskHealth = false
 
             await historyShots(model: model, shot: shot)
+            await usageHistoryShots(model: model, shot: shot)
 
             if let tree = model.tree, let dmg = tree.index(ofPath: tree.rootPath + "/Projects/app/build.dmg") {
                 model.explainItem(dmg)
@@ -207,6 +208,34 @@ enum ScreenTour {
         model.history.grouping = .date
         model.history.expanded = []
         model.showHistory = false
+    }
+
+    /// Usage History with made-up daily samples written into the tour's own folder: the startup disk over a quarter,
+    /// then a year, then the backup drive. The history is also what the menu bar sparkline shot shows.
+    private static func usageHistoryShots(model: AppModel, shot: @MainActor (String, Double) async -> Void) async {
+        try? AppEnvironment.usageHistoryStore.save(UsageHistoryDemo.history(now: Date()))
+        model.openUsageHistory()
+        let start = Date()
+        while !model.usageHistory.loaded && Date().timeIntervalSince(start) < 20 {
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        if model.usageHistory.history.isEmpty { model.usageHistory.show(UsageHistoryDemo.history()) }
+        let volumes = model.usageHistory.history.volumes
+        for volume in volumes {
+            print("tour: usage history \(volume.name) has \(volume.samples.count) samples")
+        }
+        print("tour: usage history shows \(volumes.count) volumes")
+
+        model.usageHistory.range = .quarter
+        await shot("27-usage-history", 2.5)
+        model.usageHistory.range = .year
+        await shot("28-usage-history-year", 2)
+        if volumes.count > 1 { model.usageHistory.selectedVolumeID = volumes[1].id }
+        await shot("29-usage-history-backup", 2)
+
+        model.usageHistory.range = .month
+        model.usageHistory.selectedVolumeID = nil
+        model.showUsageHistory = false
     }
 
     private static func sampleHistory() -> [CleanupReport] {
@@ -293,7 +322,7 @@ enum ScreenTour {
     private static func settingsShots(path: (String) -> String) async {
         let defaults = AppEnvironment.defaults
         let tabs: [(AlertSettingsView.Tab, String)] = [(.general, "11-settings"), (.checks, "13-settings-checks"),
-                                                       (.updates, "14-settings-updates")]
+                                                       (.updates, "14-settings-updates"), (.usage, "30-settings-usage")]
         defaults.set(AlertSettingsView.Tab.general.rawValue, forKey: AlertSettingsView.tabKey)
         let before = Set(NSApplication.shared.windows.map(ObjectIdentifier.init))
         if let menu = NSApplication.shared.mainMenu?.items.first?.submenu,

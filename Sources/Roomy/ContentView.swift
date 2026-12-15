@@ -73,6 +73,9 @@ struct ContentView: View {
         .sheet(isPresented: $model.showSpaceChanges) {
             SpaceChangesView().environment(model)
         }
+        .sheet(isPresented: $model.showUsageHistory) {
+            UsageHistoryView().environment(model)
+        }
         .sheet(isPresented: $model.showExplain) {
             ExplainView().environment(model)
         }

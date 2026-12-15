@@ -60,6 +60,7 @@ struct RoomyApp: App {
                     .keyboardShortcut("i", modifiers: [.command, .shift])
                 Button("Space Changes…") { model.openSpaceChanges() }
                     .keyboardShortcut("c", modifiers: [.command, .shift])
+                Button("Usage History…") { model.openUsageHistory() }
                 Button("Space Freed History…") { model.openHistory() }
                     .keyboardShortcut("t", modifiers: [.command, .shift])
             }
@@ -151,6 +152,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return .watchedFolder(String(identifier.dropFirst(growthPrefix.count)))
         }
         if identifier.hasPrefix(FolderLimitWatch.identifierPrefix) { return .folderLimits }
+        if identifier.hasPrefix(UsageMonitor.identifierPrefix) {
+            return .usageHistory(String(identifier.dropFirst(UsageMonitor.identifierPrefix.count)))
+        }
         if identifier.hasPrefix(AutoCleanWatch.identifierPrefix) { return .autoClean }
         switch identifier {
         case LowSpaceNotifier.reclaimableIdentifier: return .smartClean

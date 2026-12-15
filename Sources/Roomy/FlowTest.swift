@@ -101,6 +101,7 @@ final class FlowTest {
         await run("quick-clean") { try await self.quickCleanScenario() }
         await run("shortcuts") { try await self.shortcutsScenario() }
         await run("space-freed-history") { try await self.historyScenario() }
+        await run("usage-history") { try await self.usageHistoryScenario() }
         await run("disk-health") { try await self.diskHealthScenario() }
         await run("free-purgeable") { try await self.freePurgeableScenario() }
         await run("csv-export") { try await self.csvScenario() }
@@ -379,6 +380,7 @@ final class FlowTest {
         model.showDeveloperSpace = false
         model.showDiskHealth = false
         model.showHistory = false
+        model.showUsageHistory = false
         model.showExplain = false
         model.showOnboarding = false
         model.showWhatsNew = false
@@ -1275,6 +1277,56 @@ final class FlowTest {
         try? await Task.sleep(for: .milliseconds(300))
         history.grouping = .date
         try expect(exists(item.trashedTo ?? ""), "opening the history changed the Trash")
+    }
+
+    /// Usage History: one sample a day however often it is recorded, one alert a day for a fast rise, the screen opens on
+    /// that disk with the rise as its biggest jump, the alert's notice leads back to it, and clearing removes the file.
+    private func usageHistoryScenario() async throws {
+        let recordPath = state + "/usage-history-flow.json"
+        try? FileManager.default.removeItem(atPath: recordPath)
+        let store = UsageHistoryStore(fileURL: URL(fileURLWithPath: recordPath))
+        let reading = VolumeUsageReading(id: "FLOW-/", name: "Macintosh HD", path: "/", isStartup: true,
+                                         total: 500_000_000_000, free: 300_000_000_000)
+        let source = FixedVolumeUsageSource([reading])
+        let now = Date()
+        _ = await UsageMonitor.record(source: source, store: store, now: now)
+        _ = await UsageMonitor.record(source: source, store: store, now: now)
+        let recorded = store.load().volumes.first { $0.id == "FLOW-/" }?.samples.count ?? 0
+        try expect(recorded == 1, "recording twice on one day saved \(recorded) samples, not 1")
+
+        // Yesterday the disk held 200 GB in use; today it holds 30 GB more, on a 500 GB disk.
+        let base: Int64 = 200_000_000_000
+        let total: Int64 = 500_000_000_000
+        let yesterday = now.addingTimeInterval(-86_400)
+        let history = UsageHistory(volumes: [
+            VolumeUsageHistory(id: "FLOW-/", name: "Macintosh HD", path: "/", isStartup: true, lastSeen: now, samples: [
+                UsageSample(day: UsageTrend.dayKey(yesterday), date: yesterday, total: total, free: total - base),
+                UsageSample(day: UsageTrend.dayKey(now), date: now, total: total, free: total - base - 30_000_000_000),
+            ]),
+        ])
+        try AppEnvironment.usageHistoryStore.save(history)
+        UsageMonitor.clearAlertRecord()
+        let posted = await UsageMonitor.postAlerts(history: history, volumes: ["FLOW-/"], now: now)
+        try expect(posted == 1, "\(posted) usage alerts were posted, expected 1")
+        try expect(Notices.recorded.last == "usage.FLOW-/", "the last notice is \(Notices.recorded.last ?? "none")")
+        let again = await UsageMonitor.postAlerts(history: history, volumes: ["FLOW-/"], now: now)
+        try expect(again == 0, "\(again) more usage alerts were posted the same day, expected 0")
+
+        let usage = model.usageHistory
+        model.openUsageHistory()
+        try await waitUntil("the usage history to load", limit: 10) { usage.loaded && !usage.isLoading }
+        try expect(model.showUsageHistory, "Usage History did not open")
+        try expect(usage.volume?.id == "FLOW-/", "Usage History shows \(usage.volume?.id ?? "nothing")")
+        let jump = usage.jumps.first?.delta ?? 0
+        try expect(jump == 30_000_000_000, "the biggest jump is \(jump) bytes, expected 30 GB")
+
+        try expect(AppDelegate.route(forNotification: "usage.FLOW-/") == .usageHistory("FLOW-/"),
+                   "the usage notice leads to \(AppDelegate.route(forNotification: "usage.FLOW-/"))")
+
+        usage.clear()
+        try expect(!exists(AppEnvironment.usageHistoryStore.fileURL.path), "the usage history file is still there after Clear")
+        try expect(usage.history.isEmpty, "the usage history is not empty after Clear")
+        model.showUsageHistory = false
     }
 
     /// A Google Drive whose app is running sits next to the one that isn't: its downloaded files are grouped inside
@@ -2225,7 +2277,7 @@ final class FlowTest {
             try expect(ContentTab.files.label == "Biggest Files", "English shows \(ContentTab.files.label)")
             try expect(keychainReason == "Keychains hold your passwords.", "English shows \(keychainReason ?? "nil")")
             let keys = ["Biggest Files", "Move to Trash", "Smart Clean", "Keychains hold your passwords.", "App caches", "Can be freed",
-                        "Safe to remove", "Space Freed", "Xcode build data"]
+                        "Safe to remove", "Space Freed", "Usage History", "Xcode build data"]
             for code in ["vi", "es", "de", "fr", "ja", "zh-Hans"] {
                 guard let path = Bundle.main.path(forResource: code, ofType: "lproj"), let bundle = Bundle(path: path) else {
                     throw Failure("there is no \(code).lproj in the app")

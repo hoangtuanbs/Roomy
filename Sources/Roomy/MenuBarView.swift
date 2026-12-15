@@ -1,4 +1,5 @@
 import AppKit
+import Charts
 import RoomyCore
 import SwiftUI
 
@@ -44,6 +45,9 @@ struct MenuBarView: View {
                 MenuBarDiskRow(disk: disk, health: model.diskHealth.verdict(forVolume: disk.path))
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }
+            if let startup = model.usageHistory.history.volumes.first(where: \.isStartup), startup.samples.count >= 2 {
+                MenuBarUsageRow(volume: startup, liveUsed: disks.disks.first(where: \.isStartup)?.space.used)
+            }
             Divider()
             MenuBarQuickClean()
             Divider()
@@ -65,6 +69,7 @@ struct MenuBarView: View {
             disks.refresh()
             model.diskHealth.refreshIfStale()
             model.autoCheck.checkIfListIsMissing()
+            if !model.usageHistory.loaded { model.usageHistory.load() }
         }
     }
 
@@ -147,6 +152,115 @@ struct MenuBarAction: View {
         .onHover { inside in
             withAnimation(Motion.hover.unless(reduceMotion)) { hovered = inside }
         }
+    }
+}
+
+/// The startup disk's usage over the last 30 days as a sparkline, and how much it changed since yesterday. Opens
+/// Usage History for that disk.
+struct MenuBarUsageRow: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let volume: VolumeUsageHistory
+    /// Used space on the startup disk right now, from the live reading; nil before it is known.
+    let liveUsed: Int64?
+    @State private var hovered = false
+    @State private var drawn: CGFloat = 0
+
+    private var recent: [UsageSample] {
+        UsageTrend.samples(volume.samples, lastDays: 30, now: model.usageHistory.now())
+    }
+
+    /// The change since the last recorded day before today, when both it and the live reading are known.
+    private var change: Int64? {
+        guard let liveUsed, let baseline = UsageTrend.baseline(volume.samples, now: model.usageHistory.now()) else { return nil }
+        return liveUsed - baseline.used
+    }
+
+    private var changeText: String? {
+        guard let change else { return nil }
+        if abs(change) < 50_000_000 { return String(localized: "No change since yesterday") }
+        let sign = change > 0 ? "+" : "\u{2212}"
+        return String(format: String(localized: "%@ since yesterday"), sign + ByteFormat.string(abs(change)))
+    }
+
+    private var changeColor: Color {
+        guard let change else { return .secondary }
+        if change > 1_000_000_000 { return .orange }
+        if change < -50_000_000 { return .green }
+        return .secondary
+    }
+
+    var body: some View {
+        Button {
+            model.openUsageHistory(volume: volume.id)
+            MainWindow.bringForward()
+        } label: {
+            HStack(spacing: 9) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Usage History")
+                        .font(.system(size: 12, weight: .medium))
+                    if let changeText {
+                        Text(changeText)
+                            .font(.system(size: 11))
+                            .foregroundStyle(changeColor)
+                            .monospacedDigit()
+                    }
+                }
+                Spacer(minLength: 0)
+                UsageSparkline(samples: recent)
+                    .frame(width: 90, height: 26)
+                    .mask {
+                        // Draws the line in from the left: the mask grows from nothing to the full width.
+                        Rectangle().scaleEffect(x: drawn, anchor: .leading)
+                    }
+                    .accessibilityHidden(true)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 3)
+            .padding(.horizontal, 6)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(hovered ? Color.primary.opacity(0.08) : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in
+            withAnimation(Motion.hover.unless(reduceMotion)) { hovered = inside }
+        }
+        .help("See how full your disks were, day by day")
+        .accessibilityLabel(Text("Usage History"))
+        .accessibilityValue(changeText ?? "")
+        .onAppear {
+            if reduceMotion {
+                drawn = 1
+            } else {
+                withAnimation(.easeOut(duration: 0.8)) { drawn = 1 }
+            }
+        }
+    }
+}
+
+/// The line and soft area of a sparkline, in the Usage History colours, with no axes.
+struct UsageSparkline: View {
+    let samples: [UsageSample]
+
+    var body: some View {
+        let values = samples.map { Double($0.used) }
+        let low = values.min() ?? 0
+        let high = max(values.max() ?? 0, low + 1)
+        Chart(samples, id: \.day) { sample in
+            AreaMark(x: .value("Day", sample.date), y: .value("Used", Double(sample.used)))
+                .interpolationMethod(.catmullRom)
+                .foregroundStyle(LinearGradient.usageHistory.opacity(0.18))
+            LineMark(x: .value("Day", sample.date), y: .value("Used", Double(sample.used)))
+                .interpolationMethod(.catmullRom)
+                .lineStyle(StrokeStyle(lineWidth: 1.6, lineCap: .round))
+                .foregroundStyle(LinearGradient.usageHistory)
+        }
+        .chartXAxis(.hidden)
+        .chartYAxis(.hidden)
+        .chartYScale(domain: low...high)
     }
 }
 

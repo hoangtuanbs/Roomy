@@ -6,7 +6,7 @@ import SwiftUI
 /// and updates. Each tab has its own height, so the window fits it, and its form scrolls when a translation runs long.
 struct AlertSettingsView: View {
     enum Tab: String {
-        case general, checks, watch, updates
+        case general, checks, watch, usage, updates
     }
 
     /// The chosen tab, kept between openings. The screenshot tour sets it to show each tab.
@@ -27,6 +27,10 @@ struct AlertSettingsView: View {
                 .frame(width: 480, height: 460)
                 .tabItem { Label("Watched Folders", systemImage: "eye") }
                 .tag(Tab.watch)
+            UsageSettings()
+                .frame(width: 480, height: 400)
+                .tabItem { Label("Usage History", systemImage: "chart.xyaxis.line") }
+                .tag(Tab.usage)
             UpdateSettings()
                 .frame(width: 480, height: 160)
                 .tabItem { Label("Updates", systemImage: "arrow.triangle.2.circlepath") }
@@ -110,6 +114,94 @@ private struct CheckSettings: View {
         }
         .formStyle(.grouped)
         .motion(Motion.quick, value: permissionDenied)
+    }
+}
+
+/// Usage History: the daily recording, the growth and full-disk alerts, and clearing the history.
+private struct UsageSettings: View {
+    @AppStorage(UsageMonitor.enabledKey, store: AppEnvironment.defaults) private var recording = true
+    @AppStorage(UsageMonitor.jumpAlertKey, store: AppEnvironment.defaults) private var jumpAlert = true
+    @AppStorage(UsageMonitor.jumpGBKey, store: AppEnvironment.defaults) private var jumpGB = 10
+    @AppStorage(UsageMonitor.jumpPercentKey, store: AppEnvironment.defaults) private var jumpPercent = 5
+    @AppStorage(UsageMonitor.fullAlertKey, store: AppEnvironment.defaults) private var fullAlert = true
+    @AppStorage(UsageMonitor.fullDaysKey, store: AppEnvironment.defaults) private var fullDays = 30
+    @State private var permissionDenied = false
+    @State private var confirmingClear = false
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Record disk usage every day", isOn: $recording)
+                    .onChange(of: recording) { _, on in
+                        if on { UsageMonitor.shared.start() } else { UsageMonitor.shared.stop() }
+                    }
+            } footer: {
+                Text("RoomyDisk notes how full each disk is once a day while it runs, and in the background check. The history stays on this Mac for two years.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Section {
+                Toggle("Alert when a disk grows quickly", isOn: $jumpAlert)
+                    .disabled(!recording)
+                    .onChange(of: jumpAlert) { _, on in
+                        guard on else { return }
+                        Task { permissionDenied = !(await LowSpaceNotifier.requestPermission()) }
+                    }
+                Picker("Grows by more than", selection: $jumpGB) {
+                    ForEach([5, 10, 20, 50], id: \.self) { Text("\($0) GB").tag($0) }
+                }
+                .disabled(!recording || !jumpAlert)
+                Picker("Or more than", selection: $jumpPercent) {
+                    ForEach([2, 5, 10, 20], id: \.self) { Text("\($0)% of the disk").tag($0) }
+                }
+                .disabled(!recording || !jumpAlert)
+            }
+            Section {
+                Toggle("Warn when a disk will be full soon", isOn: $fullAlert)
+                    .disabled(!recording)
+                    .onChange(of: fullAlert) { _, on in
+                        guard on else { return }
+                        Task { permissionDenied = !(await LowSpaceNotifier.requestPermission()) }
+                    }
+                Picker("Warn when full within", selection: $fullDays) {
+                    ForEach([7, 14, 30, 60, 90], id: \.self) { Text("\($0) days").tag($0) }
+                }
+                .disabled(!recording || !fullAlert)
+                if permissionDenied {
+                    Text("Notifications for RoomyDisk are off. Turn them on in System Settings, under Notifications.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .transition(.opacity)
+                }
+            }
+            Section {
+                if MainWindow.model != nil {
+                    Button("Show Usage History") {
+                        MainWindow.model?.openUsageHistory()
+                        MainWindow.bringForward()
+                    }
+                }
+                Button("Clear History…", role: .destructive) { confirmingClear = true }
+            }
+        }
+        .formStyle(.grouped)
+        .motion(Motion.quick, value: permissionDenied)
+        .confirmationDialog("Clear the usage history?", isPresented: $confirmingClear, titleVisibility: .visible) {
+            Button("Clear History", role: .destructive) { clearHistory() }
+        } message: {
+            Text("The daily records of every disk are removed. This cannot be undone.")
+        }
+    }
+
+    /// Empties the history: through the open screen's model when there is one, otherwise the file itself.
+    private func clearHistory() {
+        if let model = MainWindow.model {
+            model.usageHistory.clear()
+        } else {
+            try? AppEnvironment.usageHistoryStore.clear()
+            UsageMonitor.clearAlertRecord()
+        }
     }
 }
 

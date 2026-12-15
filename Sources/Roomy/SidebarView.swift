@@ -42,6 +42,8 @@ struct SidebarView: View {
                             help: "See what your disks report about their own health") { model.openDiskHealth() }
                     ToolRow(title: "Space Changes", symbol: "chart.line.uptrend.xyaxis", gradient: .spaceChanges,
                             help: "See what grew and shrank in this folder since last week") { model.openSpaceChanges() }
+                    ToolRow(title: "Usage History", symbol: "chart.xyaxis.line", gradient: .usageHistory,
+                            help: "See how full each disk was, day by day, and when it would be full at this pace") { model.openUsageHistory() }
                     ToolRow(title: "Space Freed", symbol: "clock.arrow.circlepath", gradient: .history,
                             help: "See how much space RoomyDisk freed, month by month and tool by tool") { model.openHistory() }
 

@@ -17,6 +17,8 @@ enum MainWindow {
         case uninstall(String)
         /// Space Changes, with the watched folder at this path selected.
         case watchedFolder(String)
+        /// Usage History, with the volume of this id shown.
+        case usageHistory(String)
     }
 
     nonisolated(unsafe) static var openAction: OpenWindowAction?
@@ -32,6 +34,7 @@ enum MainWindow {
         case .autoClean: model?.openAutoClean()
         case .uninstall(let path): model?.openUninstaller(choosing: path)
         case .watchedFolder(let path): model?.openWatchedFolder(path)
+        case .usageHistory(let volume): model?.openUsageHistory(volume: volume)
         }
         bringForward()
     }

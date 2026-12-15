@@ -121,7 +121,7 @@ enum BackgroundChecker {
 
 /// What `RoomyDisk --background-check` does when the launch agent starts it. `main.swift` calls it before any scene
 /// exists, so no window, menu bar item, Dock icon or app model appears. It leaves when RoomyDisk is already open or a
-/// check is not due yet, and otherwise runs one check and exits.
+/// check is not due yet, and otherwise records today's disk usage, runs one check and exits.
 @MainActor
 enum BackgroundCheckMode {
     /// Runs the check and never returns. A watchdog ends the process if the check hangs past its time limit, so launchd
@@ -148,6 +148,11 @@ enum BackgroundCheckMode {
         guard others.isEmpty else {
             print("roomy: background check left to the open RoomyDisk")
             return 0
+        }
+        // Usage history is recorded on every daily wake, even when the scan check is weekly.
+        if UsageMonitor.isEnabled, let recorded = await UsageMonitor.record(now: Date()) {
+            _ = await UsageMonitor.postAlerts(history: recorded.history, volumes: recorded.read, now: Date())
+            print("roomy: usage history recorded")
         }
         let frequency = BackgroundCheckSettings.frequency
         guard BackgroundCheckPolicy.isDue(frequency, lastCheck: BackgroundCheckSettings.lastCheck, now: Date()) else {

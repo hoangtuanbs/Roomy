@@ -31,6 +31,9 @@ public enum ReleaseNotes {
     public static var entries: [Entry] {
         [
             Entry(version: "0.2.0", highlights: [
+                Highlight(symbol: "chart.xyaxis.line",
+                          title: String(localized: "Daily disk usage history"),
+                          detail: String(localized: "See how full each disk was day by day, when it would be full at this pace, and get an alert when it grows quickly.")),
                 Highlight(symbol: "icloud.and.arrow.up",
                           title: String(localized: "Back up old files to the cloud"),
                           detail: String(localized: "Find big files you have not used in a while, move them to a cloud folder, and bring them back any time.")),

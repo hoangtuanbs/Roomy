@@ -16,6 +16,9 @@ import AppKit
 // roomy-scan autoclean --dry-run <folder> [--preset build|xcode|downloads|files] [--days N] [--depth N] [--action trash|delete]
 //                                     lists what an Auto Clean rule would move to the Trash (build output in
 //                                     projects untouched for N days, by default); it never moves anything
+// roomy-scan history [--days N] [--volume NAME] [--json] [--record]
+//                                     lists the daily disk usage RoomyDisk recorded for each volume, newest day first;
+//                                     --record first adds today's sample when it is missing
 
 var args = Array(CommandLine.arguments.dropFirst())
 
@@ -59,6 +62,16 @@ if args.first == "autoclean" {
     }
     let command = AutoCleanCommand(options: options, planner: AutoCleanPlanner(policy: SafetyPolicy(homePath: NSHomeDirectory())))
     exit(command.run())
+}
+if args.first == "history" {
+    let options: UsageHistoryCommand.Options
+    do {
+        options = try UsageHistoryCommand.options(Array(args.dropFirst()))
+    } catch {
+        FileHandle.standardError.write(Data("roomy-scan: \(error.localizedDescription)\n\(UsageHistoryCommand.usage)\n".utf8))
+        exit(2)
+    }
+    exit(UsageHistoryCommand(options: options).run())
 }
 var top = 20
 if let i = args.firstIndex(of: "--top"), i + 1 < args.count, let n = Int(args[i + 1]) {

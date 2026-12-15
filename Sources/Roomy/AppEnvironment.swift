@@ -56,6 +56,17 @@ enum AppEnvironment {
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
         return support.appendingPathComponent("Roomy/History").path
     }
+    /// The daily disk usage of every local volume, for Usage History. The flow test keeps it in its sandbox, the screen
+    /// tour in a temporary folder (seeded with made-up history), and the app in Application Support.
+    static let usageHistoryStore: UsageHistoryStore = {
+        if let flowSandbox { return UsageHistoryStore(fileURL: URL(fileURLWithPath: flowSandbox + "/state/usage-history.json")) }
+        if isScreenTour { return UsageHistoryStore(fileURL: URL(fileURLWithPath: NSTemporaryDirectory() + "RoomyTour/usage-history.json")) }
+        return .standard
+    }()
+    /// Reads the volumes whose use is recorded. The flow test reads its made-up drives, with made-up UUIDs.
+    static let usageSource: any VolumeUsageSource = flowSandbox == nil
+        ? SystemVolumeUsageSource(lister: volumeLister)
+        : SystemVolumeUsageSource(lister: volumeLister, uuid: { "FLOW-" + $0 }, capacity: { _ in nil })
     /// The list of files Cloud Backup moved to a cloud folder.
     static let cloudBackupManifest: BackupManifest = flowSandbox.map {
         BackupManifest(fileURL: URL(fileURLWithPath: $0 + "/state/cloud-backup.json"))

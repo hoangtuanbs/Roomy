@@ -181,6 +181,9 @@ final class AppModel {
     /// Space Changes: what grew and shrank in the scanned folder since about a week ago.
     let spaceChanges = SpaceChangesModel()
     var showSpaceChanges = false
+    /// Usage History: the daily disk usage of every volume, as charts.
+    let usageHistory = UsageHistoryModel()
+    var showUsageHistory = false
     /// What Is This? for the chosen item.
     let explain = ExplainModel()
     var showExplain = false
@@ -298,6 +301,7 @@ final class AppModel {
             // The tour runs its own check; snapshots don't need one.
             autoCheck.start()
             startAutoClean()
+            UsageMonitor.shared.start()
         }
         if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
             let output = (args[i + 1] as NSString).expandingTildeInPath
@@ -840,7 +844,7 @@ final class AppModel {
     private var anySheetOpen: Bool {
         showReview || showCompress || showSmartClean || showDuplicates || showUninstaller || showSpaceHunters
             || showCloudSpace || showCloudBackup || showFolderLimits || showAutoClean || showDeveloperSpace || showDiskHealth || showHistory
-            || showSpaceChanges
+            || showSpaceChanges || showUsageHistory
             || showExplain || showOnboarding
             || showWhatsNew
     }
@@ -1083,6 +1087,19 @@ final class AppModel {
     func openHistory() {
         showHistory = true
         history.load()
+    }
+
+    /// Opens Usage History and reads the saved history again. With `volume`, that volume's chart is shown.
+    func openUsageHistory(volume: String? = nil) {
+        if let volume { usageHistory.selectedVolumeID = volume }
+        showUsageHistory = true
+        usageHistory.load()
+    }
+
+    /// Closes Usage History and scans the volume at `path`, to find what grew.
+    func findWhatGrew(onVolumeAt path: String) {
+        showUsageHistory = false
+        scan(path: path)
     }
 
     /// Opens Cloud Backup and looks for big, unused files again, unless it is busy.

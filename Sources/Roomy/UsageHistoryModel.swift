@@ -1,0 +1,90 @@
+import AppKit
+import Observation
+import RoomyCore
+import SwiftUI
+
+extension LinearGradient {
+    /// Teal to indigo, for Usage History.
+    static let usageHistory = LinearGradient(
+        colors: [Color(red: 0.18, green: 0.78, blue: 0.80), Color(red: 0.36, green: 0.40, blue: 0.93)],
+        startPoint: .topLeading, endPoint: .bottomTrailing
+    )
+}
+
+/// State for Usage History: the saved daily samples, the volume and range on show, and what they say.
+@MainActor
+@Observable
+final class UsageHistoryModel {
+    private(set) var history = UsageHistory()
+    private(set) var loaded = false
+    private(set) var isLoading = false
+    /// The volume on show; nil means the first one (the startup disk).
+    var selectedVolumeID: String?
+    var range: UsageTrend.Range = .month
+    /// The mount points of the volumes connected now, so "Find what grew" is only offered for those.
+    private(set) var connectedPaths: Set<String> = []
+    /// The clock, so the screen tour and the flow test can pin it.
+    var now: () -> Date = { Date() }
+
+    /// Reads the history file again, off the main thread.
+    func load() {
+        guard !isLoading else { return }
+        isLoading = true
+        let store = AppEnvironment.usageHistoryStore
+        Task.detached {
+            let history = store.load()
+            let connected = Set(await AppEnvironment.volumeLister.list().filter(\.isResponding).map(\.path))
+            await self.finish(history, connected: connected)
+        }
+    }
+
+    /// Shows this history instead of the file. The screen tour uses it with made-up history.
+    func show(_ history: UsageHistory, connected: Set<String>? = nil) {
+        finish(history, connected: connected ?? Set(history.volumes.map(\.path)))
+    }
+
+    private func finish(_ history: UsageHistory, connected: Set<String>) {
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        withAnimation(Motion.smooth.unless(reduceMotion)) {
+            self.history = history
+            connectedPaths = connected
+            if let id = selectedVolumeID, history.volume(id) == nil { selectedVolumeID = nil }
+            loaded = true
+            isLoading = false
+        }
+    }
+
+    /// The volume on show: the chosen one, or the first.
+    var volume: VolumeUsageHistory? {
+        if let selectedVolumeID, let chosen = history.volume(selectedVolumeID) { return chosen }
+        return history.volumes.first
+    }
+
+    /// The samples of the volume on show inside the chosen range, oldest first.
+    var samples: [UsageSample] {
+        guard let volume else { return [] }
+        return UsageTrend.samples(volume.samples, lastDays: range.days, now: now())
+    }
+
+    /// True when the volume on show is connected now, so it can be scanned.
+    var isConnected: Bool {
+        guard let volume else { return false }
+        return connectedPaths.contains(volume.path)
+    }
+
+    var weekChange: Int64? { volume.flatMap { UsageTrend.change($0.samples, overDays: 7, now: now()) } }
+    var monthChange: Int64? { volume.flatMap { UsageTrend.change($0.samples, overDays: 30, now: now()) } }
+    /// Average growth per day over the last 30 days.
+    var dailyGrowth: Double? { volume.flatMap { UsageTrend.dailyGrowth($0.samples, overDays: 30, now: now()) } }
+    var daysUntilFull: Double? { volume.flatMap { UsageTrend.daysUntilFull($0.samples, now: now()) } }
+    var projectedFullDate: Date? { volume.flatMap { UsageTrend.projectedFullDate($0.samples, now: now()) } }
+    /// The biggest rises from one day to the next inside the chosen range.
+    var jumps: [UsageTrend.Jump] { UsageTrend.biggestJumps(samples, limit: 5) }
+
+    /// Empties the history file and the screen.
+    func clear() {
+        try? AppEnvironment.usageHistoryStore.clear()
+        AppEnvironment.defaults.removeObject(forKey: UsageMonitor.lastAlertsKey)
+        finish(UsageHistory(), connected: connectedPaths)
+    }
+}
