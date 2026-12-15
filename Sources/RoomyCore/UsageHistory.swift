@@ -291,15 +291,26 @@ public struct UsageHistoryStore: Sendable {
         return UsageHistoryStore(fileURL: support.appendingPathComponent("RoomyDisk/usage-history.json"))
     }
 
-    /// The saved history. Empty when there is no file or it cannot be read.
+    /// The saved history, for showing. Empty when there is no file or it cannot be read. It only reads: a file it
+    /// cannot read, or one a newer RoomyDisk wrote, stays where it is, so looking at the history never moves it.
     public func load() -> UsageHistory {
-        (try? loadForWriting()) ?? UsageHistory()
+        guard let data = try? Data(contentsOf: fileURL),
+              let history = try? JSONDecoder().decode(UsageHistory.self, from: data),
+              history.version <= UsageHistory.currentVersion else { return UsageHistory() }
+        return history
     }
 
-    /// The saved history, for a change that is saved again. A file that cannot be read, or that a newer RoomyDisk
-    /// wrote, is moved aside (`usage-history.unreadable-<time>.json`) first, so saving never overwrites it.
+    /// The saved history, for a change that is saved again; call it holding the lock. A file that cannot be decoded,
+    /// or that a newer RoomyDisk wrote, is moved aside (`usage-history.unreadable-<time>.json`) first, so saving
+    /// never overwrites it. A file that is there but cannot be read at all (for example its permissions changed)
+    /// throws, rather than being taken for an empty history and saved over.
     func loadForWriting() throws -> UsageHistory {
-        guard let data = try? Data(contentsOf: fileURL) else { return UsageHistory() }
+        let data: Data
+        do {
+            data = try Data(contentsOf: fileURL)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+            return UsageHistory()
+        }
         if let history = try? JSONDecoder().decode(UsageHistory.self, from: data),
            history.version <= UsageHistory.currentVersion {
             return history
@@ -554,6 +565,19 @@ public enum UsageTrend {
                                            to: calendar.startOfDay(for: last.date)).day ?? 0
         guard days == 1 else { return nil }
         return last.used - before.used
+    }
+
+    /// How much used space changed since yesterday's record, for the live reading `live`. Used space is counted as
+    /// the history counts it (as Finder does, purgeable space as free), so purgeable space is not taken for growth.
+    /// Nil when there is no record from yesterday (after a few days away nothing is said rather than a wrong
+    /// "since yesterday"), or when the record is of a disk of another size (the disk was replaced or reformatted).
+    public static func changeSinceYesterday(_ samples: [UsageSample], live: DiskSpace, now: Date,
+                                            calendar: Calendar = .current) -> Int64? {
+        guard let baseline = baseline(samples, now: now, calendar: calendar),
+              abs(Double(live.total - baseline.total)) <= Double(baseline.total) * 0.01,
+              isYesterday(baseline, now: now, calendar: calendar) else { return nil }
+        let liveUsed = live.total - live.availableForImportantUsage
+        return liveUsed - baseline.used
     }
 
     /// The latest sample from a day before `now`'s day, to compare the live reading against. Nil when there is none.

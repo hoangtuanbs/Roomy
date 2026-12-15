@@ -114,6 +114,61 @@ final class UsageHistoryTests: XCTestCase {
         XCTAssertNil(store().load().volume("Z"))
     }
 
+    // MARK: Since yesterday
+
+    /// A live reading of the 1000 GB disk with `used` in use as Finder counts it, and `purgeable` more counted as free.
+    private func live(used: Int64, purgeable: Int64 = 0, total: Int64? = nil) -> DiskSpace {
+        let total = total ?? self.total
+        return DiskSpace(total: total, available: total - used - purgeable, availableForImportantUsage: total - used,
+                         scanned: 0)
+    }
+
+    func testChangeSinceYesterdayDoesNotCountPurgeableSpaceAsGrowth() {
+        let yesterday = UsageSample(day: key(0), date: day(0), total: total, free: total - 520 * gb,
+                                    important: total - 500 * gb)
+        let change = UsageTrend.changeSinceYesterday([yesterday], live: live(used: 500 * gb, purgeable: 20 * gb),
+                                                     now: day(1), calendar: calendar)
+        XCTAssertEqual(change, 0)
+        XCTAssertEqual(UsageTrend.changeSinceYesterday([yesterday], live: live(used: 503 * gb, purgeable: 15 * gb),
+                                                       now: day(1), calendar: calendar), 3 * gb)
+    }
+
+    func testChangeSinceYesterdayNeedsARecordFromYesterdayOfTheSameDisk() {
+        let samples = [sample(0, used: 500 * gb)]
+        XCTAssertNil(UsageTrend.changeSinceYesterday(samples, live: live(used: 510 * gb), now: day(2), calendar: calendar))
+        XCTAssertNil(UsageTrend.changeSinceYesterday(samples, live: live(used: 510 * gb), now: day(0), calendar: calendar))
+        XCTAssertNil(UsageTrend.changeSinceYesterday(samples, live: live(used: 510 * gb, total: 2 * total),
+                                                     now: day(1), calendar: calendar))
+        XCTAssertEqual(UsageTrend.changeSinceYesterday(samples, live: live(used: 510 * gb), now: day(1),
+                                                       calendar: calendar), 10 * gb)
+    }
+
+    func testLoadingForShowLeavesAnUnreadableOrNewerFileInPlace() throws {
+        let folder = storeURL.deletingLastPathComponent().path
+        try Data("{ not json".utf8).write(to: storeURL)
+        XCTAssertTrue(store().load().isEmpty)
+        XCTAssertFalse(try FileManager.default.contentsOfDirectory(atPath: folder)
+            .contains { $0.hasPrefix("usage-history.unreadable-") })
+        XCTAssertEqual(try String(contentsOf: storeURL, encoding: .utf8), "{ not json")
+
+        var newer = UsageHistory(volumes: [VolumeUsageHistory(id: "Z", name: "Z", path: "/", isStartup: true,
+                                                              lastSeen: day(0), samples: [sample(0, used: 1)])])
+        newer.version = UsageHistory.currentVersion + 1
+        try store().save(newer)
+        XCTAssertTrue(store().load().isEmpty)
+        XCTAssertFalse(try FileManager.default.contentsOfDirectory(atPath: folder)
+            .contains { $0.hasPrefix("usage-history.unreadable-") })
+    }
+
+    func testAFileThatCannotBeReadIsNotSavedOver() throws {
+        try store().record([reading()], now: day(0))
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: storeURL.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: storeURL.path) }
+        XCTAssertThrowsError(try store().record([reading()], now: day(1)))
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: storeURL.path)
+        XCTAssertEqual(store().load().volume("A")?.samples.count, 1)
+    }
+
     func testAlertTimesOfVolumesNoLongerInTheHistoryAreDropped() {
         let history = history(id: "V", samples: [sample(0, used: 1)])
         let alerts: [String: Date] = ["any:V": base, "jump:V": base, "any:gone": base, "full:gone": base, "junk": base]

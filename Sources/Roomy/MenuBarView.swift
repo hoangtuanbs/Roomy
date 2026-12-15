@@ -161,8 +161,7 @@ struct MenuBarUsageRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let volume: VolumeUsageHistory
-    /// Used space on the startup disk right now, from the live reading; nil before it is known.
-    /// The startup disk as read now.
+    /// The startup disk as read now; nil before it is known.
     let live: DiskSpace?
     @State private var hovered = false
     @State private var drawn: CGFloat = 0
@@ -174,12 +173,8 @@ struct MenuBarUsageRow: View {
     /// The change since yesterday's record, when there is one and the live reading is known. After a few days away
     /// the last record is older than yesterday, and nothing is said rather than a wrong "since yesterday".
     private var change: Int64? {
-        let now = model.usageHistory.now()
-        // A record of a disk of another size is not this disk (the startup disk was replaced or reformatted).
-        guard let live, let baseline = UsageTrend.baseline(volume.samples, now: now),
-              abs(Double(live.total - baseline.total)) <= Double(baseline.total) * 0.01,
-              UsageTrend.isYesterday(baseline, now: now) else { return nil }
-        return live.used - baseline.used
+        guard let live else { return nil }
+        return UsageTrend.changeSinceYesterday(volume.samples, live: live, now: model.usageHistory.now())
     }
 
     private var changeText: String? {

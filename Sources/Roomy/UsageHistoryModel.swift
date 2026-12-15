@@ -25,6 +25,8 @@ final class UsageHistoryModel {
     private(set) var isLoading = false
     /// A load was asked for while one ran; it runs again when that one finishes, so a new record is not missed.
     private var reloadWhenDone = false
+    /// Counts the clears. A load started before a clear drops what it read, so the old history does not come back.
+    private var generation = 0
     /// The volume on show; nil means the first one (the startup disk).
     var selectedVolumeID: String?
     var range: UsageTrend.Range = .month
@@ -44,14 +46,16 @@ final class UsageHistoryModel {
         reloadWhenDone = false
         let store = AppEnvironment.usageHistoryStore
         let readsHourly = isPremium
+        let generation = generation
         Task.detached {
             let history = store.load()
             let hourly = readsHourly ? store.hourly.load() : UsageHistory()
             // The file is shown at once; which disks are connected (a share that does not answer can take seconds)
             // follows.
+            guard await self.generation == generation else { return }
             await self.finish(history, hourly: hourly, connected: nil)
             let connected = Set(await AppEnvironment.volumeLister.list().filter(\.isResponding).map(\.path))
-            await self.finishConnected(connected)
+            await self.finishConnected(connected, generation: generation)
         }
     }
 
@@ -72,7 +76,8 @@ final class UsageHistoryModel {
         if connected != nil { isLoading = false }
     }
 
-    private func finishConnected(_ connected: Set<String>) {
+    private func finishConnected(_ connected: Set<String>, generation: Int) {
+        guard generation == self.generation else { return }
         connectedPaths = connected
         isLoading = false
         if reloadWhenDone { load() }
@@ -118,8 +123,12 @@ final class UsageHistoryModel {
         try? AppEnvironment.usageHistoryStore.clear()
         try? AppEnvironment.usageHistoryStore.hourly.clear()
         AppEnvironment.defaults.removeObject(forKey: UsageMonitor.lastAlertsKey)
+        // A load that read the file before it was removed would bring it back on screen: it is dropped, and a load
+        // that was asked for meanwhile runs now, reading the emptied file.
+        generation += 1
+        let reload = reloadWhenDone
+        reloadWhenDone = false
         finish(UsageHistory(), hourly: UsageHistory(), connected: connectedPaths)
-        // A load that read the file before it was removed would bring it back on screen; read again after it.
-        if isLoading { reloadWhenDone = true }
+        if reload { load() }
     }
 }
