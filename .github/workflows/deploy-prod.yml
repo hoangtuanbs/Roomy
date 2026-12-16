@@ -1,9 +1,12 @@
 name: Deploy app (production)
 
 # Publishes a signed, notarized release with the update feed that installed copies read (Sparkle).
-#  - Actions > Deploy app (production) > Run workflow, and pick patch, minor or major. The next version is worked
-#    out from the latest vX.Y.Z tag (v0.0.0 if there is none), then tagged and released.
-#  - Or push a tag yourself: git tag v1.2.3 && git push origin v1.2.3
+# Releases are made in the public repository hoangtuanbs/Roomy (the `release` remote), not in the private
+# danaexperts-org/Roomy (`origin`): installed copies, the website and Homebrew download from there without signing in.
+#  - In hoangtuanbs/Roomy: Actions > Deploy app (production) > Run workflow, and pick patch, minor or major. The next
+#    version is worked out from the latest vX.Y.Z tag (v0.0.0 if there is none), then tagged and released.
+#  - Or push a tag there yourself: git tag -a v1.2.3 <commit> -m "RoomyDisk 1.2.3" && git push release v1.2.3
+#    (not to origin: a run in danaexperts-org/Roomy cannot publish to hoangtuanbs/Roomy).
 # The job runs in the "production" environment: add yourself as a required reviewer there
 # (Settings > Environments > production) and every release waits for your approval.
 #

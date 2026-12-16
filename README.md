@@ -327,10 +327,23 @@ Three deploy workflows, all on the organization's self-hosted Mac runner (labels
 Production needs these Actions secrets: `MACOS_CERTIFICATE_P12` (the Developer ID Application certificate
 exported from Keychain Access as .p12, then `base64 -i cert.p12 | pbcopy`), `MACOS_CERTIFICATE_PASSWORD`,
 `APPLE_ID`, `APPLE_APP_PASSWORD` (app-specific password) and `SPARKLE_PRIVATE_KEY` (the contents of the file from
-`generate_keys -x`). Until they are set it stops at its first step and names the missing ones. Pushing a tag works too:
+`generate_keys -x`). Until they are set it stops at its first step and names the missing ones.
+
+Production releases are published from the public repository `hoangtuanbs/Roomy`, not from this one: this repository
+is private, and installed copies, the website and Homebrew download the zip and `appcast.xml` without signing in.
+So the secrets, the `production` environment and the workflow run all belong to `hoangtuanbs/Roomy`. Locally, add it
+as the `release` remote once (`origin` stays this repository):
 
 ```sh
-git tag v1.0.0 && git push origin v1.0.0
+git remote add release https://github.com/hoangtuanbs/Roomy.git
+```
+
+Then either run **Deploy app (production)** from the Actions tab of `hoangtuanbs/Roomy`, or tag a commit of `main` and
+push the tag there. A tag pushed to `origin` would start the workflow here, where it cannot publish.
+
+```sh
+git tag -a v1.0.0 <commit> -m "RoomyDisk 1.0.0"
+git push release v1.0.0
 ```
 
 Locally, `VERSION=1.0.0 BUILD_NUMBER=7 ./scripts/build-app.sh` builds with a version number.

@@ -25,6 +25,8 @@ if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
 fi
 TAG="v$VERSION"
 NOTARY_PROFILE="${NOTARY_PROFILE:-roomydisk}"
+# Releases go to the public repository, even when this script runs from the private danaexperts-org/Roomy:
+# Info.plist's SUFeedURL, the Homebrew cask and the website all download from hoangtuanbs/Roomy without signing in.
 REPO="hoangtuanbs/Roomy"
 
 IDENTITY="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning \
