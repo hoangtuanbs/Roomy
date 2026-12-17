@@ -48,9 +48,7 @@ enum DirectoryReader {
 
         var entries: [RawEntry] = []
         while let ent = readdir(dir) {
-            let name = withUnsafeBytes(of: ent.pointee.d_name) { raw in
-                String(cString: raw.bindMemory(to: CChar.self).baseAddress!)
-            }
+            let name = entryName(ent)
             if name == "." || name == ".." { continue }
             var st = stat()
             guard fstatat(fd, name, &st, AT_SYMLINK_NOFOLLOW) == 0 else { continue }
@@ -61,6 +59,16 @@ enum DirectoryReader {
             entries.append(entry)
         }
         return entries
+    }
+
+    /// The name in a `readdir` entry, read in place up to its NUL.
+    /// `readdir` hands out records only `d_reclen` bytes long, shorter than `dirent` with its full `d_name` array, so
+    /// `ent.pointee.d_name` must not be touched: that copies the whole array and reads past the record. When the record
+    /// ends at the end of a mapped page, as it can on Intel's 4 KB pages, that read crashes the scan (SIGSEGV).
+    static func entryName(_ ent: UnsafeMutablePointer<dirent>) -> String {
+        let offset = MemoryLayout<dirent>.offset(of: \dirent.d_name)!
+        let name = UnsafeRawPointer(ent).advanced(by: offset).assumingMemoryBound(to: CChar.self)
+        return String(cString: name)
     }
 
     static func entry(atPath path: String) -> RawEntry? {
