@@ -61,6 +61,21 @@ jobs:
           test -f "$agent" || { echo "::error::The background check's launch agent is missing"; exit 1; }
           plutil -lint "$agent"
 
+      - name: Check that release.sh can read an update key
+        # The public test key from RFC 8032, section 7.1, in both forms generate_keys -x writes: the 32-byte seed of a
+        # new key, and the 96 bytes of an older one, which end in the public key.
+        run: |
+          key="$RUNNER_TEMP/test-update-key"
+          expected="11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+          check() {
+            got="$(swift scripts/sparkle-public-key.swift "$key")"
+            [[ "$got" == "$expected" ]] || { echo "::error::$1 key: got $got, expected $expected"; exit 1; }
+          }
+          echo "nWGxne/9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A=" > "$key"
+          check "32-byte"
+          { head -c 64 /dev/zero; printf '%s' "$expected" | base64 -D; } | base64 > "$key"
+          check "96-byte"
+
       - name: Check the Homebrew cask
         run: |
           out="$RUNNER_TEMP/roomydisk.rb"

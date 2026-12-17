@@ -41,7 +41,8 @@ concurrency:
 
 jobs:
   deploy-prod:
-    runs-on: [self-hosted, macOS, ARM64]
+    # GitHub's own runner: hoangtuanbs/Roomy is a personal repository, which can't use the organization's Mac runner.
+    runs-on: macos-26
     environment:
       name: production
       url: https://github.com/${{ github.repository }}/releases/latest
@@ -155,7 +156,7 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID || 'C57S55A2P7' }}
-          SPARKLE_EXPECTED_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY || 'zDipHnw83WnnUDJ6cHvJ81Ej84TKmDX4uVJZzCW8qAc=' }}
+          SPARKLE_EXPECTED_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY || 'lxf+PcHmeixaSZuZ1+cbshy8dfh1dMsmysRkFCaToo8=' }}
         run: |
           SPARKLE_PRIVATE_KEY_FILE="$RUNNER_TEMP/sparkle-private-key" ./scripts/release.sh "$VERSION" --publish
           echo "Published https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION" >> "$GITHUB_STEP_SUMMARY"

@@ -316,7 +316,8 @@ checks right away. Only release builds carry the update key, so local and CI bui
 
 ### Deploying from GitHub Actions
 
-Three deploy workflows, all on the organization's self-hosted Mac runner (labels `self-hosted, macOS, ARM64`):
+Three deploy workflows. Dev and website run on the organization's self-hosted Mac runner (labels `self-hosted, macOS,
+ARM64`). Production runs on GitHub's `macos-26` runner, because a personal repository can't use the organization's:
 
 | Workflow | When it runs | What it publishes |
 | --- | --- | --- |

@@ -58,9 +58,7 @@ echo "Signing as: $IDENTITY"
 swift package resolve
 SPARKLE_BIN="$(dirname "$(find .build/artifacts -type f -name generate_keys -path '*/bin/*' | head -n 1)")"
 if [[ -n "${SPARKLE_PRIVATE_KEY_FILE:-}" ]]; then
-    # An exported key is base64 of 64 bytes (seed + public key) or 96 bytes (older format: seed, public key,
-    # public key). Either way bytes 33 to 64 are the public key.
-    PUBLIC_KEY="$(tr -d ' \n\r' < "$SPARKLE_PRIVATE_KEY_FILE" | base64 -D | tail -c +33 | head -c 32 | base64)"
+    PUBLIC_KEY="$(swift scripts/sparkle-public-key.swift "$SPARKLE_PRIVATE_KEY_FILE")"
     SIGN_KEY_ARGS=(--ed-key-file "$SPARKLE_PRIVATE_KEY_FILE")
 else
     # generate_keys -p prints an error on stdout and fails when there is no key yet, so trust only its success.
