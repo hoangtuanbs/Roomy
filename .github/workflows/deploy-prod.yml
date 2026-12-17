@@ -202,6 +202,21 @@ jobs:
           git -C "$TAP" push --quiet origin HEAD
           echo "Updated $TAP_REPO to RoomyDisk $VERSION" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Keep the built files if a step failed
+        # When only publishing failed they are already signed and notarized, so the release can be finished by hand
+        # with gh release create instead of building again.
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: RoomyDisk-${{ steps.version.outputs.version }}
+          path: |
+            build/RoomyDisk-*.zip
+            build/RoomyDisk-*.zip.sha256
+            build/appcast.xml
+            build/notes.md
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Remove the signing certificate and update key
         if: always()
         env:

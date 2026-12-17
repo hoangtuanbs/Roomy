@@ -126,10 +126,18 @@ Download **RoomyDisk-$VERSION.zip**, unzip it and move **RoomyDisk.app** to Appl
 This version is signed and notarized by Apple. Installed copies update themselves.
 Runs on Apple silicon and Intel Macs with macOS 14 or later.
 NOTES
+    # A tag that is already pushed says which commit this is, so --target is only for a new one. GitHub refuses --target
+    # from a workflow's own token when that commit's workflow files differ from the default branch's, and they usually
+    # do: hoangtuanbs/Roomy only gets tags, so its main stays behind.
+    if gh api "repos/$REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+        COMMIT=(--verify-tag)
+    else
+        COMMIT=(--target "$(git rev-parse HEAD)")
+    fi
     gh release create "$TAG" "$ZIP" "$ZIP.sha256" build/appcast.xml \
         --repo "$REPO" \
         --title "RoomyDisk $VERSION" \
-        --target "$(git rev-parse HEAD)" \
+        "${COMMIT[@]}" \
         --notes-file build/notes.md \
         --generate-notes
     echo "Published https://github.com/$REPO/releases/tag/$TAG"
