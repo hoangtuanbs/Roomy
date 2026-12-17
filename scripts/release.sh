@@ -129,10 +129,15 @@ NOTES
     # A tag that is already pushed says which commit this is, so --target is only for a new one. GitHub refuses --target
     # from a workflow's own token when that commit's workflow files differ from the default branch's, and they usually
     # do: hoangtuanbs/Roomy only gets tags, so its main stays behind.
-    if gh api "repos/$REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+    # Only a 404 means there is no tag yet: any other failure (signed out, network, rate limit) stops here, so it isn't
+    # mistaken for a new tag and turned into the same 403 again.
+    if TAG_CHECK=$(gh api "repos/$REPO/git/ref/tags/$TAG" 2>&1 >/dev/null); then
         COMMIT=(--verify-tag)
-    else
+    elif [[ "$TAG_CHECK" == *"HTTP 404"* ]]; then
         COMMIT=(--target "$(git rev-parse HEAD)")
+    else
+        echo "Could not check whether $TAG exists on $REPO: $TAG_CHECK" >&2
+        exit 1
     fi
     gh release create "$TAG" "$ZIP" "$ZIP.sha256" build/appcast.xml \
         --repo "$REPO" \
