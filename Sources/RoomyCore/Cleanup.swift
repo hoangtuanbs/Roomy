@@ -90,6 +90,8 @@ public enum CleanupTool: String, Codable, Sendable, CaseIterable {
     case folderLimits
     /// An Auto Clean rule that moved build output or old items to the Trash (see `AutoCleanRunner`).
     case autoClean
+    /// Videos re-encoded smaller, with the originals moved to the Trash (see `ShrinkVideosService`).
+    case shrinkVideos
 }
 
 public struct CleanupReport: Codable, Sendable, Equatable {
