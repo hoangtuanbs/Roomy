@@ -1900,9 +1900,6 @@
 "May be open in another app. Quit it and try again." = "ほかのアプリで開かれている可能性があります。そのアプリを終了してからやり直してください。";
 "There is no place on this disk for the smaller copy: %@ The original was not changed." = "このディスクに小さいコピーを置く場所がありません: %@ 元のファイルは変更されていません。";
 "The new file could not take the original's place: %@ The original was not changed." = "新しいファイルを元のファイルと置き換えられませんでした: %@ 元のファイルは変更されていません。";
-"The original could not be moved to the Trash: %@ It was put back." = "元のファイルをゴミ箱に移動できませんでした: %@ 元に戻しました。";
-"The original could not be moved to the Trash: %@ It is kept at “%@” and goes to the Trash the next time RoomyDisk opens." = "元のファイルをゴミ箱に移動できませんでした: %@ 「%@」に残してあり、次に RoomyDisk を開いたときにゴミ箱に移動します。";
-"The original could not be moved to the Trash: %@ It is kept beside the new file as “%@”." = "元のファイルをゴミ箱に移動できませんでした: %@ 新しいファイルの横に「%@」として残してあります。";
 "original" = "オリジナル";
 "could be freed" = "空く見込み";
 "freed when you empty the Trash" = "ゴミ箱を空にすると空きます";
@@ -1912,3 +1909,13 @@
 "The video being shrunk now is left as it was. Videos already shrunk stay shrunk." = "縮小中のビデオは元のままになります。縮小済みのビデオはそのままです。";
 "Stop and Quit" = "中止して終了";
 "Keep Shrinking" = "縮小を続ける";
+"10-bit, 4:2:2 or 4:4:4 video, which re-encoding would reduce, so it is kept as is." = "10ビット、4:2:2、または4:4:4のビデオです。再エンコードすると画質が落ちるため、そのままにします。";
+"RoomyDisk could not note its progress, so it stopped. The original was not changed." = "RoomyDiskは進行状況を記録できなかったため、中止しました。オリジナルは変更されていません。";
+"The disk could not be read." = "ディスクを読み込めませんでした。";
+"The new file could not take the original's place: %@ The original is kept beside it as “%@”." = "新しいファイルをオリジナルの場所に置けませんでした: %@ オリジナルは隣に“%@”として残っています。";
+"The original could not be renamed: %@ The original was not changed." = "オリジナルの名前を変更できませんでした: %@ オリジナルは変更されていません。";
+"The video was shrunk, but the original could not be moved to the Trash: %@ It is kept beside it as “%@”." = "ビデオは縮小されましたが、オリジナルをゴミ箱に入れられませんでした: %@ オリジナルは隣に“%@”として残っています。";
+"The video's folder cannot be changed." = "ビデオのフォルダを変更できません。";
+"This disk cannot rename files safely (it may be formatted as exFAT or FAT, or be a network drive)." = "このディスクでは安全に名前を変更できません（exFATまたはFATでフォーマットされているか、ネットワークドライブの可能性があります）。";
+"This disk has no private folder for the smaller copy." = "このディスクには小さいコピー用の非公開フォルダがありません。";
+"Original kept" = "オリジナルを保持";

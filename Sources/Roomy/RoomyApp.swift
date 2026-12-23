@@ -140,7 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     /// Quitting while Shrink Videos works asks first, then stops it and waits until the current video is cleaned up,
-    /// so no unfinished file is left and an original is never left half swapped.
+    /// so no unfinished file is left and an original is never left half replaced.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         MainActor.assumeIsolated {
             guard let shrink = MainWindow.model?.shrinkVideos, shrink.isWorking else { return .terminateNow }
@@ -150,6 +150,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             alert.addButton(withTitle: String(localized: "Stop and Quit"))
             alert.addButton(withTitle: String(localized: "Keep Shrinking"))
             guard alert.runModal() == .alertFirstButtonReturn else { return .terminateCancel }
+            // It may have finished while the alert was open.
+            guard shrink.isWorking else { return .terminateNow }
             shrink.stop { NSApp.reply(toApplicationShouldTerminate: true) }
             return .terminateLater
         }

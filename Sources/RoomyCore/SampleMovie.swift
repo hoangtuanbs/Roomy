@@ -24,7 +24,8 @@ public enum SampleMovie {
                 AVVideoAverageBitRateKey: 6_000_000,
                 AVVideoMaxKeyFrameIntervalKey: 1,
                 AVVideoAllowFrameReorderingKey: false,
-                AVVideoQualityKey: 1.0,
+                // Plain High profile, like a camera (asking for the best quality makes it High 4:4:4, which is skipped).
+                AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
             ] as [String: Any],
         ]
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)

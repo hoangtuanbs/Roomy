@@ -18,7 +18,12 @@ public enum VideoInspector {
                                  otherTrackCount: tracks.count - videoTracks.count - audioTracks.count,
                                  videoTrackDuration: 0, audioTrackDuration: 0)
             if let audio = audioTracks.first {
-                info.audioTrackDuration = try await audio.load(.timeRange).duration.seconds
+                let (range, formats) = try await audio.load(.timeRange, .formatDescriptions)
+                info.audioTrackDuration = range.duration.seconds
+                if let format = formats.first,
+                   let description = CMAudioFormatDescriptionGetStreamBasicDescription(format) {
+                    info.audioChannels = Int(description.pointee.mChannelsPerFrame)
+                }
             }
             if let track = videoTracks.first {
                 let (size, transform, rate, fps, formats, range) = try await track.load(
@@ -30,12 +35,14 @@ public enum VideoInspector {
                 info.videoBitsPerSecond = Double(rate)
                 info.frameRate = Double(fps)
                 info.videoTrackDuration = range.duration.seconds
+                info.rotation = rotation(of: transform)
                 info.isSpatial = characteristics.contains(.containsStereoMultiviewVideo)
                 info.isHDR = characteristics.contains(.containsHDRVideo)
                 if let format = formats.first {
                     info.codec = fourCC(CMFormatDescriptionGetMediaSubType(format))
                     info.isHDR = info.isHDR || isHighDynamicRange(format, codec: info.codec)
                     info.hasAlpha = hasAlphaChannel(format)
+                    info.isHighFidelity = isHighFidelity(format, codec: info.codec)
                     if extensionBool(format, "HasLeftStereoEyeView") || extensionBool(format, "HasRightStereoEyeView") {
                         info.isSpatial = true
                     }
@@ -70,10 +77,27 @@ public enum VideoInspector {
         if primaries == (kCMFormatDescriptionColorPrimaries_ITU_R_2020 as String) { return true }
         if let bits = extensionValue(format, kCMFormatDescriptionExtension_BitsPerComponent as String) as? NSNumber,
            bits.intValue > 8 { return true }
-        // HEVC Main 10 says so in its profile: general_profile_idc 2 in the hvcC box.
-        if ["hvc1", "hev1"].contains(codec),
-           let atoms = extensionValue(format, kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms as String) as? [String: Any],
-           let hvcC = atoms["hvcC"] as? Data, hvcC.count > 1, hvcC[1] & 0x1F == 2 { return true }
+        return false
+    }
+
+    /// The turn a track's transform applies, in whole quarter turns: 0, 90, 180 or 270.
+    public static func rotation(of transform: CGAffineTransform) -> Int {
+        let degrees = atan2(Double(transform.b), Double(transform.a)) * 180 / .pi
+        let quarter = Int((degrees / 90).rounded())
+        return ((quarter % 4) + 4) % 4 * 90
+    }
+
+    /// H.264 High 10, High 4:2:2 or High 4:4:4 (profile_idc 110, 122, 244), or HEVC other than Main and Main Still
+    /// Picture (general_profile_idc 1 and 3).
+    static func isHighFidelity(_ format: CMFormatDescription, codec: String) -> Bool {
+        guard let atoms = extensionValue(format, kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms as String) as? [String: Any]
+        else { return false }
+        if ["avc1", "avc3"].contains(codec), let avcC = atoms["avcC"] as? Data, avcC.count > 1 {
+            return [110, 122, 244].contains(Int(avcC[avcC.startIndex + 1]))
+        }
+        if ["hvc1", "hev1"].contains(codec), let hvcC = atoms["hvcC"] as? Data, hvcC.count > 1 {
+            return ![1, 3].contains(Int(hvcC[hvcC.startIndex + 1] & 0x1F))
+        }
         return false
     }
 

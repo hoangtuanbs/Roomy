@@ -3,33 +3,72 @@ import Foundation
 import Darwin
 #endif
 
-/// Notes each shrink in progress in a small file, so what a crash or a forced quit leaves behind can be cleaned up at
-/// the next launch: the unfinished new file is removed, and an original that was already swapped out goes to the
-/// Trash. Each entry carries the process id, so a second copy of RoomyDisk never touches work that is still running.
-public struct ShrinkJournal: Sendable {
-    public enum Phase: String, Codable, Sendable {
-        /// The private folder holds only the new file, which is not kept.
-        case encoding
-        /// The swap happened: the private folder holds the original.
-        case swapped
-        /// The original was moved next to the video (`keptAside`), on its way to the Trash.
-        case keptAside
+/// A process told apart from a later one that got the same id: its id and when it started.
+public struct ProcessIdentity: Codable, Sendable, Equatable {
+    public var pid: Int32
+    /// Start time in microseconds since 1970; 0 when it could not be read.
+    public var started: Int64
+
+    public init(pid: Int32, started: Int64) {
+        self.pid = pid
+        self.started = started
     }
 
-    public struct Entry: Codable, Sendable, Equatable {
-        public var pid: Int32
-        /// The `RoomyShrink-…` folder inside the item replacement folder.
-        public var folder: String
-        public var original: String
-        public var phase: Phase
-        public var keptAside: String?
+    public static var current: ProcessIdentity {
+        let pid = ProcessInfo.processInfo.processIdentifier
+        return ProcessIdentity(pid: pid, started: startTime(of: pid) ?? 0)
+    }
 
-        public init(pid: Int32, folder: String, original: String, phase: Phase, keptAside: String? = nil) {
-            self.pid = pid
-            self.folder = folder
-            self.original = original
-            self.phase = phase
-            self.keptAside = keptAside
+    /// When the process started, from the kernel's process table; nil when there is no such process.
+    static func startTime(of pid: Int32) -> Int64? {
+        #if canImport(Darwin)
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        guard sysctl(&mib, 4, &info, &size, nil, 0) == 0, size > 0, info.kp_proc.p_pid == pid else { return nil }
+        let start = info.kp_proc.p_un.__p_starttime
+        return Int64(start.tv_sec) * 1_000_000 + Int64(start.tv_usec)
+        #else
+        return nil
+        #endif
+    }
+
+    /// True while this very process runs: the id exists and started at the same time.
+    public var isRunning: Bool {
+        guard let start = Self.startTime(of: pid) else { return false }
+        return started == 0 || start == started
+    }
+}
+
+/// Notes each shrink while it runs, written (and flushed to disk) before each step, so that what a crash, a forced
+/// quit or an unplugged disk leaves behind can be finished later: encoded leftovers are removed from the work folder,
+/// and a "Name (original).mov" whose new file is in place goes to the Trash. With the order the service follows, the
+/// original is always at its path or visible beside it, so the sweep never has to bring anything back from hiding.
+public struct ShrinkJournal: Sendable {
+    public struct Entry: Codable, Sendable, Equatable {
+        public var process: ProcessIdentity
+        public var video: String
+        /// The video's device, to tell whether its disk is mounted.
+        public var device: UInt64
+        public var originalInode: UInt64
+        /// The `RoomyShrink-…` folder inside the item replacement folder.
+        public var workFolder: String
+        /// The encoded file's device and inode, once it exists: the only file this feature ever deletes.
+        public var encodedDevice: UInt64?
+        public var encodedInode: UInt64?
+        /// "Name (original).mov", noted before the original is renamed to it.
+        public var aside: String?
+
+        public init(process: ProcessIdentity, video: String, device: UInt64, originalInode: UInt64, workFolder: String,
+                    encodedDevice: UInt64? = nil, encodedInode: UInt64? = nil, aside: String? = nil) {
+            self.process = process
+            self.video = video
+            self.device = device
+            self.originalInode = originalInode
+            self.workFolder = workFolder
+            self.encodedDevice = encodedDevice
+            self.encodedInode = encodedInode
+            self.aside = aside
         }
     }
 
@@ -45,10 +84,33 @@ public struct ShrinkJournal: Sendable {
         return ShrinkJournal(directory: base.appendingPathComponent("Roomy/ShrinkInProgress").path)
     }
 
-    public func write(_ entry: Entry, id: String) {
-        try? FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
-        guard let data = try? JSONEncoder().encode(entry) else { return }
-        try? data.write(to: URL(fileURLWithPath: directory + "/" + id + ".json"), options: .atomic)
+    /// Writes the entry to a new file, flushes it to disk, then renames it over the old one.
+    public func write(_ entry: Entry, id: String) throws {
+        let fm = FileManager.default
+        try fm.createDirectory(atPath: directory, withIntermediateDirectories: true)
+        let data = try JSONEncoder().encode(entry)
+        let temp = directory + "/." + id + ".writing"
+        guard fm.createFile(atPath: temp, contents: nil) else { throw CocoaError(.fileWriteUnknown) }
+        let handle = try FileHandle(forWritingTo: URL(fileURLWithPath: temp))
+        do {
+            try handle.write(contentsOf: data)
+            try handle.synchronize()
+            try handle.close()
+        } catch {
+            try? handle.close()
+            try? fm.removeItem(atPath: temp)
+            throw error
+        }
+        #if canImport(Darwin)
+        if rename(temp, directory + "/" + id + ".json") != 0 {
+            try? fm.removeItem(atPath: temp)
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        let fd = open(directory, O_RDONLY)
+        if fd >= 0 { _ = fsync(fd); close(fd) }
+        #else
+        _ = try fm.replaceItemAt(URL(fileURLWithPath: directory + "/" + id + ".json"), withItemAt: URL(fileURLWithPath: temp))
+        #endif
     }
 
     public func remove(id: String) {
@@ -57,83 +119,110 @@ public struct ShrinkJournal: Sendable {
 
     public func entries() -> [(id: String, entry: Entry)] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: directory)) ?? []
-        return names.filter { $0.hasSuffix(".json") }.sorted().compactMap { name in
+        return names.filter { $0.hasSuffix(".json") && !$0.hasPrefix(".") }.sorted().compactMap { name in
             guard let data = FileManager.default.contents(atPath: directory + "/" + name),
                   let entry = try? JSONDecoder().decode(Entry.self, from: data) else { return nil }
             return (String(name.dropLast(5)), entry)
         }
     }
 
-    /// True while the process that wrote an entry is still running.
-    public static func isRunning(_ pid: Int32) -> Bool {
-        #if canImport(Darwin)
-        return kill(pid, 0) == 0 || errno == EPERM
-        #else
-        return false
-        #endif
-    }
-
     /// What the sweep did, for tests and the log.
     public struct SweepReport: Sendable, Equatable {
-        public var removed: [String] = []
+        public var deleted: [String] = []
         public var trashed: [String] = []
+        public var restored: [String] = []
+        /// Entries kept because their disk is not mounted or something could not be finished.
+        public var kept: [String] = []
     }
 
-    /// Cleans up after shrinks of processes that are gone, going by the journal alone: macOS does not let apps list
-    /// its `TemporaryItems` folders, so leftovers cannot be found by their `RoomyShrink-` name. That is why an entry is
-    /// written before its folder is made. Only `RoomyShrink-` folders are ever touched.
+    /// Finishes the entries of processes that are gone (and, with `includingOwn`, this process's own entries, which
+    /// are only left behind when something could not be finished). Entries whose disk is not mounted are kept, and so
+    /// is any entry whose cleanup is not confirmed.
     @discardableResult
-    public func sweep(trasher: Trasher, isRunning: (Int32) -> Bool = ShrinkJournal.isRunning) -> SweepReport {
-        let fm = FileManager.default
+    public func sweep(trasher: Trasher, includingOwn: Bool = false,
+                      isRunning: (ProcessIdentity) -> Bool = { $0.isRunning }) -> SweepReport {
         var report = SweepReport()
-        func isOurs(_ folder: String) -> Bool {
-            (folder as NSString).lastPathComponent.hasPrefix(ShrinkVideosService.temporaryPrefix)
-        }
-        func trashContents(of folder: String, originalName: String?) {
-            for name in (try? fm.contentsOfDirectory(atPath: folder)) ?? [] {
-                var item = DiskScanner.join(folder, name)
-                // Give an original its own name back before it goes to the Trash.
-                if let originalName, name != originalName {
-                    let named = DiskScanner.join(folder, originalName)
-                    if (try? ShrinkVideosService.renameFile(item, named)) != nil { item = named }
-                }
-                if (try? trasher.moveToTrash(path: item)) != nil { report.trashed.append(item) }
-            }
-        }
-        func removeIfEmpty(_ folder: String) {
-            if (try? fm.contentsOfDirectory(atPath: folder))?.isEmpty == true {
-                try? fm.removeItem(atPath: folder)
-                report.removed.append(folder)
-            }
-            let parent = (folder as NSString).deletingLastPathComponent
-            if (parent as NSString).lastPathComponent.hasPrefix("NSIRD_"),
-               (try? fm.contentsOfDirectory(atPath: parent))?.isEmpty == true {
-                try? fm.removeItem(atPath: parent)
-            }
-        }
-
+        let me = ProcessIdentity.current
         for (id, entry) in entries() {
-            guard !isRunning(entry.pid) else { continue }
-            if isOurs(entry.folder) {
-                switch entry.phase {
-                case .encoding:
-                    // Only the unfinished new file is there.
-                    if fm.fileExists(atPath: entry.folder) {
-                        try? fm.removeItem(atPath: entry.folder)
-                        report.removed.append(entry.folder)
-                    }
-                case .swapped:
-                    trashContents(of: entry.folder, originalName: (entry.original as NSString).lastPathComponent)
-                case .keptAside:
-                    // The original is visible beside the video; it is left for the person to see.
-                    break
-                }
-                removeIfEmpty(entry.folder)
+            let own = entry.process.pid == me.pid && (entry.process.started == me.started || entry.process.started == 0)
+            if own ? !includingOwn : isRunning(entry.process) { continue }
+            if Self.finish(entry, trasher: trasher, report: &report) {
+                remove(id: id)
+            } else {
+                report.kept.append(id)
             }
-            remove(id: id)
         }
-
         return report
+    }
+
+    /// Finishes one entry. True when nothing is left to do.
+    static func finish(_ entry: Entry, trasher: Trasher, report: inout SweepReport) -> Bool {
+        // The video's disk must be the one noted; otherwise it is not mounted (or a different one is), so wait.
+        let folder = (entry.video as NSString).deletingLastPathComponent
+        guard let disk = FileIdentity(path: folder), disk.device == entry.device else { return false }
+        var done = true
+        if let aside = entry.aside {
+            let atPath = FileIdentity(path: entry.video)
+            let original = FileIdentity(path: aside)
+            let originalAside = original.map { $0.device == entry.device && $0.inode == entry.originalInode } ?? false
+            let newInPlace = atPath.map { $0.device == entry.encodedDevice && $0.inode == entry.encodedInode } ?? false
+            if atPath == nil && originalAside {
+                // Stopped between renaming the original and putting the new file in place: rename it back.
+                if (try? ShrinkVideosService.renameFile(aside, entry.video)) != nil {
+                    report.restored.append(entry.video)
+                } else {
+                    done = false
+                }
+            } else if newInPlace && originalAside {
+                // Stopped before the original went to the Trash.
+                if (try? trasher.moveToTrash(path: aside)) != nil {
+                    report.trashed.append(aside)
+                } else {
+                    done = false
+                }
+            }
+        }
+        if !cleanWorkFolder(of: entry, trasher: trasher, report: &report) { done = false }
+        return done
+    }
+
+    /// Empties the entry's work folder: the recorded encoded file is deleted, anything else goes to the Trash, and
+    /// the empty folders are removed. True when the folder is gone.
+    @discardableResult
+    static func cleanWorkFolder(of entry: Entry, trasher: Trasher) -> Bool {
+        var report = SweepReport()
+        return cleanWorkFolder(of: entry, trasher: trasher, report: &report)
+    }
+
+    static func cleanWorkFolder(of entry: Entry, trasher: Trasher, report: inout SweepReport) -> Bool {
+        let fm = FileManager.default
+        let folder = entry.workFolder
+        guard (folder as NSString).lastPathComponent.hasPrefix(ShrinkVideosService.temporaryPrefix) else { return true }
+        guard FileIdentity(path: folder) != nil else {
+            removeEmptyFolder((folder as NSString).deletingLastPathComponent)
+            return true
+        }
+        for name in (try? fm.contentsOfDirectory(atPath: folder)) ?? [] {
+            let item = DiskScanner.join(folder, name)
+            let id = FileIdentity(path: item)
+            let isEncoded = id != nil && entry.encodedInode != nil && id?.device == entry.encodedDevice
+                && id?.inode == entry.encodedInode && DirectoryReader.entry(atPath: item)?.kind == .file
+            if isEncoded, (try? fm.removeItem(atPath: item)) != nil {
+                report.deleted.append(item)
+            } else if (try? trasher.moveToTrash(path: item)) != nil {
+                report.trashed.append(item)
+            }
+        }
+        removeEmptyFolder(folder)
+        removeEmptyFolder((folder as NSString).deletingLastPathComponent)
+        return FileIdentity(path: folder) == nil
+    }
+
+    /// Removes a folder only when it is empty (`rmdir`), so nothing in it can be lost.
+    public static func removeEmptyFolder(_ folder: String) {
+        #if canImport(Darwin)
+        _ = FileNameBytes.withPath(folder) { rmdir($0) }
+        #endif
     }
 }
 

@@ -51,11 +51,19 @@ public struct VideoInfo: Sendable, Equatable {
     /// Spatial video: MV-HEVC with a view for each eye.
     public var isSpatial: Bool
     public var hasAlpha: Bool
+    /// H.264 High 10, High 4:2:2 or High 4:4:4 (profile_idc 110, 122, 244), or HEVC other than Main
+    /// (Main 10, range extensions and the like).
+    public var isHighFidelity: Bool
+    /// Channels of the first audio track; 0 without audio.
+    public var audioChannels: Int
+    /// How the picture is turned for showing, from the track's transform: 0, 90, 180 or 270 degrees.
+    public var rotation: Int
 
     public init(duration: Double, width: Int, height: Int, codec: String, videoBitsPerSecond: Double,
                 frameRate: Double, hasAudio: Bool, videoTrackCount: Int? = nil, audioTrackCount: Int? = nil,
                 otherTrackCount: Int = 0, videoTrackDuration: Double? = nil, audioTrackDuration: Double? = nil,
-                isHDR: Bool = false, isSpatial: Bool = false, hasAlpha: Bool = false) {
+                isHDR: Bool = false, isSpatial: Bool = false, hasAlpha: Bool = false, isHighFidelity: Bool = false,
+                audioChannels: Int? = nil, rotation: Int = 0) {
         self.duration = duration
         self.width = width
         self.height = height
@@ -71,6 +79,9 @@ public struct VideoInfo: Sendable, Equatable {
         self.isHDR = isHDR
         self.isSpatial = isSpatial
         self.hasAlpha = hasAlpha
+        self.isHighFidelity = isHighFidelity
+        self.audioChannels = audioChannels ?? (hasAudio ? 2 : 0)
+        self.rotation = rotation
     }
 
     public var isHEVC: Bool { ["hvc1", "hev1", "dvh1", "dvhe"].contains(codec) }
@@ -90,6 +101,7 @@ public struct VideoInfo: Sendable, Equatable {
         guard videoTrackCount > 0, width > 0, height > 0 else { return .noVideoTrack }
         if isSpatial { return .spatial }
         if isHDR { return .hdr }
+        if isHighFidelity { return .highFidelity }
         if isEditingFormat { return .editingFormat }
         if videoTrackCount > 1 || audioTrackCount > 1 || otherTrackCount > 0 { return .extraTracks }
         return nil
@@ -149,6 +161,7 @@ public enum ShrinkSkip: Sendable, Equatable {
     case noVideoTrack
     case extraTracks
     case hdr
+    case highFidelity
     case spatial
     case editingFormat
     case alreadyCompact
@@ -170,6 +183,7 @@ public enum ShrinkSkip: Sendable, Equatable {
         case .noVideoTrack: return String(localized: "This file has no video track.")
         case .extraTracks: return String(localized: "Has subtitles, chapters, timecode or extra tracks that re-encoding could lose.")
         case .hdr: return String(localized: "HDR, 10-bit or Dolby Vision video, which re-encoding could flatten.")
+        case .highFidelity: return String(localized: "10-bit, 4:2:2 or 4:4:4 video, which re-encoding would reduce, so it is kept as is.")
         case .spatial: return String(localized: "Spatial video, which re-encoding would turn flat.")
         case .editingFormat: return String(localized: "Editing format, kept as is.")
         case .alreadyCompact: return String(localized: "Already compact")
@@ -235,6 +249,9 @@ public struct ShrinkResult: Sendable, Equatable, Identifiable {
         case skipped(ShrinkSkip)
         case cancelled
         case failed(String)
+        /// The new file is in place, but the original could not go to the Trash and stays beside it as
+        /// "Name (original).mov", so no space is freed yet.
+        case shrunkOriginalKept(String)
     }
 
     public var id: String { path }
@@ -265,7 +282,7 @@ public struct ShrinkResult: Sendable, Equatable, Identifiable {
         case .alreadyCompact: return String(localized: "Already compact")
         case .skipped(let skip): return skip.message
         case .cancelled: return String(localized: "Cancelled. The original was not changed.")
-        case .failed(let message): return message
+        case .failed(let message), .shrunkOriginalKept(let message): return message
         }
     }
 }
@@ -278,15 +295,26 @@ public protocol VideoEncoding: Sendable {
                 progress: @escaping @Sendable (Double) -> Void) async throws
 }
 
-/// Re-encodes videos in HEVC and swaps the checked result in for the original, which goes to the Trash.
+/// Re-encodes videos in HEVC and puts the checked result in the original's place, with the original going to the Trash.
 ///
-/// The new file is written in a private folder on the original's volume (macOS's item replacement folder), checked,
-/// given the original's metadata, then exchanged with the original in one atomic step (`renamex_np` with
-/// `RENAME_SWAP`), so a file always sits at the video's path. The original, now in the private folder, is moved next
-/// to the video as "Name (original).mov" and from there to the Trash, so Put Back brings it back beside the video. If
-/// either step fails, the two are swapped back. A journal notes each step, so files left by a crash are cleaned up at
-/// the next launch (see `ShrinkJournal`). Nothing is deleted for good except new files that were not kept.
+/// The original is never moved into a hidden folder and nothing the person owns is ever deleted for good:
+/// 1. Before encoding: the private work folder (macOS's item replacement folder) must be on the video's disk, the
+///    video's folder writable, and the disk able to rename without replacing (`RENAME_EXCL`).
+/// 2. The new file is encoded into the work folder and checked against the original.
+/// 3. The original must be exactly as it was (inode, size, modification and status change times).
+/// 4. The original is renamed beside itself to "Name (original).mov" (it stays visible).
+/// 5. The new file is renamed from the work folder to the video's path. If that fails, the original is renamed back.
+/// 6. "Name (original).mov" goes to the Trash, so Put Back returns it beside the video. If that fails it stays there.
+/// 7. Only a file whose recorded device and inode show it is this feature's encoded output is ever deleted; anything
+///    else found in the work folder goes to the Trash.
+/// A journal (see `ShrinkJournal`) records each step first, so a crash at any point leaves the original at its path
+/// or visible beside it, and the next sweep removes the encoded leftovers and finishes step 6.
 public struct ShrinkVideosService: Sendable {
+    /// The steps after which a test can stop the run, as a crash would.
+    enum Step: Sendable, Equatable {
+        case journalWritten, encoded, verified, originalAside, newInPlace, originalTrashed
+    }
+
     public let policy: SafetyPolicy
     public let trasher: Trasher
     public let history: CleanupHistory?
@@ -306,14 +334,14 @@ public struct ShrinkVideosService: Sendable {
     public var inspect: @Sendable (String) async -> VideoInfo?
     /// The private folder on the volume of the given path where the new file is written.
     var temporaryFolder: @Sendable (String) throws -> String = { try ShrinkVideosService.itemReplacementFolder(for: $0) }
-    /// Exchanges two files atomically. Tests make it fail.
-    var swap: @Sendable (String, String) throws -> Void = { try ShrinkVideosService.swapFiles($0, $1) }
-    /// Renames a file on the same volume. Tests make it fail.
-    var moveAside: @Sendable (String, String) throws -> Void = { try ShrinkVideosService.renameFile($0, $1) }
+    /// Renames without ever replacing a file. Tests make it fail for chosen paths.
+    var rename: @Sendable (String, String) throws -> Void = { try ShrinkVideosService.renameFile($0, $1) }
     /// Copies metadata, dates and permissions from the original to the new file. Tests make it fail.
     var copyAttributes: @Sendable (String, String) throws -> Void = { try ShrinkVideosService.copyMetadata(from: $0, to: $1) }
-    /// Called right before the swap; tests change the original here.
-    var beforeSwap: @Sendable (String) -> Void = { _ in }
+    /// Called right before the original is renamed; tests change the original here.
+    var beforeRename: @Sendable (String) -> Void = { _ in }
+    /// Tests stop the run after this step, leaving everything as a crash would.
+    var crashAfter: Step?
 
     public static let videoExtensions: Set<String> = ["mov", "mp4", "m4v"]
     /// The name of the folder each attempt makes inside the item replacement folder.
@@ -381,13 +409,15 @@ public struct ShrinkVideosService: Sendable {
     // MARK: Checking
 
     /// Why the encoded video does not match the original, or nil when it does: the same tracks of each kind, the
-    /// same length overall and per track, the picture turned the same way with the expected size, and HEVC.
+    /// same audio channels, the same length overall and per track, the same rotation, the picture turned the same way
+    /// with the expected size, and HEVC.
     public static func verificationProblem(original: VideoInfo, encoded: VideoInfo, quality: ShrinkQuality,
                                            durationTolerance: Double = 0.5, sizeTolerance: Int = 4) -> String? {
         if encoded.videoTrackCount != original.videoTrackCount { return "video tracks \(encoded.videoTrackCount) ≠ \(original.videoTrackCount)" }
         if encoded.audioTrackCount != original.audioTrackCount { return "audio tracks \(encoded.audioTrackCount) ≠ \(original.audioTrackCount)" }
         if encoded.otherTrackCount != original.otherTrackCount { return "other tracks \(encoded.otherTrackCount) ≠ \(original.otherTrackCount)" }
         if encoded.hasAudio != original.hasAudio { return "audio \(encoded.hasAudio) ≠ \(original.hasAudio)" }
+        if encoded.audioChannels != original.audioChannels { return "audio channels \(encoded.audioChannels) ≠ \(original.audioChannels)" }
         if abs(encoded.duration - original.duration) > durationTolerance { return "duration \(encoded.duration) ≠ \(original.duration)" }
         if abs(encoded.videoTrackDuration - original.videoTrackDuration) > durationTolerance {
             return "video track duration \(encoded.videoTrackDuration) ≠ \(original.videoTrackDuration)"
@@ -395,6 +425,7 @@ public struct ShrinkVideosService: Sendable {
         if original.hasAudio && abs(encoded.audioTrackDuration - original.audioTrackDuration) > durationTolerance {
             return "audio track duration \(encoded.audioTrackDuration) ≠ \(original.audioTrackDuration)"
         }
+        if encoded.rotation != original.rotation { return "rotation \(encoded.rotation) ≠ \(original.rotation)" }
         guard encoded.width > 0, encoded.height > 0, original.width > 0, original.height > 0 else { return "no picture" }
         if (encoded.width > encoded.height) != (original.width > original.height) { return "orientation changed" }
         let aspect = Double(original.width) / Double(original.height)
@@ -408,11 +439,31 @@ public struct ShrinkVideosService: Sendable {
         return nil
     }
 
+    /// Why the new file cannot be made next to this video, or nil when it can: the work folder must be on the
+    /// video's disk, the video's folder writable, and the disk able to rename without replacing.
+    func placeProblem(video path: String, workFolder: String) -> String? {
+        let folder = (path as NSString).deletingLastPathComponent
+        guard let video = FileIdentity(path: path), let work = FileIdentity(path: workFolder) else {
+            return String(localized: "The disk could not be read.")
+        }
+        if video.device != work.device { return String(localized: "This disk has no private folder for the smaller copy.") }
+        if FileNameBytes.withPath(folder, { access($0, W_OK) }) != 0 {
+            return String(localized: "The video's folder cannot be changed.")
+        }
+        #if os(macOS)
+        let values = try? URL(fileURLWithPath: folder).resourceValues(forKeys: [.volumeSupportsExclusiveRenamingKey])
+        if values?.volumeSupportsExclusiveRenaming != true {
+            return String(localized: "This disk cannot rename files safely (it may be formatted as exFAT or FAT, or be a network drive).")
+        }
+        #endif
+        return nil
+    }
+
     // MARK: Shrinking
 
-    /// Re-encodes one video and, when the result is checked and smaller, swaps it in and moves the original to the
-    /// Trash. Successful shrinks are recorded in the Space Freed history. Cancelling stops the encode and removes the
-    /// new file; once the swap has begun it finishes (or is undone) first.
+    /// Re-encodes one video and, when the result is checked and smaller, puts it in the original's place and moves the
+    /// original to the Trash. Successful shrinks are recorded in the Space Freed history. Cancelling stops the encode;
+    /// once the original is renamed the run finishes (or is undone) first.
     public func shrink(path rawPath: String, quality: ShrinkQuality,
                        progress: @escaping @Sendable (Double) -> Void = { _ in }) async -> ShrinkResult {
         let result = await shrinkWithoutRecording(path: rawPath, quality: quality, progress: progress)
@@ -426,11 +477,13 @@ public struct ShrinkVideosService: Sendable {
     func shrinkWithoutRecording(path rawPath: String, quality: ShrinkQuality,
                                 progress: @escaping @Sendable (Double) -> Void) async -> ShrinkResult {
         let path = DiskScanner.standardize(rawPath)
-        let fm = FileManager.default
         let (bytes, skip) = precheck(path: path)
         func result(_ outcome: ShrinkResult.Outcome) -> ShrinkResult {
             ShrinkResult(path: path, originalBytes: bytes, outcome: outcome)
         }
+        func failed(_ reason: String) -> ShrinkResult { result(.failed(reason)) }
+        let noJournal = String(localized: "RoomyDisk could not note its progress, so it stopped. The original was not changed.")
+
         if let skip { return result(.skipped(skip)) }
         if Task.isCancelled { return result(.cancelled) }
         if isOpenElsewhere(path) { return result(.skipped(.openElsewhere)) }
@@ -440,121 +493,133 @@ public struct ShrinkVideosService: Sendable {
         if let skip = candidate.skip(for: quality) {
             return skip == .alreadyCompact ? result(.alreadyCompact) : result(.skipped(skip))
         }
-
         let folder = (path as NSString).deletingLastPathComponent
         if let available = CompressionService.availableBytes(at: folder), available < bytes {
-            return result(.failed(String(format: String(localized: "There is not enough free space to make the smaller copy. It can need up to %@."), ByteFormat.string(bytes))))
+            return failed(String(format: String(localized: "There is not enough free space to make the smaller copy. It can need up to %@."), ByteFormat.string(bytes)))
         }
 
-        // A private folder on the same volume, noted in the journal before anything is written to it.
-        let workFolder: String
+        // 1. The place for the new file, checked before anything is encoded.
+        let replacement: String
         do {
-            workFolder = DiskScanner.join(try temporaryFolder(path), Self.temporaryPrefix + UUID().uuidString)
+            replacement = try temporaryFolder(path)
         } catch {
-            return result(.failed(String(format: String(localized: "There is no place on this disk for the smaller copy: %@ The original was not changed."), error.localizedDescription)))
+            return failed(String(format: String(localized: "There is no place on this disk for the smaller copy: %@ The original was not changed."), error.localizedDescription))
         }
-        let entryID = UUID().uuidString
-        var entry = ShrinkJournal.Entry(pid: ProcessInfo.processInfo.processIdentifier, folder: workFolder, original: path,
-                                        phase: .encoding)
-        journal?.write(entry, id: entryID)
+        if let problem = placeProblem(video: path, workFolder: replacement) {
+            ShrinkJournal.removeEmptyFolder(replacement)
+            return failed(problem)
+        }
+        let workFolder = DiskScanner.join(replacement, Self.temporaryPrefix + UUID().uuidString)
         let encoded = DiskScanner.join(workFolder, "encoded." + (path as NSString).pathExtension)
-        /// Removes the private folder and what is in it (only ever the new file at this point) and the journal entry.
-        func cleanUp() {
-            try? fm.removeItem(atPath: workFolder)
-            let parent = (workFolder as NSString).deletingLastPathComponent
-            if (try? fm.contentsOfDirectory(atPath: parent))?.isEmpty == true { try? fm.removeItem(atPath: parent) }
-            journal?.remove(id: entryID)
+        let entryID = UUID().uuidString
+        var entry = ShrinkJournal.Entry(process: .current, video: path, device: identity.device,
+                                        originalInode: identity.inode, workFolder: workFolder)
+        var entryWritten = false
+        do {
+            try journal?.write(entry, id: entryID)
+            entryWritten = true
+            try FileManager.default.createDirectory(atPath: workFolder, withIntermediateDirectories: false)
+        } catch {
+            if entryWritten { journal?.remove(id: entryID) }
+            ShrinkJournal.removeEmptyFolder(replacement)
+            return failed(String(format: String(localized: "There is no place on this disk for the smaller copy: %@ The original was not changed."), error.localizedDescription))
         }
-        func fail(_ outcome: ShrinkResult.Outcome) -> ShrinkResult {
+        if crashAfter == .journalWritten { return result(.cancelled) }
+
+        /// Cleans the work folder (deleting only the recorded encoded file, trashing anything else) and drops the
+        /// journal entry once that is done.
+        func cleanUp() {
+            if ShrinkJournal.cleanWorkFolder(of: entry, trasher: trasher) { journal?.remove(id: entryID) }
+        }
+        func give(_ outcome: ShrinkResult.Outcome) -> ShrinkResult {
             cleanUp()
             return result(outcome)
         }
-        do {
-            try fm.createDirectory(atPath: workFolder, withIntermediateDirectories: true)
-        } catch {
-            return fail(.failed(String(format: String(localized: "There is no place on this disk for the smaller copy: %@ The original was not changed."), error.localizedDescription)))
-        }
 
-        // 1. Encode.
+        // 2. Encode and note what was made.
+        var encodeError: Error?
         do {
             try Task.checkCancellation()
             try await encoder.encode(source: path, destination: encoded, quality: quality, progress: progress)
-            try Task.checkCancellation()
         } catch {
-            if error is CancellationError || Task.isCancelled { return fail(.cancelled) }
-            return fail(.failed(String(format: String(localized: "The video could not be re-encoded: %@ The original was not changed."), error.localizedDescription)))
+            encodeError = error
         }
+        if let made = FileIdentity(path: encoded) {
+            entry.encodedInode = made.inode
+            entry.encodedDevice = made.device
+            if (try? journal?.write(entry, id: entryID)) == nil, journal != nil {
+                return give(.failed(noJournal))
+            }
+        }
+        if crashAfter == .encoded { return result(.cancelled) }
+        if let encodeError {
+            if encodeError is CancellationError || Task.isCancelled { return give(.cancelled) }
+            return give(.failed(String(format: String(localized: "The video could not be re-encoded: %@ The original was not changed."), encodeError.localizedDescription)))
+        }
+        if Task.isCancelled { return give(.cancelled) }
 
-        // 2. Check the new file against the original.
+        // The new file, checked against the original.
         let rejected = String(localized: "The new file did not pass its check, so it was removed. The original was not changed.")
         guard let made = DirectoryReader.entry(atPath: encoded), made.kind == .file, made.length > 0,
               let info = await inspect(encoded),
               Self.verificationProblem(original: original, encoded: info, quality: quality,
                                        durationTolerance: durationTolerance, sizeTolerance: sizeTolerance) == nil
-        else { return fail(.failed(rejected)) }
-        if Task.isCancelled { return fail(.cancelled) }
+        else { return give(.failed(rejected)) }
+        if Task.isCancelled { return give(.cancelled) }
         let newBytes = made.allocated
-        if Double(newBytes) > Double(bytes) * (1 - minimumSaving) { return fail(.alreadyCompact) }
-
-        // 3. Metadata, dates, then permissions.
-        let changed = String(localized: "The video changed while it was being shrunk, so the new file was removed. The original was not changed.")
-        guard FileIdentity(path: path) == identity else { return fail(.failed(changed)) }
+        if Double(newBytes) > Double(bytes) * (1 - minimumSaving) { return give(.alreadyCompact) }
         do {
             try copyAttributes(path, encoded)
         } catch {
-            return fail(.failed(String(format: String(localized: "The dates and tags could not be copied: %@ The original was not changed."), error.localizedDescription)))
+            return give(.failed(String(format: String(localized: "The dates and tags could not be copied: %@ The original was not changed."), error.localizedDescription)))
         }
-        if Task.isCancelled { return fail(.cancelled) }
+        if crashAfter == .verified { return result(.cancelled) }
+        if Task.isCancelled { return give(.cancelled) }
 
-        // 4. Swap atomically. Not cancelled from here on.
-        beforeSwap(path)
-        guard FileIdentity(path: path) == identity else { return fail(.failed(changed)) }
-        do {
-            try swap(encoded, path)
-        } catch {
-            return fail(.failed(String(format: String(localized: "The new file could not take the original's place: %@ The original was not changed."), error.localizedDescription)))
-        }
-        // The original is now at `encoded`, in the private folder.
-        entry.phase = .swapped
-        journal?.write(entry, id: entryID)
-
-        /// Puts the original back at `path` from `from`, removing the new file. True when it worked.
-        func swapBack(from: String) -> Bool {
-            guard (try? swap(from, path)) != nil else { return false }
-            // `from` now holds the new file, which is not kept.
-            try? fm.removeItem(atPath: from)
-            return true
+        // 3. The original must be just as it was.
+        beforeRename(path)
+        guard FileIdentity(path: path) == identity else {
+            return give(.failed(String(localized: "The video changed while it was being shrunk, so the new file was removed. The original was not changed.")))
         }
 
-        // 5. The original next to the video under a visible name, then to the Trash.
+        // 4. The original beside itself, visible. Noted first; not cancelled from here on.
         let aside = Self.asidePath(for: path)
+        entry.aside = aside
         do {
-            try moveAside(encoded, aside)
+            try journal?.write(entry, id: entryID)
+        } catch {
+            return give(.failed(noJournal))
+        }
+        do {
+            try rename(path, aside)
+        } catch {
+            return give(.failed(String(format: String(localized: "The original could not be renamed: %@ The original was not changed."), error.localizedDescription)))
+        }
+        if crashAfter == .originalAside { return result(.cancelled) }
+
+        // 5. The new file into the original's place.
+        do {
+            try rename(encoded, path)
         } catch {
             let reason = error.localizedDescription
-            if swapBack(from: encoded) {
-                return fail(.failed(String(format: String(localized: "The original could not be moved to the Trash: %@ It was put back."), reason)))
+            if (try? rename(aside, path)) != nil {
+                return give(.failed(String(format: String(localized: "The new file could not take the original's place: %@ The original was not changed."), reason)))
             }
-            // Keep the private folder and the journal entry: the original is still there, and the next launch moves
-            // it to the Trash.
-            return ShrinkResult(path: path, originalBytes: bytes, outcome: .failed(String(format: String(localized: "The original could not be moved to the Trash: %@ It is kept at “%@” and goes to the Trash the next time RoomyDisk opens."), reason, encoded)))
+            // The entry stays, so the sweep renames the original back once it can.
+            ShrinkJournal.cleanWorkFolder(of: entry, trasher: trasher)
+            return result(.failed(String(format: String(localized: "The new file could not take the original's place: %@ The original is kept beside it as “%@”."), reason, (aside as NSString).lastPathComponent)))
         }
-        entry.phase = .keptAside
-        entry.keptAside = aside
-        journal?.write(entry, id: entryID)
+        if crashAfter == .newInPlace { return result(.cancelled) }
 
+        // 6. The original to the Trash, from beside the video.
         let trashed: String?
         do {
             trashed = try trasher.moveToTrash(path: aside)
         } catch {
-            let reason = error.localizedDescription
-            if swapBack(from: aside) {
-                return fail(.failed(String(format: String(localized: "The original could not be moved to the Trash: %@ It was put back."), reason)))
-            }
-            // Both stay visible: the new file at the path and the original beside it.
             cleanUp()
-            return ShrinkResult(path: path, originalBytes: bytes, outcome: .failed(String(format: String(localized: "The original could not be moved to the Trash: %@ It is kept beside the new file as “%@”."), reason, (aside as NSString).lastPathComponent)))
+            return ShrinkResult(path: path, originalBytes: bytes, newBytes: newBytes, outcome: .shrunkOriginalKept(String(format: String(localized: "The video was shrunk, but the original could not be moved to the Trash: %@ It is kept beside it as “%@”."), error.localizedDescription, (aside as NSString).lastPathComponent)))
         }
+        if crashAfter == .originalTrashed { return result(.cancelled) }
         cleanUp()
         return ShrinkResult(path: path, originalBytes: bytes, newBytes: newBytes, trashedTo: trashed, outcome: .shrunk)
     }
@@ -585,16 +650,6 @@ public struct ShrinkVideosService: Sendable {
         return FileNameBytes.path(of: url)
     }
 
-    /// Exchanges two files on the same volume in one step, so neither path is ever empty.
-    public static func swapFiles(_ a: String, _ b: String) throws {
-        #if canImport(Darwin)
-        let status = FileNameBytes.withPath(a) { ca in FileNameBytes.withPath(b) { cb in renamex_np(ca, cb, UInt32(RENAME_SWAP)) } }
-        if status != 0 { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-        #else
-        throw CleanupError.trashUnavailable
-        #endif
-    }
-
     /// Renames a file without ever replacing one that is already there.
     public static func renameFile(_ from: String, _ to: String) throws {
         #if canImport(Darwin)
@@ -605,8 +660,8 @@ public struct ShrinkVideosService: Sendable {
         #endif
     }
 
-    /// Copies extended attributes (Finder tags among them), the access control list and mode (`COPYFILE_METADATA`), then the creation and
-    /// modification dates, and the permissions last.
+    /// Copies extended attributes (Finder tags among them), the access control list and mode (`COPYFILE_METADATA`),
+    /// then the creation and modification dates, and the permissions last.
     public static func copyMetadata(from source: String, to destination: String) throws {
         #if canImport(Darwin)
         let status = FileNameBytes.withPath(source) { cs in

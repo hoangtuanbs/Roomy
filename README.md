@@ -211,30 +211,45 @@ A macOS app that shows what is using space on your disk and helps you free it up
   - files another app may have open (`lsof`; Finder, Quick Look and Spotlight reading a file do not count, and an
     `lsof` that does not answer within 5 seconds counts as open);
   - videos with more than one video or audio track, or with subtitles, chapters, timecode or other tracks; HDR,
-    10-bit, wide-colour and Dolby Vision videos; spatial (MV-HEVC) videos; editing formats such as ProRes, ProRes RAW,
+    10-bit, wide-colour and Dolby Vision videos; H.264 High 10, High 4:2:2 and High 4:4:4 (profiles 110, 122 and 244)
+    and HEVC other than Main (Main 10, range extensions); spatial (MV-HEVC) videos; editing formats such as ProRes, ProRes RAW,
     DNxHD/HR, lossless, uncompressed and alpha ("Editing format, kept as is", and the context menu does not offer
     them); and HEVC videos unless their bit rate is at least twice what HEVC is expected to need ("Already compact").
 
   **Shrink** re-encodes one video at a time on this Mac with AVFoundation (`AVAssetExportPresetHEVCHighestQuality`
   or `AVAssetExportPresetHEVC1920x1080`, keeping the original's metadata), off the main thread, with a ring per video
   and a bar for the whole pass; **Stop** cancels the current video and skips the rest. It needs as much free space as
-  the original takes. The new file is written to macOS's private item replacement folder on the same disk and
-  checked against the original: the same number of video, audio and other tracks, the same length overall and per
-  track (within 0.5 seconds), the picture turned the same way with the expected size (within 4 pixels), HEVC, and at
-  least 10% smaller, or it is removed and the original kept ("Already compact"). It then gets the original's extended
+  the original takes. Before anything is encoded, macOS's private item replacement folder for the video must be on
+  the same disk (the same device), the video's folder writable, and the disk able to rename without replacing a file
+  (`RENAME_EXCL`); otherwise the video fails at once with the reason (exFAT, FAT and network drives may not qualify).
+  The new file is written to a `RoomyShrink-…` folder inside that private folder and checked against the original:
+  the same number of video, audio and other tracks, the same number of audio channels, the same length overall and
+  per track (within 0.5 seconds), the same rotation (0, 90, 180 or 270 degrees, so an upside-down or square video
+  shows too), the picture turned the same way with the expected size (within 4 pixels), HEVC, and at least 10%
+  smaller, or it is removed and the original kept ("Already compact"). It then gets the original's extended
   attributes, Finder tags and access list (`copyfile`), its creation and modification dates and, last, its
-  permissions. If the original changed in any way meanwhile (inode, size, or modification and status change times to
-  the nanosecond, checked again right before the swap), nothing is swapped. The swap itself is one atomic step
-  (`renamex_np` with `RENAME_SWAP`), so a file is always at the video's path. The original is then moved beside the
-  video as "Name (original).mov" and from there to the Trash, so Put Back brings it back next to the video under that
-  name. If either step fails, the two files are swapped back and the new one removed; if even that fails, both stay
-  visible and the message says where. A journal in `~/Library/Application Support/Roomy/ShrinkInProgress` notes each
-  step, and the next launch cleans up after a crash: an unfinished new file is removed, and an original that was
-  already swapped out goes to the Trash. Nothing is deleted for good except new files that were not kept. Quitting
-  while it works asks first, then stops and waits until the current video is cleaned up. The space is freed when you
-  empty the Trash, and each video shows "Frees … when you empty the Trash"; every shrink is listed in Space Freed.
-  Return never starts the work. Finished rows show the space counting up with a check; with Reduce Motion it just
-  appears.
+  permissions. The original is never moved into a hidden folder:
+  1. If the original changed in any way meanwhile (inode, size, or modification and status change times to the
+     nanosecond), the new file is removed and nothing else happens.
+  2. The original is renamed beside itself to "Name (original).mov" (or "Name (original 2).mov" and so on, a free
+     name; `renamex_np` with `RENAME_EXCL`), so it stays visible.
+  3. The new file is renamed from the private folder to the video's path, also with `RENAME_EXCL`. If that fails, the
+     original is renamed back and the new file removed; if even that fails, the original stays visible as "Name
+     (original).mov" and the message says so.
+  4. "Name (original).mov" goes to the Trash, so Put Back returns it beside the video. If the Trash refuses it, it
+     stays beside the video, the row says "Original kept" with the reason, and nothing is counted as freed.
+
+  Only the new file is ever deleted, and only when its recorded device and inode match; anything else found in the
+  private folder goes to the Trash. A journal in `~/Library/Application Support/Roomy/ShrinkInProgress` notes each
+  step before it happens (each note is flushed to disk; if a note cannot be written before the original is renamed,
+  the video stops with nothing changed). After a crash or forced quit, the next launch, and the end of every pass,
+  finish what is left: the new file is removed from the private folder, an original renamed beside an empty path is
+  renamed back, and an original whose new file is at the video's path (same inode as noted) goes to the Trash.
+  A note stays until its cleanup is confirmed, notes for a disk that is not mounted wait for it, and notes of a
+  RoomyDisk still running (the same process id and start time) are left alone. Quitting while it works asks first,
+  then stops and waits until the current video is cleaned up. The space is freed when you empty the Trash, and each
+  video shows "Frees … when you empty the Trash"; every shrink is listed in Space Freed. Return never starts the work.
+  Finished rows show the space counting up with a check; with Reduce Motion it just appears.
 - **Cloud Space** (below Space Hunters in the sidebar, the toolbar, or ⇧⌘L, "Free Up Cloud Space…") frees space
   without deleting anything: it removes the downloaded copies of files kept in **iCloud Drive** (and apps' iCloud
   folders in `~/Library/Mobile Documents`) and in **Dropbox, OneDrive, Google Drive and Box** (`~/Library/CloudStorage`).

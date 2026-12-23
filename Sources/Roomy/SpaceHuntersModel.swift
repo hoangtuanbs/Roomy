@@ -523,7 +523,7 @@ final class SpaceHuntersModel {
 
     /// A big video that Shrink Videos re-encoded keeps its path with a smaller size, and is no longer ticked.
     func applyShrunkVideo(_ result: ShrinkResult) {
-        guard result.succeeded else { return }
+        guard result.newBytes > 0 else { return }
         videoGroups = videoGroups.map { group in
             VideoGroup(kind: group.kind, items: group.items.map { item in
                 guard item.path == result.path else { return item }

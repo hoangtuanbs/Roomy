@@ -372,6 +372,10 @@ private struct DoneBadge: View {
                 Label("Not changed", systemImage: "minus.circle")
                     .font(.callout)
                     .foregroundStyle(.secondary)
+            case .shrunkOriginalKept:
+                Label("Original kept", systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout)
+                    .foregroundStyle(.orange)
             case .failed:
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)

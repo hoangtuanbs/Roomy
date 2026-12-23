@@ -68,12 +68,13 @@ final class ShrinkVideosModel {
     }
 
     /// Stops the work and calls `done` on the main thread once the current video is cleaned up.
+    /// The reply comes on a later turn of the main run loop, never before the caller has returned.
     func stop(then done: @escaping @MainActor () -> Void) {
-        guard let task, isWorking else { return done() }
-        task.cancel()
+        let task = self.task
+        task?.cancel()
         Task { @MainActor in
-            _ = await task.value
-            done()
+            _ = await task?.value
+            DispatchQueue.main.async { done() }
         }
     }
 
@@ -164,8 +165,13 @@ final class ShrinkVideosModel {
                 self.setState(.done(result), for: path)
                 self.doneCount += 1
                 self.currentFraction = 0
-                if result.succeeded { self.onShrunk?(result) }
+                if result.succeeded || result.newBytes > 0 { self.onShrunk?(result) }
             }
+            // Finish what this pass could not: an original whose rename back failed, a work folder not emptied.
+            let journal = Self.journal
+            await Task.detached(priority: .utility) {
+                journal.sweep(trasher: SystemTrasher(), includingOwn: true)
+            }.value
             self?.finish()
         }
     }

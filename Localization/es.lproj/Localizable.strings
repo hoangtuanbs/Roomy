@@ -1900,9 +1900,6 @@
 "May be open in another app. Quit it and try again." = "Puede estar abierto en otra app. Ciérrala y vuelve a intentarlo.";
 "There is no place on this disk for the smaller copy: %@ The original was not changed." = "No hay sitio en este disco para la copia más pequeña: %@ El original no se modificó.";
 "The new file could not take the original's place: %@ The original was not changed." = "El archivo nuevo no pudo ocupar el lugar del original: %@ El original no se modificó.";
-"The original could not be moved to the Trash: %@ It was put back." = "No se pudo mover el original a la Papelera: %@ Se devolvió a su sitio.";
-"The original could not be moved to the Trash: %@ It is kept at “%@” and goes to the Trash the next time RoomyDisk opens." = "No se pudo mover el original a la Papelera: %@ Se conserva en “%@” y irá a la Papelera la próxima vez que se abra RoomyDisk.";
-"The original could not be moved to the Trash: %@ It is kept beside the new file as “%@”." = "No se pudo mover el original a la Papelera: %@ Se conserva junto al archivo nuevo como “%@”.";
 "original" = "original";
 "could be freed" = "se podrían liberar";
 "freed when you empty the Trash" = "se liberan al vaciar la Papelera";
@@ -1912,3 +1909,13 @@
 "The video being shrunk now is left as it was. Videos already shrunk stay shrunk." = "El vídeo que se está reduciendo se queda como estaba. Los vídeos ya reducidos siguen reducidos.";
 "Stop and Quit" = "Detener y salir";
 "Keep Shrinking" = "Seguir reduciendo";
+"10-bit, 4:2:2 or 4:4:4 video, which re-encoding would reduce, so it is kept as is." = "Vídeo de 10 bits, 4:2:2 o 4:4:4, que perdería calidad al volver a codificarlo, así que se deja como está.";
+"RoomyDisk could not note its progress, so it stopped. The original was not changed." = "RoomyDisk no pudo anotar su progreso, así que se detuvo. El original no se modificó.";
+"The disk could not be read." = "No se pudo leer el disco.";
+"The new file could not take the original's place: %@ The original is kept beside it as “%@”." = "El archivo nuevo no pudo ocupar el lugar del original: %@ El original se conserva a su lado como “%@”.";
+"The original could not be renamed: %@ The original was not changed." = "No se pudo cambiar el nombre del original: %@ El original no se modificó.";
+"The video was shrunk, but the original could not be moved to the Trash: %@ It is kept beside it as “%@”." = "El vídeo se redujo, pero no se pudo mover el original a la Papelera: %@ Se conserva a su lado como “%@”.";
+"The video's folder cannot be changed." = "No se puede modificar la carpeta del vídeo.";
+"This disk cannot rename files safely (it may be formatted as exFAT or FAT, or be a network drive)." = "Este disco no puede cambiar nombres de archivo de forma segura (puede tener formato exFAT o FAT, o ser una unidad de red).";
+"This disk has no private folder for the smaller copy." = "Este disco no tiene una carpeta privada para la copia más pequeña.";
+"Original kept" = "Original conservado";

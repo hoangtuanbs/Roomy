@@ -1900,9 +1900,6 @@
 "May be open in another app. Quit it and try again." = "Có thể đang mở trong ứng dụng khác. Hãy thoát ứng dụng đó rồi thử lại.";
 "There is no place on this disk for the smaller copy: %@ The original was not changed." = "Không có chỗ trên ổ này cho bản nhỏ hơn: %@ Bản gốc không bị thay đổi.";
 "The new file could not take the original's place: %@ The original was not changed." = "Tệp mới không thay được chỗ của bản gốc: %@ Bản gốc không bị thay đổi.";
-"The original could not be moved to the Trash: %@ It was put back." = "Không chuyển được bản gốc vào Thùng rác: %@ Bản gốc đã được đưa về chỗ cũ.";
-"The original could not be moved to the Trash: %@ It is kept at “%@” and goes to the Trash the next time RoomyDisk opens." = "Không chuyển được bản gốc vào Thùng rác: %@ Bản gốc được giữ tại “%@” và sẽ vào Thùng rác lần tới bạn mở RoomyDisk.";
-"The original could not be moved to the Trash: %@ It is kept beside the new file as “%@”." = "Không chuyển được bản gốc vào Thùng rác: %@ Bản gốc được giữ cạnh tệp mới với tên “%@”.";
 "original" = "bản gốc";
 "could be freed" = "có thể giải phóng";
 "freed when you empty the Trash" = "được giải phóng khi làm rỗng Thùng rác";
@@ -1912,3 +1909,13 @@
 "The video being shrunk now is left as it was. Videos already shrunk stay shrunk." = "Video đang được thu nhỏ sẽ được giữ nguyên. Các video đã thu nhỏ vẫn giữ kết quả.";
 "Stop and Quit" = "Dừng và thoát";
 "Keep Shrinking" = "Tiếp tục thu nhỏ";
+"10-bit, 4:2:2 or 4:4:4 video, which re-encoding would reduce, so it is kept as is." = "Video 10 bit, 4:2:2 hoặc 4:4:4, mã hóa lại sẽ làm giảm chất lượng nên được giữ nguyên.";
+"RoomyDisk could not note its progress, so it stopped. The original was not changed." = "RoomyDisk không ghi lại được tiến trình nên đã dừng. Bản gốc không bị thay đổi.";
+"The disk could not be read." = "Không đọc được ổ đĩa.";
+"The new file could not take the original's place: %@ The original is kept beside it as “%@”." = "Tệp mới không thể thay vào chỗ của bản gốc: %@ Bản gốc được giữ bên cạnh với tên “%@”.";
+"The original could not be renamed: %@ The original was not changed." = "Không đổi tên được bản gốc: %@ Bản gốc không bị thay đổi.";
+"The video was shrunk, but the original could not be moved to the Trash: %@ It is kept beside it as “%@”." = "Video đã được thu nhỏ, nhưng không chuyển được bản gốc vào Thùng rác: %@ Bản gốc được giữ bên cạnh với tên “%@”.";
+"The video's folder cannot be changed." = "Không thể thay đổi thư mục chứa video.";
+"This disk cannot rename files safely (it may be formatted as exFAT or FAT, or be a network drive)." = "Ổ đĩa này không thể đổi tên tệp một cách an toàn (có thể được định dạng exFAT hoặc FAT, hoặc là ổ mạng).";
+"This disk has no private folder for the smaller copy." = "Ổ đĩa này không có thư mục riêng cho bản sao nhỏ hơn.";
+"Original kept" = "Đã giữ bản gốc";

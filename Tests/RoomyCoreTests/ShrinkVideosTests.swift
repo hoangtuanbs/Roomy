@@ -1,3 +1,4 @@
+import CoreMedia
 import Darwin
 import Foundation
 import XCTest
@@ -92,7 +93,7 @@ private final class Counter: @unchecked Sendable {
     func next() -> Int { lock.withLock { count += 1; return count } }
 }
 
-/// Shrink Videos: picking videos, a real HEVC encode, the checks, the atomic swap, the journal, and that the original
+/// Shrink Videos: picking videos, a real HEVC encode, the checks, the renames, the journal and its sweep, and that the original
 /// survives every failure.
 final class ShrinkVideosTests: XCTestCase {
     private var home = ""
@@ -122,7 +123,11 @@ final class ShrinkVideosTests: XCTestCase {
                                           minimumBytes: minimumBytes, encoder: encoder, isOpenElsewhere: { _ in open })
         if !realTemporaryFolder {
             let root = temporaryItems
-            service.temporaryFolder = { _ in root + "/NSIRD_RoomyTest_1" }
+            service.temporaryFolder = { _ in
+                let folder = root + "/NSIRD_RoomyTest_1"
+                try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+                return folder
+            }
         }
         return service
     }
@@ -157,7 +162,7 @@ final class ShrinkVideosTests: XCTestCase {
 
     // MARK: A real encode
 
-    func testRealEncodeSwapsAndKeepsNameMetadataAndPermissions() async throws {
+    func testRealEncodeReplacesAndKeepsNameMetadataAndPermissions() async throws {
         let path = try await movie()
         let created = Date(timeIntervalSince1970: 1_600_000_000)
         let modified = Date(timeIntervalSince1970: 1_650_000_000)
@@ -296,9 +301,40 @@ final class ShrinkVideosTests: XCTestCase {
         XCTAssertEqual(info { $0.codec = "apcn" }.skip, .editingFormat)
         XCTAssertEqual(info { $0.codec = "aprh" }.skip, .editingFormat)
         XCTAssertEqual(info { $0.hasAlpha = true }.skip, .editingFormat)
+        XCTAssertEqual(info { $0.isHighFidelity = true }.skip, .highFidelity)
         XCTAssertEqual(info { $0.videoTrackCount = 0; $0.width = 0 }.skip, .noVideoTrack)
         let candidate = ShrinkCandidate(path: "/x/a.mov", bytes: 500_000_000, info: info { $0.codec = "apch" }, skip: nil)
         XCTAssertEqual(candidate.skip(for: .hd1080), .editingFormat)
+    }
+
+    func testRotationFromTheTrackTransform() {
+        XCTAssertEqual(VideoInspector.rotation(of: .identity), 0)
+        XCTAssertEqual(VideoInspector.rotation(of: CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 1080, ty: 0)), 90)
+        XCTAssertEqual(VideoInspector.rotation(of: CGAffineTransform(a: -1, b: 0, c: 0, d: -1, tx: 1920, ty: 1080)), 180)
+        XCTAssertEqual(VideoInspector.rotation(of: CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: 1920)), 270)
+        XCTAssertEqual(VideoInspector.rotation(of: CGAffineTransform(rotationAngle: -.pi / 2)), 270)
+        XCTAssertEqual(VideoInspector.rotation(of: CGAffineTransform(translationX: 5, y: 9)), 0)
+    }
+
+    func testHighFidelityProfilesAreFound() throws {
+        func format(_ codec: String, atom: String, _ bytes: [UInt8]) throws -> CMFormatDescription {
+            var description: CMFormatDescription?
+            let extensions = [kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms: [atom: Data(bytes)]] as CFDictionary
+            let type = codec.utf8.reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
+            let status = CMVideoFormatDescriptionCreate(allocator: nil, codecType: type, width: 1920, height: 1080,
+                                                        extensions: extensions, formatDescriptionOut: &description)
+            XCTAssertEqual(status, 0)
+            return try XCTUnwrap(description)
+        }
+        for (profile, high) in [(66, false), (77, false), (100, false), (110, true), (122, true), (244, true)] {
+            let f = try format("avc1", atom: "avcC", [1, UInt8(profile), 0, 40])
+            XCTAssertEqual(VideoInspector.isHighFidelity(f, codec: "avc1"), high, "H.264 profile \(profile)")
+        }
+        for (profile, high) in [(1, false), (3, false), (2, true), (4, true)] {
+            // The profile space and tier sit in the top three bits; only the low five are the profile.
+            let f = try format("hvc1", atom: "hvcC", [1, UInt8(0x20 | profile), 0, 0])
+            XCTAssertEqual(VideoInspector.isHighFidelity(f, codec: "hvc1"), high, "HEVC profile \(profile)")
+        }
     }
 
     func testEstimates() {
@@ -339,6 +375,18 @@ final class ShrinkVideosTests: XCTestCase {
         XCTAssertNotNil(problem { $0.width = 1440 }, "stretched")
         XCTAssertNotNil(problem { $0.width = 960; $0.height = 540 }, "smaller than asked")
         XCTAssertNil(problem { $0.width = 1922; $0.height = 1081 }, "a few pixels off")
+        XCTAssertNotNil(problem { $0.audioChannels = 1 }, "stereo became mono")
+        XCTAssertNotNil(problem { $0.audioChannels = 6 })
+        XCTAssertNotNil(problem { $0.rotation = 180 }, "upside down, same shape")
+        XCTAssertNotNil(problem { $0.rotation = 90 })
+        // A square video turned a quarter keeps its shape, so only the rotation shows it.
+        let square = VideoInfo(duration: 10, width: 1080, height: 1080, codec: "avc1", videoBitsPerSecond: 20_000_000,
+                               frameRate: 30, hasAudio: false, rotation: 90)
+        var turned = square
+        turned.codec = "hvc1"
+        XCTAssertNil(ShrinkVideosService.verificationProblem(original: square, encoded: turned, quality: .sameSize))
+        turned.rotation = 0
+        XCTAssertNotNil(ShrinkVideosService.verificationProblem(original: square, encoded: turned, quality: .sameSize))
         // 1080p of a portrait 4K video is 1080 × 1920, not something squeezed into 1920 × 1080.
         let portrait = VideoInfo(duration: 10, width: 2160, height: 3840, codec: "avc1", videoBitsPerSecond: 50_000_000,
                                  frameRate: 30, hasAudio: false)
@@ -394,7 +442,7 @@ final class ShrinkVideosTests: XCTestCase {
         let task = Task { await shrinker.shrink(path: path, quality: .sameSize) }
         var iterator = started.stream.makeAsyncIterator()
         _ = await iterator.next()
-        XCTAssertEqual(journal.entries().map(\.entry.phase), [.encoding], "the journal notes the work")
+        XCTAssertEqual(journal.entries().map(\.entry.aside), [nil], "the journal notes the work")
         task.cancel()
         let result = await task.value
         XCTAssertEqual(result.outcome, .cancelled)
@@ -414,7 +462,7 @@ final class ShrinkVideosTests: XCTestCase {
         assertUntouched(path, originalData)
     }
 
-    // MARK: Each step of the swap failing
+    // MARK: Each step failing
 
     func testCopyAttributesFailureKeepsOriginal() async throws {
         let path = try await movie()
@@ -426,11 +474,11 @@ final class ShrinkVideosTests: XCTestCase {
         assertUntouched(path, originalData)
     }
 
-    func testChangeRightBeforeTheSwapKeepsOriginal() async throws {
+    func testChangeRightBeforeTheRenameKeepsOriginal() async throws {
         let path = try await movie()
         var shrinker = service()
         // Only the status change time moves: the same bytes and modification date, a new permission.
-        shrinker.beforeSwap = { path in _ = chmod(path, 0o600) }
+        shrinker.beforeRename = { path in _ = chmod(path, 0o600) }
         let originalData = contents(path)
         let result = await shrinker.shrink(path: path, quality: .sameSize)
         guard case .failed(let message) = result.outcome else { return XCTFail("outcome \(result.outcome)") }
@@ -438,111 +486,282 @@ final class ShrinkVideosTests: XCTestCase {
         assertUntouched(path, originalData)
     }
 
-    func testSwapFailureKeepsOriginal() async throws {
+    func testJournalThatCannotBeWrittenStopsBeforeEncoding() async throws {
+        let path = try await movie()
+        let originalData = contents(path)
+        try fm.createDirectory(atPath: home + "/state", withIntermediateDirectories: true)
+        fm.createFile(atPath: journal.directory, contents: Data("in the way".utf8))
+        let result = await service().shrink(path: path, quality: .sameSize)
+        guard case .failed(let message) = result.outcome else { return XCTFail("outcome \(result.outcome)") }
+        XCTAssertTrue(message.contains("not changed"), message)
+        try fm.removeItem(atPath: journal.directory)
+        assertUntouched(path, originalData)
+    }
+
+    func testJournalFailingBeforeTheRenameStopsCleanly() async throws {
         let path = try await movie()
         let originalData = contents(path)
         var shrinker = service()
-        shrinker.swap = { _, _ in throw POSIXError(.ENOTSUP) }
+        let directory = journal.directory
+        shrinker.beforeRename = { _ in _ = chmod(directory, 0o500) }
         let result = await shrinker.shrink(path: path, quality: .sameSize)
-        guard case .failed = result.outcome else { return XCTFail("outcome \(result.outcome)") }
+        _ = chmod(directory, 0o700)
+        guard case .failed(let message) = result.outcome else { return XCTFail("outcome \(result.outcome)") }
+        XCTAssertTrue(message.contains("could not note"), message)
+        XCTAssertEqual(contents(path), originalData)
+        XCTAssertEqual(folderItems(path), ["clip.mov"])
+        // The entry it could not remove names only the work folder, which is gone; the sweep drops it.
+        journal.sweep(trasher: TestTrasher(folder: trash), includingOwn: true)
         assertUntouched(path, originalData)
     }
 
-    func testMoveAsideFailureSwapsBack() async throws {
+    func testRenamingTheOriginalFailingKeepsIt() async throws {
         let path = try await movie()
         let originalData = contents(path)
         var shrinker = service()
-        shrinker.moveAside = { _, _ in throw POSIXError(.EACCES) }
+        shrinker.rename = { _, _ in throw POSIXError(.EACCES) }
         let result = await shrinker.shrink(path: path, quality: .sameSize)
         guard case .failed(let message) = result.outcome else { return XCTFail("outcome \(result.outcome)") }
-        XCTAssertTrue(message.contains("put back"), message)
+        XCTAssertTrue(message.contains("could not be renamed"), message)
         assertUntouched(path, originalData)
     }
 
-    func testTrashFailureSwapsBack() async throws {
+    func testNewFileNotTakingThePlaceRenamesTheOriginalBack() async throws {
         let path = try await movie()
         let originalData = contents(path)
-        let result = await service(trasher: RefusingTrasher()).shrink(path: path, quality: .sameSize)
-        guard case .failed(let message) = result.outcome else { return XCTFail("outcome \(result.outcome)") }
-        XCTAssertTrue(message.contains("put back"), message)
-        assertUntouched(path, originalData)
-    }
-
-    func testTrashAndSwapBackFailingKeepsBothVisible() async throws {
-        let path = try await movie()
-        let originalData = contents(path)
-        var shrinker = service(trasher: RefusingTrasher())
+        var shrinker = service()
         let calls = Counter()
-        shrinker.swap = { a, b in
-            if calls.next() > 1 { throw POSIXError(.EIO) }
-            try ShrinkVideosService.swapFiles(a, b)
+        shrinker.rename = { a, b in
+            if calls.next() == 2 { throw POSIXError(.EIO) }
+            try ShrinkVideosService.renameFile(a, b)
+        }
+        let result = await shrinker.shrink(path: path, quality: .sameSize)
+        guard case .failed(let message) = result.outcome else { return XCTFail("outcome \(result.outcome)") }
+        XCTAssertTrue(message.contains("not changed"), message)
+        assertUntouched(path, originalData)
+    }
+
+    func testRenamingBackFailingKeepsTheOriginalVisibleForTheSweep() async throws {
+        let path = try await movie()
+        let originalData = contents(path)
+        var shrinker = service()
+        let calls = Counter()
+        shrinker.rename = { a, b in
+            if calls.next() >= 2 { throw POSIXError(.EIO) }
+            try ShrinkVideosService.renameFile(a, b)
         }
         let result = await shrinker.shrink(path: path, quality: .sameSize)
         guard case .failed(let message) = result.outcome else { return XCTFail("outcome \(result.outcome)") }
         XCTAssertTrue(message.contains("clip (original).mov"), message)
+        XCTAssertEqual(folderItems(path), ["clip (original).mov"])
+        XCTAssertEqual(contents(home + "/Movies/clip (original).mov"), originalData)
+        XCTAssertEqual((try? fm.contentsOfDirectory(atPath: temporaryItems)) ?? [], [], "the encoded file is removed")
+        XCTAssertEqual(journal.entries().count, 1, "kept so the sweep can rename it back")
+        let report = journal.sweep(trasher: TestTrasher(folder: trash), includingOwn: true)
+        XCTAssertEqual(report.restored, [path])
+        assertUntouched(path, originalData)
+    }
+
+    func testTrashFailureKeepsTheOriginalBesideTheVideo() async throws {
+        let path = try await movie()
+        let originalData = contents(path)
+        let result = await service(trasher: RefusingTrasher()).shrink(path: path, quality: .sameSize)
+        guard case .shrunkOriginalKept(let message) = result.outcome else { return XCTFail("outcome \(result.outcome)") }
+        XCTAssertTrue(message.contains("clip (original).mov"), message)
+        XCTAssertFalse(result.succeeded)
+        XCTAssertEqual(result.savedBytes, 0)
+        XCTAssertGreaterThan(result.newBytes, 0)
         XCTAssertEqual(folderItems(path), ["clip (original).mov", "clip.mov"])
         XCTAssertEqual(contents(home + "/Movies/clip (original).mov"), originalData)
         let infoAtPath = await VideoInspector.info(path: path)
         XCTAssertEqual(infoAtPath?.isHEVC, true, "the new file is at the path")
         XCTAssertTrue(journal.entries().isEmpty)
+        XCTAssertEqual((try? fm.contentsOfDirectory(atPath: temporaryItems)) ?? [], [])
+        XCTAssertTrue(CleanupHistory(fileURL: historyURL).load().isEmpty)
     }
 
-    func testMoveAsideAndSwapBackFailingLeavesTheOriginalForTheSweep() async throws {
+    func testDiskThatCannotHoldTheWorkFolderFailsBeforeEncoding() async throws {
         let path = try await movie()
         let originalData = contents(path)
-        var shrinker = service()
-        let calls = Counter()
-        shrinker.swap = { a, b in
-            if calls.next() > 1 { throw POSIXError(.EIO) }
-            try ShrinkVideosService.swapFiles(a, b)
+        let encodes = Counter()
+        struct CountingEncoder: VideoEncoding {
+            let counter: Counter
+            func encode(source: String, destination: String, quality: ShrinkQuality,
+                        progress: @escaping @Sendable (Double) -> Void) async throws { _ = counter.next() }
         }
-        shrinker.moveAside = { _, _ in throw POSIXError(.EACCES) }
+        var shrinker = service(encoder: CountingEncoder(counter: encodes))
+        // /dev is its own file system, never the video's.
+        shrinker.temporaryFolder = { _ in "/dev" }
         let result = await shrinker.shrink(path: path, quality: .sameSize)
-        guard case .failed = result.outcome else { return XCTFail("outcome \(result.outcome)") }
-        let entries = journal.entries()
-        XCTAssertEqual(entries.map(\.entry.phase), [.swapped])
-        // The next launch: the process that wrote the entry is gone, so the original goes to the Trash by its name.
-        let bin = TestTrasher(folder: trash)
-        let report = journal.sweep(trasher: bin, isRunning: { _ in false })
-        XCTAssertEqual(report.trashed.count, 1)
-        XCTAssertEqual(bin.moved.map { ($0 as NSString).lastPathComponent }, ["clip.mov"])
-        let inTrash = try XCTUnwrap(trashed().first)
-        XCTAssertEqual(contents(trash + "/" + inTrash), originalData)
-        XCTAssertTrue(journal.entries().isEmpty)
-        XCTAssertEqual((try? fm.contentsOfDirectory(atPath: temporaryItems)) ?? [], [])
+        guard case .failed(let message) = result.outcome else { return XCTFail("outcome \(result.outcome)") }
+        XCTAssertTrue(message.contains("private folder"), message)
+        XCTAssertEqual(encodes.next(), 1, "nothing was encoded")
+        assertUntouched(path, originalData)
     }
 
-    // MARK: The launch sweep
+    func testReadOnlyFolderFailsBeforeEncoding() async throws {
+        let path = try await movie()
+        let originalData = contents(path)
+        let folder = (path as NSString).deletingLastPathComponent
+        _ = chmod(folder, 0o500)
+        let result = await service().shrink(path: path, quality: .sameSize)
+        _ = chmod(folder, 0o700)
+        guard case .failed(let message) = result.outcome else { return XCTFail("outcome \(result.outcome)") }
+        XCTAssertTrue(message.contains("cannot be changed"), message)
+        assertUntouched(path, originalData)
+    }
 
-    func testSweepRemovesUnfinishedFilesAndSparesRunningWork() throws {
-        let replacement = temporaryItems + "/NSIRD_RoomyTest_9"
-        func folder(_ name: String, file: String) throws -> String {
-            let path = replacement + "/" + name
-            try fm.createDirectory(atPath: path, withIntermediateDirectories: true)
-            fm.createFile(atPath: path + "/" + file, contents: Data("x".utf8))
-            return path
-        }
-        let unfinished = try folder("RoomyShrink-A", file: "encoded.mov")
-        let running = try folder("RoomyShrink-B", file: "encoded.mov")
-        let notOurs = try folder("OtherApp-C", file: "encoded.mov")
-        let someoneElse = try folder("OtherApp-D", file: "data.bin")
-        journal.write(.init(pid: 111, folder: unfinished, original: home + "/a.mov", phase: .encoding), id: "1")
-        journal.write(.init(pid: 222, folder: running, original: home + "/b.mov", phase: .encoding), id: "2")
+    // MARK: Stopping after each step, as a crash would, then the sweep
 
-        let bin = TestTrasher(folder: trash)
-        let report = journal.sweep(trasher: bin, isRunning: { $0 == 222 })
+    private func crash(after step: ShrinkVideosService.Step) async throws -> (path: String, data: Data?) {
+        let path = try await movie()
+        let data = contents(path)
+        var shrinker = service()
+        shrinker.crashAfter = step
+        _ = await shrinker.shrink(path: path, quality: .sameSize)
+        XCTAssertEqual(journal.entries().count, 1, "the journal remembers \(step)")
+        return (path, data)
+    }
 
-        XCTAssertFalse(fm.fileExists(atPath: unfinished))
-        XCTAssertTrue(report.removed.contains(unfinished))
-        XCTAssertTrue(fm.fileExists(atPath: running + "/encoded.mov"), "work of a running process is left alone")
-        XCTAssertEqual(journal.entries().map(\.id), ["2"])
-        XCTAssertEqual(bin.moved, [])
-        // An entry naming a folder that is not a RoomyShrink- folder is dropped without touching it.
-        journal.write(.init(pid: 111, folder: notOurs, original: home + "/c.mov", phase: .encoding), id: "3")
-        journal.sweep(trasher: bin, isRunning: { $0 == 222 })
-        XCTAssertTrue(fm.fileExists(atPath: notOurs + "/encoded.mov"))
-        XCTAssertEqual(journal.entries().map(\.id), ["2"])
-        XCTAssertTrue(fm.fileExists(atPath: someoneElse + "/data.bin"))
+    private func sweepAfterCrash() -> ShrinkJournal.SweepReport {
+        let report = journal.sweep(trasher: TestTrasher(folder: trash), includingOwn: true)
+        XCTAssertEqual(report.kept, [])
+        return report
+    }
+
+    func testCrashAfterTheJournalIsWritten() async throws {
+        let (path, data) = try await crash(after: .journalWritten)
+        let report = sweepAfterCrash()
+        XCTAssertEqual(report.deleted, [])
+        assertUntouched(path, data)
+    }
+
+    func testCrashDuringEncodingTrashesWhatItCannotIdentify() async throws {
+        let (path, data) = try await crash(after: .journalWritten)
+        // A half-written file whose inode was never noted.
+        let work = try XCTUnwrap(journal.entries().first?.entry.workFolder)
+        fm.createFile(atPath: work + "/encoded.mov", contents: Data(repeating: 3, count: 100))
+        let report = sweepAfterCrash()
+        XCTAssertEqual(report.deleted, [])
+        XCTAssertEqual(report.trashed.map { ($0 as NSString).lastPathComponent }, ["encoded.mov"])
+        XCTAssertEqual(contents(path), data)
+        assertClean(path)
+    }
+
+    func testCrashAfterEncoding() async throws {
+        let (path, data) = try await crash(after: .encoded)
+        let report = sweepAfterCrash()
+        XCTAssertEqual(report.deleted.map { ($0 as NSString).lastPathComponent }, ["encoded.mov"])
+        assertUntouched(path, data)
+    }
+
+    func testCrashAfterTheCheck() async throws {
+        let (path, data) = try await crash(after: .verified)
+        let report = sweepAfterCrash()
+        XCTAssertEqual(report.deleted.count, 1)
+        assertUntouched(path, data)
+    }
+
+    func testCrashAfterTheOriginalIsRenamed() async throws {
+        let (path, data) = try await crash(after: .originalAside)
+        XCTAssertEqual(folderItems(path), ["clip (original).mov"], "the original is visible")
+        XCTAssertEqual(contents(home + "/Movies/clip (original).mov"), data)
+        let report = sweepAfterCrash()
+        XCTAssertEqual(report.restored, [path])
+        XCTAssertEqual(report.deleted.count, 1)
+        assertUntouched(path, data)
+    }
+
+    func testCrashAfterTheNewFileIsInPlace() async throws {
+        let (path, data) = try await crash(after: .newInPlace)
+        XCTAssertEqual(folderItems(path), ["clip (original).mov", "clip.mov"])
+        let report = sweepAfterCrash()
+        XCTAssertEqual(report.deleted, [], "the encoded file is the video now")
+        XCTAssertEqual(report.trashed, [home + "/Movies/clip (original).mov"])
+        let inTrash = try XCTUnwrap(trashed().first)
+        XCTAssertEqual(contents(trash + "/" + inTrash), data)
+        let info = await VideoInspector.info(path: path)
+        XCTAssertEqual(info?.isHEVC, true)
+        assertClean(path)
+    }
+
+    func testCrashAfterTheOriginalIsTrashed() async throws {
+        let (path, data) = try await crash(after: .originalTrashed)
+        let report = sweepAfterCrash()
+        XCTAssertEqual(report.trashed, [])
+        XCTAssertEqual(report.deleted, [])
+        XCTAssertEqual(trashed().count, 1)
+        XCTAssertEqual(contents(trash + "/" + trashed()[0]), data)
+        assertClean(path)
+    }
+
+    func testSweepNeverTrashesAnOriginalWhoseNewFileIsNotInPlace() async throws {
+        let (path, data) = try await crash(after: .newInPlace)
+        // Someone put another file at the video's path: the "(original)" stays where it is.
+        try fm.removeItem(atPath: path)
+        fm.createFile(atPath: path, contents: Data("someone else's".utf8))
+        let report = journal.sweep(trasher: TestTrasher(folder: trash), includingOwn: true)
+        XCTAssertEqual(report.trashed, [])
+        XCTAssertEqual(report.restored, [])
+        XCTAssertEqual(contents(home + "/Movies/clip (original).mov"), data)
+        XCTAssertEqual(trashed(), [])
+    }
+
+    // MARK: The sweep
+
+    func testSweepSparesRunningWorkAndKeepsUnmountedDisks() async throws {
+        let (path, data) = try await crash(after: .encoded)
+        var entry = try XCTUnwrap(journal.entries().first)
+        // Another process that is still running.
+        entry.entry.process = ProcessIdentity(pid: 4242, started: 1)
+        try journal.write(entry.entry, id: entry.id)
+        var report = journal.sweep(trasher: TestTrasher(folder: trash), isRunning: { $0.pid == 4242 })
+        XCTAssertEqual(report, .init())
+        XCTAssertEqual(journal.entries().count, 1)
+        // The same id, a disk that is not mounted.
+        var unmounted = entry.entry
+        unmounted.device = 0xDEAD_BEEF
+        try journal.write(unmounted, id: entry.id)
+        report = journal.sweep(trasher: TestTrasher(folder: trash), isRunning: { _ in false })
+        XCTAssertEqual(report.kept, [entry.id])
+        XCTAssertEqual(journal.entries().count, 1, "kept until the disk is back")
+        // Back, and the process gone.
+        try journal.write(entry.entry, id: entry.id)
+        report = journal.sweep(trasher: TestTrasher(folder: trash), isRunning: { _ in false })
+        XCTAssertEqual(report.deleted.count, 1)
+        assertUntouched(path, data)
+    }
+
+    func testSweepIgnoresFoldersThatAreNotItsOwn() throws {
+        let other = temporaryItems + "/NSIRD_RoomyTest_9/OtherApp-C"
+        try fm.createDirectory(atPath: other, withIntermediateDirectories: true)
+        fm.createFile(atPath: other + "/encoded.mov", contents: Data("x".utf8))
+        let folderID = try XCTUnwrap(FileIdentity(path: home))
+        try journal.write(.init(process: ProcessIdentity(pid: 1, started: 1), video: home + "/a.mov",
+                                device: folderID.device, originalInode: 1, workFolder: other), id: "3")
+        let report = journal.sweep(trasher: TestTrasher(folder: trash), isRunning: { _ in false })
+        XCTAssertEqual(report.deleted, [])
+        XCTAssertEqual(report.trashed, [])
+        XCTAssertTrue(fm.fileExists(atPath: other + "/encoded.mov"))
+        XCTAssertTrue(journal.entries().isEmpty)
+    }
+
+    func testProcessIdentityTellsARestartedProcessApart() {
+        let me = ProcessIdentity.current
+        XCTAssertGreaterThan(me.started, 0)
+        XCTAssertTrue(me.isRunning)
+        XCTAssertFalse(ProcessIdentity(pid: me.pid, started: me.started + 1).isRunning, "same id, another start")
+        XCTAssertFalse(ProcessIdentity(pid: 99_999_999, started: 1).isRunning)
+    }
+
+    func testJournalWritesAreFlushedAndReplaceTheOldEntry() throws {
+        let entry = ShrinkJournal.Entry(process: .current, video: "/a.mov", device: 1, originalInode: 2, workFolder: "/w")
+        try journal.write(entry, id: "x")
+        var later = entry
+        later.aside = "/a (original).mov"
+        try journal.write(later, id: "x")
+        XCTAssertEqual(journal.entries().map(\.entry), [later])
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: journal.directory), ["x.json"])
     }
 
     // MARK: Picking
