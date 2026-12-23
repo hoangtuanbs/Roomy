@@ -301,6 +301,12 @@ A macOS app that shows what is using space on your disk and helps you free it up
 - **Export as CSV…** (File menu, ⇧⌘E, or the toolbar's CSV button) saves the current folder as a CSV file: path, name,
   kind, category, size in bytes and as text, modified date (ISO 8601) and item count for folders. Choose to include the
   folders inside it down to 2, 3 or 5 levels.
+- **Save Space Report…** (File menu, or the CSV button's menu in the folder header) saves what is using space as one
+  HTML file to send to someone who can help: the disk's space (found by the scan, hidden, purgeable and free), the 20
+  biggest folders and files with their sizes and paths, the size by kind and, when an earlier scan is saved, what grew
+  and shrank. The page has inline styles and charts only: no scripts, no images, no links and no URLs, so opening it
+  fetches nothing. It reads in light and dark and prints well. Your user name is shown as `~` by default; untick
+  **Hide my user name** in the save panel to keep it. Nothing is uploaded; the file stays where you save it.
 - **Compress and Clean…** zips items next to themselves, checks that each zip reads back, and only then moves the originals to the Trash. If an item would shrink by less than 10%, it is left alone.
 - **Safety rules** (`Sources/RoomyCore/SafetyPolicy.swift`) block system folders, your home folder, Keychains, iCloud Drive, cloud drives, Photos libraries, Mail's own folder and parts of device backups, and warn about Library, Git repositories and running apps.
 - **Motion**: lists, the treemap, the rings and every clean move with short spring animations. Treemap tiles slide into place when items are removed, the scan shows a turning ring with a live file count, and each clean ends with the same "space freed" moment. Turn on Reduce Motion in System Settings > Accessibility > Display to keep everything still.
@@ -418,7 +424,7 @@ Locally, `VERSION=1.0.0 BUILD_NUMBER=7 ./scripts/build-app.sh` builds with a ver
 
 `RoomyDisk --flow-test <sandbox>` runs the app's flows end to end on the real models and sheets: scanning, Review
 and Clean, Compress, Smart Clean, Duplicates (files and folders), the Uninstaller, Space Hunters, Cloud Space, the background check and
-Quick Clean, Disk Health, CSV export, the notification routes, Settings and the translations. It prints
+Quick Clean, Disk Health, CSV export, the space report, the notification routes, Settings and the translations. It prints
 `flow: PASS <name>` or `flow: FAIL <name>: <reason>` for each and exits with status 1 when any fails;
 `--flow-only <name>,<name>` runs only some. It only runs on a folder inside `$TMPDIR` or `$RUNNER_TEMP` (the Build
 workflow makes one with sample files): the features look in `<sandbox>/home` instead of your home folder, settings
@@ -429,7 +435,7 @@ moves to the Trash is moved back into the sandbox at the end; it never empties t
 
 | Path | What it is |
 | --- | --- |
-| `Sources/RoomyCore` | Scanner, scan tree, safety policy, cleanup, compression, the Smart Clean junk finder, the low-space alert rule, the disk health reader and CSV export. No UI. |
+| `Sources/RoomyCore` | Scanner, scan tree, safety policy, cleanup, compression, the Smart Clean junk finder, the low-space alert rule, the disk health reader, CSV export and the space report. No UI. |
 | `Tests/RoomyCoreTests` | Unit tests, run with `swift test`. They only use temporary folders. |
 | `Sources/Roomy` | The SwiftUI app. |
 | `Sources/roomy-scan` | Command-line scanner. |
