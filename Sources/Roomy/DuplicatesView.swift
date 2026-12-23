@@ -17,29 +17,20 @@ struct DuplicatesView: View {
         ToolSheet {
             DuplicatesHeader()
         } content: {
-            ZStack {
-                switch dups.phase {
-                case .idle:
-                    DuplicatesStart()
-                        .transition(.opacity)
-                case .scanning:
-                    DuplicatesScanning()
-                        .transition(.opacity)
-                case .ready:
-                    DuplicatesResults()
-                        .transition(.opacity.combined(with: .scale(scale: 0.98)))
-                case .cleaning:
-                    DuplicatesCleaning()
-                        .transition(.opacity.combined(with: .scale(scale: 0.95)))
-                case .done:
-                    DuplicatesDone()
-                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+            VStack(spacing: 0) {
+                DuplicatesModePicker()
+                if dups.mode == .folders {
+                    DuplicateFoldersContent()
+                } else {
+                    filesContent
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .animation(Motion.smooth.unless(reduceMotion), value: dups.phase)
         } footer: {
-            footer
+            if dups.mode == .folders {
+                DuplicateFoldersFooter { dismiss() }
+            } else {
+                footer
+            }
         }
         .frame(minWidth: 760, idealWidth: 820, minHeight: 580, idealHeight: 700)
         .interactiveDismissDisabled(dups.isBusy)
@@ -50,6 +41,32 @@ struct DuplicatesView: View {
         } message: {
             Text("This frees about \(dups.selectedBytes.bytes). One copy of every file is kept, and you can use Put Back in Finder to restore anything.")
         }
+    }
+
+    @ViewBuilder
+    private var filesContent: some View {
+        let dups = model.duplicates
+        ZStack {
+            switch dups.phase {
+            case .idle:
+                DuplicatesStart()
+                    .transition(.opacity)
+            case .scanning:
+                DuplicatesScanning()
+                    .transition(.opacity)
+            case .ready:
+                DuplicatesResults()
+                    .transition(.opacity.combined(with: .scale(scale: 0.98)))
+            case .cleaning:
+                DuplicatesCleaning()
+                    .transition(.opacity.combined(with: .scale(scale: 0.95)))
+            case .done:
+                DuplicatesDone()
+                    .transition(.opacity.combined(with: .scale(scale: 0.9)))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(Motion.smooth.unless(reduceMotion), value: dups.phase)
     }
 
     @ViewBuilder
@@ -108,7 +125,11 @@ private struct DuplicatesHeader: View {
 
     var body: some View {
         let dups = model.duplicates
-        ToolSheetHeader(title: "Duplicates", subtitle: Text(dups.scope.isEmpty
+        ToolSheetHeader(title: "Duplicates", subtitle: dups.mode == .folders
+                     ? Text(dups.scope.isEmpty
+                            ? "Folders whose contents match another folder."
+                            : "Matching folders in \((dups.scope as NSString).abbreviatingWithTildeInPath).")
+                     : Text(dups.scope.isEmpty
                      ? "Identical files that take up space more than once."
                      : "Identical files in \((dups.scope as NSString).abbreviatingWithTildeInPath)."),
                         gradient: .duplicates) {
@@ -118,7 +139,12 @@ private struct DuplicatesHeader: View {
                     .symbolEffect(.pulse, isActive: dups.isBusy && !reduceMotion)
                     .accessibilityHidden(true)
         } accessory: {
-            if dups.phase == .ready && !dups.groups.isEmpty {
+            if dups.mode == .folders {
+                if dups.folders.phase == .ready && !dups.folders.groups.isEmpty {
+                    DuplicateFoldersHeaderTotal()
+                        .transition(.opacity.combined(with: .move(edge: .trailing)))
+                }
+            } else if dups.phase == .ready && !dups.groups.isEmpty {
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(dups.selectedBytes.bytes)
                         .font(.system(size: 28, weight: .bold, design: .rounded))
@@ -135,6 +161,7 @@ private struct DuplicatesHeader: View {
             }
         }
         .animation(Motion.smooth.unless(reduceMotion), value: dups.phase)
+        .animation(Motion.smooth.unless(reduceMotion), value: dups.folders.phase)
     }
 }
 

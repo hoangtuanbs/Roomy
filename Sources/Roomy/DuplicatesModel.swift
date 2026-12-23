@@ -15,7 +15,25 @@ final class DuplicatesModel {
         case done
     }
 
+    /// Identical files, or whole folders whose contents match.
+    enum Mode: String, CaseIterable {
+        case files
+        case folders
+    }
+
     var phase: Phase = .idle
+    /// Which kind of duplicates the window shows. Each side searches when it is first shown for a scan.
+    var mode: Mode = .files {
+        didSet {
+            guard mode != oldValue else { return }
+            switch mode {
+            case .files: if filesStale { scanFiles() }
+            case .folders: folders.searchIfNeeded(tree: source.tree, folder: source.folder)
+            }
+        }
+    }
+    /// The Folders side.
+    let folders = DuplicateFoldersModel()
     private(set) var progress = DuplicateProgress(stage: .listing)
     /// The folder the search looked in.
     private(set) var scope = ""
@@ -32,16 +50,49 @@ final class DuplicatesModel {
     /// Called with the paths that went to the Trash, so the main scan can drop them.
     @ObservationIgnored var onRemoved: (([String]) -> Void)?
     @ObservationIgnored private var scanTask: Task<Void, Never>?
+    /// Where the last search was asked to look, for the side that has not searched yet.
+    @ObservationIgnored private var source: (tree: ScanTree?, folder: String?) = (nil, nil)
+    /// True when the files side has not searched the current place yet.
+    @ObservationIgnored private var filesStale = false
+
+    init() {
+        folders.onRemoved = { [weak self] paths in
+            guard let self else { return }
+            // Copies of files inside the folders that went are gone too.
+            let gone = Set(self.groups.flatMap(\.files).map(\.path).filter { file in
+                paths.contains { file.hasPrefix($0 + "/") }
+            })
+            if !gone.isEmpty {
+                self.groups = self.groups.compactMap { $0.removing(gone) }
+                self.selection.remove(gone)
+            }
+            self.onRemoved?(paths)
+        }
+    }
 
     var selectedFiles: [DuplicateFile] { selection.selectedFiles(in: groups) }
     var selectedBytes: Int64 { selection.selectedBytes(in: groups) }
     var wastedBytes: Int64 { groups.reduce(0) { $0 + $1.wastedBytes } }
     var cleanFraction: Double { cleanTotal == 0 ? 0 : Double(cleanedCount) / Double(cleanTotal) }
-    var isBusy: Bool { phase == .scanning || phase == .cleaning }
+    var isBusy: Bool { phase == .scanning || phase == .cleaning || folders.isBusy }
 
-    /// Looks in the scan when there is one, otherwise scans `folder` first.
+    /// Looks in the scan when there is one, otherwise scans `folder` first. Only the side that is shown searches now.
     func scan(tree: ScanTree?, folder: String?) {
+        guard phase != .cleaning, folders.phase != .cleaning else { return }
+        source = (tree, folder)
+        scope = tree?.rootPath ?? folder ?? ""
+        if mode == .folders {
+            filesStale = true
+            folders.scan(tree: tree, folder: folder)
+        } else {
+            scanFiles()
+        }
+    }
+
+    private func scanFiles() {
         guard phase != .cleaning else { return }
+        let (tree, folder) = source
+        filesStale = false
         scanTask?.cancel()
         groups = []
         selection = DuplicateSelection()
@@ -93,7 +144,9 @@ final class DuplicatesModel {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.prompt = String(localized: "Find Duplicates")
-        panel.message = String(localized: "Choose a folder to look for duplicate files in.")
+        panel.message = mode == .folders
+            ? String(localized: "Choose a folder to look for duplicate folders in.")
+            : String(localized: "Choose a folder to look for duplicate files in.")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         scan(tree: nil, folder: url.path)
     }
@@ -101,7 +154,11 @@ final class DuplicatesModel {
     func cancelScan() {
         scanTask?.cancel()
         scanTask = nil
-        if phase == .scanning { phase = .idle }
+        if phase == .scanning {
+            phase = .idle
+            filesStale = true
+        }
+        folders.cancelScan()
     }
 
     func toggleExpanded(_ group: DuplicateGroup) {
@@ -145,6 +202,7 @@ final class DuplicatesModel {
         let set = Set(removed)
         groups = groups.compactMap { $0.removing(set) }
         selection.remove(set)
+        folders.dropFolders(holding: removed)
         onRemoved?(removed)
         phase = .done
     }
