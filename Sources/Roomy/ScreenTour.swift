@@ -350,13 +350,15 @@ enum ScreenTour {
                 "offsetIntoBinaryTextSegment": 74565, "subFrames": [{"binaryName": "SwiftUI", "offsetIntoBinaryTextSegment": 9102}]}]}]}}]}
             """.utf8)
         let store = AppEnvironment.crashReportStore
+        // A fresh folder: the list of reports seen before would keep the made-up one out on a second tour.
+        try? FileManager.default.removeItem(at: store.directory)
         try? store.add(CrashReportParser.reports(fromPayload: payload, receivedAt: Date(), homePath: AppEnvironment.home))
         CrashReportsModel.shared.reload()
         let window = hostingWindow(CrashReportsView().frame(width: 860, height: 560), title: "Crash Reports")
         try? await Task.sleep(for: .seconds(2))
-        save(to: path("32-crash-reports"), window: window)
+        save(to: path("33-crash-reports"), window: window)
         window.close()
-        try? store.deleteAll()
+        try? FileManager.default.removeItem(at: store.directory)
         CrashReportsModel.shared.reload()
     }
 
