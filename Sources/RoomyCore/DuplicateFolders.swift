@@ -337,8 +337,7 @@ public struct DuplicateFolderFinder: Sendable {
         // Clones and hard links can make a copy count almost nothing in the scan, so the size check uses the largest.
         let sized = groups.compactMap { members -> (members: [ScanTree.Index], size: Int64, files: Int32, depth: Int32)? in
             let size = members.map { tree.size($0) }.max() ?? 0
-            let sharing = members.contains { self.sharesBlocks(under: $0, tree: tree) }
-            guard size >= minimumSize || sharing else { return nil }
+            guard size >= minimumSize || members.contains(where: { self.sharesBlocks(under: $0, tree: tree) }) else { return nil }
             return (members, size, shapes.files[Int(members[0])], members.map { shapes.depth[Int($0)] }.min() ?? 0)
         }
         return sized.sorted { a, b in
@@ -435,6 +434,7 @@ public struct DuplicateFolderFinder: Sendable {
     private struct Member {
         let node: ScanTree.Index
         let path: String
+        let identity: FileIdentity
         let protection: String?
         let items: [Item]
         let files: [FileState]
@@ -445,9 +445,12 @@ public struct DuplicateFolderFinder: Sendable {
     private func confirm(_ members: [ScanTree.Index], tree: ScanTree,
                          state: inout SearchState) async throws -> [DuplicateFolderGroup] {
         var ready: [Member] = []
+        var folderIDs = Set<FileIdentity>()
         for node in members {
             try Task.checkCancellation()
-            if let member = describe(node, tree: tree) { ready.append(member) }
+            // The same folder reached by two paths (a firmlink) is one folder, never a copy of itself.
+            guard let member = describe(node, tree: tree), folderIDs.insert(member.identity).inserted else { continue }
+            ready.append(member)
         }
 
         // Same items with the same lengths.
@@ -536,7 +539,8 @@ public struct DuplicateFolderFinder: Sendable {
         }
         items.sort { $0.relative < $1.relative }
         files.sort { $0.0.relative < $1.0.relative }
-        return Member(node: node, path: path, protection: verdict.message, items: items, files: files.map(\.1))
+        return Member(node: node, path: path, identity: FileIdentity(device: entry.device, inode: entry.inode),
+                      protection: verdict.message, items: items, files: files.map(\.1))
     }
 
     /// Splits a group of folders with the same items by the contents of their files. Files that are the same file on
@@ -642,6 +646,8 @@ public struct DuplicateFolderFinder: Sendable {
     /// just before a copy goes to the Trash, so a folder that changed since the search is left alone.
     public static func stillMatches(_ copy: String, _ original: String) -> Bool {
         guard copy != original, !copy.hasPrefix(original + "/"), !original.hasPrefix(copy + "/"),
+              let copyEntry = DirectoryReader.entry(atPath: copy), let originalEntry = DirectoryReader.entry(atPath: original),
+              copyEntry.device != originalEntry.device || copyEntry.inode != originalEntry.inode,
               let a = listing(copy), let b = listing(original) else { return false }
         return !a.isEmpty && a == b
     }
@@ -714,19 +720,23 @@ public struct DuplicateFolderSelection: Sendable, Equatable {
     /// Keeps the suggested copy of each group and ticks the rest, for groups whose folders are named like copies.
     /// Groups that need a review start with nothing ticked. In nested groups, a copy inside a kept folder is kept.
     public init(groups: [DuplicateFolderGroup]) {
-        let ordered = groups.sorted { Self.depth($0) < Self.depth($1) }
-        for group in ordered {
-            let keptSoFar = Array(kept.values)
-            let keep = group.folders.first { f in keptSoFar.contains { Self.isSameOrInside(f.path, $0) } }
-                ?? group.folders.first { f in !ticked.contains { Self.isSameOrInside(f.path, $0) } }
-                ?? group.suggestedKeep
-            kept[group.id] = keep.path
-            guard group.looksLikeCopies, !ticked.contains(where: { Self.isSameOrInside(keep.path, $0) }) else { continue }
-            for folder in group.folders where folder.path != keep.path && folder.canBeTrashed
-                && !ticked.contains(where: { Self.isSameOrInside(folder.path, $0) })
-                && !keptSoFar.contains(where: { Self.isSameOrInside($0, folder.path) }) {
-                ticked.insert(folder.path)
-            }
+        for group in groups.sorted(by: { Self.depth($0) < Self.depth($1) }) { adopt(group) }
+    }
+
+    /// Chooses the kept copy and the ticks of a group that was just found, next to the groups already chosen.
+    /// A group that was already chosen is left as it is.
+    public mutating func adopt(_ group: DuplicateFolderGroup) {
+        guard kept[group.id] == nil else { return }
+        let keptSoFar = Array(kept.values)
+        let keep = group.folders.first { f in keptSoFar.contains { Self.isSameOrInside(f.path, $0) } }
+            ?? group.folders.first { f in !ticked.contains { Self.isSameOrInside(f.path, $0) } }
+            ?? group.suggestedKeep
+        kept[group.id] = keep.path
+        guard group.looksLikeCopies, !ticked.contains(where: { Self.isSameOrInside(keep.path, $0) }) else { return }
+        for folder in group.folders where folder.path != keep.path && folder.canBeTrashed
+            && !ticked.contains(where: { Self.isSameOrInside(folder.path, $0) })
+            && !keptSoFar.contains(where: { Self.isSameOrInside($0, folder.path) }) {
+            ticked.insert(folder.path)
         }
     }
 
