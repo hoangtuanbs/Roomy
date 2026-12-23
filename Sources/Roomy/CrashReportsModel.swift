@@ -63,18 +63,19 @@ final class CrashReportsModel {
         subscribed = true
         MXMetricManager.shared.add(subscriber)
         let past = MXMetricManager.shared.pastDiagnosticPayloads.map { $0.jsonRepresentation() }
-        if !past.isEmpty { receive(payloads: past) }
+        // What macOS already held is kept, but announced by no notice: it may be an old crash.
+        if !past.isEmpty { receive(payloads: past, notify: false) }
     }
 
     /// Keeps the crashes and hangs in these payloads (MetricKit's JSON), when reports are on, and posts one notice
-    /// when any is new. Returns the new reports.
+    /// when any is new and `notify` is on. Returns the new reports.
     @discardableResult
-    func receive(payloads: [Data], now: Date = Date()) -> [CrashReport] {
+    func receive(payloads: [Data], notify: Bool = true, now: Date = Date()) -> [CrashReport] {
         guard Self.isEnabled else { return [] }
         let found = payloads.flatMap { CrashReportParser.reports(fromPayload: $0, receivedAt: now, homePath: AppEnvironment.home) }
         guard !found.isEmpty, let added = try? store.add(found, now: now) else { return [] }
         reload()
-        if !added.isEmpty { Task { await notify(count: added.count) } }
+        if notify && !added.isEmpty { Task { await self.notify(count: added.count) } }
         return added
     }
 

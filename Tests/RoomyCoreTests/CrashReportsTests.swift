@@ -48,7 +48,9 @@ final class CrashReportsTests: XCTestCase {
         XCTAssertEqual(crash.summary, "Crash: EXC_BAD_ACCESS (SIGSEGV)")
         XCTAssertEqual(crash.appVersion, "0.2.0 (130)")
         XCTAssertEqual(crash.osVersion, "macOS 15.2 (24C101)")
-        XCTAssertEqual(crash.receivedAt, date)
+        // The time is the payload's own, in the Mac's time zone.
+        let parts = Calendar.current.dateComponents([.year, .month, .day, .hour], from: crash.receivedAt)
+        XCTAssertEqual([parts.year, parts.month, parts.day, parts.hour], [2026, 12, 22, 10])
         // The thread macOS marked, innermost first.
         XCTAssertTrue(crash.text.contains("0  RoomyDisk + 0x1a2b\n1  RoomyDisk + 0xff\n2  libdyld.dylib + 0x10"), crash.text)
         XCTAssertFalse(crash.text.components(separatedBy: "Diagnostic from macOS:")[0].contains("libsystem_kernel"))
@@ -71,6 +73,9 @@ final class CrashReportsTests: XCTestCase {
         let text = "/Users/flowtester/a /Users/flowtesterx/b \\/Users\\/someone\\/c /Users/Shared/d /Users/SharedStuff/e /Users/flowtester"
         XCTAssertEqual(CrashReportParser.redact(text, homePath: home + "/"),
                        "~/a /Users/<user>/b \\/Users\\/<user>\\/c /Users/Shared/d /Users/<user>/e ~")
+        // A name with a space, and a differently cased home.
+        XCTAssertEqual(CrashReportParser.redact("/Users/John Smith/x /users/FlowTester/y", homePath: home),
+                       "/Users/<user>/x ~/y")
     }
 
     func testTheSameDiagnosticGetsTheSameID() {
@@ -102,6 +107,20 @@ final class CrashReportsTests: XCTestCase {
         XCTAssertEqual(store.load().count, 2)
         try store.deleteAll()
         XCTAssertEqual(store.load(), [])
+    }
+
+    func testDeletedReportsDoNotComeBack() throws {
+        let store = CrashReportStore(directory: temporaryDirectory())
+        let reports = CrashReportParser.reports(fromPayload: payload, receivedAt: date, homePath: home)
+        try store.add(reports, now: date)
+        try store.deleteAll()
+        XCTAssertEqual(try store.add(reports, now: date), [], "macOS handing the same payload over again brings nothing back")
+        XCTAssertEqual(store.load(), [])
+    }
+
+    func testPayloadWithoutTimeUsesTheReadTime() {
+        let reports = CrashReportParser.reports(fromPayload: Data(#"{"hangDiagnostics": [{}]}"#.utf8), receivedAt: date, homePath: home)
+        XCTAssertEqual(reports.first?.receivedAt, date)
     }
 
     func testStoreDropsOldAndExtraReports() throws {

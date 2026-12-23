@@ -11,7 +11,8 @@ public struct CrashReport: Codable, Equatable, Identifiable, Sendable {
     /// Stable for the same diagnostic, so a payload macOS hands over twice is kept once.
     public let id: String
     public let kind: Kind
-    /// When macOS handed the report over (close to the next launch after the crash).
+    /// When it happened: the end of the period macOS's payload covers, or when the report was read when the payload
+    /// has no time. (The name is kept so saved reports still read.)
     public let receivedAt: Date
     /// The RoomyDisk version and build that crashed, such as "0.2.0 (130)"; empty when macOS left it out.
     public let appVersion: String
@@ -38,8 +39,10 @@ public struct CrashReport: Codable, Equatable, Identifiable, Sendable {
 /// reads the JSON, so it is tested without MetricKit.
 public enum CrashReportParser {
     /// The crashes and hangs in one payload, in the order macOS listed them. Anything it cannot read gives no report.
+    /// `receivedAt` is used only when the payload carries no time of its own.
     public static func reports(fromPayload data: Data, receivedAt: Date, homePath: String) -> [CrashReport] {
         guard let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return [] }
+        let receivedAt = payloadDate(payload["timeStampEnd"]) ?? payloadDate(payload["timeStampBegin"]) ?? receivedAt
         var reports: [CrashReport] = []
         for (key, kind) in [("crashDiagnostics", CrashReport.Kind.crash), ("hangDiagnostics", .hang)] {
             for diagnostic in payload[key] as? [[String: Any]] ?? [] {
@@ -81,6 +84,19 @@ public enum CrashReportParser {
         let text = redact(lines.joined(separator: "\n"), homePath: homePath)
         return CrashReport(id: stableID(kind.rawValue + "\n" + rawText), kind: kind, receivedAt: receivedAt,
                            appVersion: appVersion, osVersion: osVersion, summary: summary, text: text)
+    }
+
+    /// MetricKit writes its times as "2026-12-22 10:00:00", in the Mac's own time zone.
+    static func payloadDate(_ value: Any?) -> Date? {
+        guard let text = value as? String else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = .current
+        for format in ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm:ss Z", "yyyy-MM-dd'T'HH:mm:ssZ"] {
+            formatter.dateFormat = format
+            if let date = formatter.date(from: text.trimmingCharacters(in: .whitespaces)) { return date }
+        }
+        return nil
     }
 
     /// "EXC_BAD_ACCESS (SIGSEGV)", from the Mach exception type and the signal numbers macOS gives.
@@ -138,12 +154,14 @@ public enum CrashReportParser {
         let home = homePath.hasSuffix("/") ? String(homePath.dropLast()) : homePath
         if home.count > 1 {
             // Only the whole folder: /Users/bob, not the start of /Users/bobby.
-            rules.append((NSRegularExpression.escapedPattern(for: home) + end, "~"))
-            rules.append((NSRegularExpression.escapedPattern(for: home.replacingOccurrences(of: "/", with: "\\/")) + end, "~"))
+            // Case-insensitive, as the Mac's disk is.
+            rules.append(("(?i)" + NSRegularExpression.escapedPattern(for: home) + end, "~"))
+            rules.append(("(?i)" + NSRegularExpression.escapedPattern(for: home.replacingOccurrences(of: "/", with: "\\/")) + end, "~"))
         }
-        // /Users/Shared is the same on every Mac, so it stays.
-        rules.append((#"/Users/(?!Shared"# + end + #")[^/\s"\\]+"#, "/Users/<user>"))
-        rules.append((#"\\/Users\\/(?!Shared"# + end + #")[^/\s"\\]+"#, "\\\\/Users\\\\/<user>"))
+        // /Users/Shared is the same on every Mac, so it stays. A name may hold spaces, so everything up to the next
+        // slash, quote or line end goes.
+        rules.append((#"(?i)/Users/(?!Shared"# + end + #")[^/"\\\n]+"#, "/Users/<user>"))
+        rules.append((#"(?i)\\/Users\\/(?!Shared"# + end + #")[^/"\\\n]+"#, "\\\\/Users\\\\/<user>"))
         for (pattern, template) in rules {
             guard let regex = try? NSRegularExpression(pattern: pattern) else { continue }
             text = regex.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: template)
@@ -198,19 +216,41 @@ public struct CrashReportStore: Sendable {
             .sorted { ($0.receivedAt, $0.id) > ($1.receivedAt, $1.id) }
     }
 
-    /// Keeps the reports not kept yet, then drops the old ones. Returns the reports that are new.
+    /// Keeps the reports never seen before, then drops the old ones. Returns the reports that are new. A report
+    /// that was kept once is remembered (`seen.list`), so one the person deleted, or one dropped for its age, does
+    /// not come back when macOS hands the same diagnostic over again.
     @discardableResult
     public func add(_ reports: [CrashReport], now: Date = Date()) throws -> [CrashReport] {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let encoder = Self.encoder
+        var seen = seenIDs()
         var added: [CrashReport] = []
-        for report in reports where !FileManager.default.fileExists(atPath: url(for: report.id).path) {
+        for report in reports where !seen.contains(report.id) && now.timeIntervalSince(report.receivedAt) <= maxAge {
             try encoder.encode(report).write(to: url(for: report.id), options: .atomic)
+            seen.insert(report.id)
             added.append(report)
         }
+        if !added.isEmpty { try saveSeen(seen) }
         prune(now: now)
         return added.filter { FileManager.default.fileExists(atPath: url(for: $0.id).path) }
     }
+
+    /// The ids of every report kept so far, deleted ones too.
+    func seenIDs() -> Set<String> {
+        let text = (try? String(contentsOf: seenURL, encoding: .utf8)) ?? ""
+        var ids = Set(text.split(whereSeparator: \.isNewline).map(String.init))
+        // Reports kept before the list existed count as seen.
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        ids.formUnion(files.filter { $0.hasSuffix(".json") }.map { String($0.dropLast(5)) })
+        return ids
+    }
+
+    private func saveSeen(_ ids: Set<String>) throws {
+        // Ids are 16 hex characters; 1000 of them are far more than macOS ever hands back.
+        try ids.sorted().suffix(1000).joined(separator: "\n").write(to: seenURL, atomically: true, encoding: .utf8)
+    }
+
+    private var seenURL: URL { directory.appendingPathComponent("seen.list") }
 
     public func delete(id: String) throws {
         let file = url(for: id)
