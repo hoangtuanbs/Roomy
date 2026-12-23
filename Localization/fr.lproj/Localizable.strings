@@ -1720,3 +1720,14 @@
 "Showing the %@ largest of %@ matches" = "Affichage des %1$@ plus grands sur %2$@ correspondances";
 "%@ matches" = "%@ correspondances";
 "Search results" = "Résultats de recherche";
+"Plenty of room" = "Beaucoup de place";
+"Getting full" = "Se remplit";
+"Almost full" = "Presque plein";
+"free" = "libre";
+"No drives" = "Aucun lecteur";
+"Used" = "Utilisé";
+"Connect a drive to see its free space here too." = "Connectez un lecteur pour voir aussi son espace libre ici.";
+"%lld%% used" = "%lld%% utilisé";
+"of %@" = "sur %@";
+"Free space" = "Espace libre";
+"How much room your drives have left." = "L'espace restant sur vos lecteurs.";

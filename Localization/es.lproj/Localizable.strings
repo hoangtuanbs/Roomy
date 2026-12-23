@@ -1720,3 +1720,14 @@
 "Showing the %@ largest of %@ matches" = "Mostrando las %1$@ más grandes de %2$@ coincidencias";
 "%@ matches" = "%@ coincidencias";
 "Search results" = "Resultados de búsqueda";
+"Plenty of room" = "Mucho espacio";
+"Getting full" = "Se está llenando";
+"Almost full" = "Casi lleno";
+"free" = "libre";
+"No drives" = "No hay unidades";
+"Used" = "Usado";
+"Connect a drive to see its free space here too." = "Conecta una unidad para ver también su espacio libre aquí.";
+"%lld%% used" = "%lld%% usado";
+"of %@" = "de %@";
+"Free space" = "Espacio libre";
+"How much room your drives have left." = "Cuánto espacio les queda a tus unidades.";

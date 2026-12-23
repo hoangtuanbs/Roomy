@@ -1720,3 +1720,14 @@
 "Showing the %@ largest of %@ matches" = "显示 %2$@ 个匹配项中最大的 %1$@ 个";
 "%@ matches" = "%@ 个匹配项";
 "Search results" = "搜索结果";
+"Plenty of room" = "空间充足";
+"Getting full" = "空间渐少";
+"Almost full" = "快满了";
+"free" = "可用";
+"No drives" = "没有驱动器";
+"Used" = "已用";
+"Connect a drive to see its free space here too." = "连接驱动器后，也可以在这里查看其可用空间。";
+"%lld%% used" = "已用 %lld%%";
+"of %@" = "共 %@";
+"Free space" = "可用空间";
+"How much room your drives have left." = "驱动器剩余的可用空间。";

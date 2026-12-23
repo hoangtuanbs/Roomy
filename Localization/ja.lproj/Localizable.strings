@@ -1720,3 +1720,14 @@
 "Showing the %@ largest of %@ matches" = "%2$@ 件中、大きい順に %1$@ 件を表示";
 "%@ matches" = "%@ 件一致";
 "Search results" = "検索結果";
+"Plenty of room" = "十分な空き容量";
+"Getting full" = "残りわずか";
+"Almost full" = "ほぼ満杯";
+"free" = "空き";
+"No drives" = "ドライブがありません";
+"Used" = "使用済み";
+"Connect a drive to see its free space here too." = "ドライブを接続すると、ここで空き容量も確認できます。";
+"%lld%% used" = "%lld%% 使用済み";
+"of %@" = "%@ 中";
+"Free space" = "空き容量";
+"How much room your drives have left." = "ドライブの残りの空き容量を表示します。";

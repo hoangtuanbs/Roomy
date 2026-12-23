@@ -27,6 +27,15 @@ targets.append(.executableTarget(
                                   "-Xfrontend", Context.packageDirectory + "/scripts/app-intents-protocols.json"],
                                  .when(configuration: .release))]
 ))
+// The desktop widget: an app extension, so it is built with the extension-safe API only and gets its own
+// entry point from WidgetKit. scripts/build-app.sh puts it in RoomyDisk.app/Contents/PlugIns as an .appex.
+products.append(.executable(name: "RoomyWidget", targets: ["RoomyWidget"]))
+targets.append(.executableTarget(
+    name: "RoomyWidget",
+    dependencies: ["RoomyCore"],
+    swiftSettings: [.unsafeFlags(["-application-extension"])],
+    linkerSettings: [.unsafeFlags(["-Xlinker", "-application_extension"])]
+))
 #endif
 
 let package = Package(

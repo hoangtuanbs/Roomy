@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- macOS runs a widget only in the App Sandbox. The widget reads free space itself, which the sandbox allows,
+         so it needs nothing else: no app group, no shared files. -->
+    <key>com.apple.security.app-sandbox</key><true/>
+</dict>
+</plist>

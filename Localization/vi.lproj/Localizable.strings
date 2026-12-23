@@ -1720,3 +1720,14 @@
 "Showing the %@ largest of %@ matches" = "Hiển thị %1$@ mục lớn nhất trong %2$@ kết quả khớp";
 "%@ matches" = "%@ kết quả khớp";
 "Search results" = "Kết quả tìm kiếm";
+"Plenty of room" = "Còn nhiều dung lượng";
+"Getting full" = "Sắp đầy";
+"Almost full" = "Gần đầy";
+"free" = "trống";
+"No drives" = "Không có ổ đĩa";
+"Used" = "Đã dùng";
+"Connect a drive to see its free space here too." = "Kết nối ổ đĩa để xem dung lượng trống của ổ đĩa ở đây.";
+"%lld%% used" = "Đã dùng %lld%%";
+"of %@" = "trên %@";
+"Free space" = "Dung lượng trống";
+"How much room your drives have left." = "Dung lượng trống còn lại trên các ổ đĩa của bạn.";

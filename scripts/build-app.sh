@@ -11,9 +11,12 @@ ARCHS="${ROOMY_ARCHS:-arm64 x86_64}"
 SWIFTPM_FLAGS=()
 [[ "${CI:-}" == "true" ]] && SWIFTPM_FLAGS=(--disable-keychain)
 BINARIES=()
+WIDGET_BINARIES=()
 for arch in $ARCHS; do
     swift build ${SWIFTPM_FLAGS[@]+"${SWIFTPM_FLAGS[@]}"} -c release --product Roomy --arch "$arch"
+    swift build ${SWIFTPM_FLAGS[@]+"${SWIFTPM_FLAGS[@]}"} -c release --product RoomyWidget --arch "$arch"
     BINARIES+=("$(swift build ${SWIFTPM_FLAGS[@]+"${SWIFTPM_FLAGS[@]}"} -c release --arch "$arch" --show-bin-path)/Roomy")
+    WIDGET_BINARIES+=("$(swift build ${SWIFTPM_FLAGS[@]+"${SWIFTPM_FLAGS[@]}"} -c release --arch "$arch" --show-bin-path)/RoomyWidget")
 done
 # The first architecture's build folder gives Sparkle (a universal framework) and the Shortcuts metadata inputs.
 BIN_DIR="$(dirname "${BINARIES[0]}")"
@@ -26,6 +29,11 @@ if ! otool -l "$APP/Contents/MacOS/RoomyDisk" | grep -q "@executable_path/../Fra
     install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP/Contents/MacOS/RoomyDisk"
 fi
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+# The desktop widget, an app extension: macOS finds it in PlugIns and offers it in the widget gallery.
+WIDGET="$APP/Contents/PlugIns/RoomyWidget.appex"
+mkdir -p "$WIDGET/Contents/MacOS"
+lipo -create "${WIDGET_BINARIES[@]}" -output "$WIDGET/Contents/MacOS/RoomyWidget"
+cp Resources/RoomyWidget-Info.plist "$WIDGET/Contents/Info.plist"
 # The background check's launch agent: once a day it runs `RoomyDisk --background-check` from this bundle. The app
 # registers it with SMAppService only when the person turns background checks on in Settings.
 AGENT="$APP/Contents/Library/LaunchAgents/io.github.hoangtuanbs.Roomy.background.plist"
@@ -53,8 +61,10 @@ plutil -lint "$AGENT" > /dev/null
 [[ -f Resources/AppIcon.icns ]] || swift scripts/make-icon.swift
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 # Translations: one <lang>.lproj folder per language, read by SwiftUI and AppKit from the main bundle.
+# The widget is a bundle of its own, so it gets a copy: macOS reads its texts from its bundle, not the app's.
+mkdir -p "$WIDGET/Contents/Resources"
 for lproj in Localization/*.lproj; do
-    [[ -d "$lproj" ]] && cp -R "$lproj" "$APP/Contents/Resources/"
+    [[ -d "$lproj" ]] && cp -R "$lproj" "$APP/Contents/Resources/" && cp -R "$lproj" "$WIDGET/Contents/Resources/"
 done
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 # The Shortcuts actions' metadata, which Xcode would make; never fails the build.
@@ -66,6 +76,11 @@ fi
 if [[ -n "${BUILD_NUMBER:-}" ]]; then
     /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "$APP/Contents/Info.plist"
 fi
+# The widget carries the app's version: macOS warns about, and may skip, an extension whose version differs.
+for key in CFBundleShortVersionString CFBundleVersion; do
+    /usr/libexec/PlistBuddy -c "Set :$key $(/usr/libexec/PlistBuddy -c "Print :$key" "$APP/Contents/Info.plist")" \
+        "$WIDGET/Contents/Info.plist"
+done
 # The update key is added only by scripts/release.sh; without it the app never looks for updates.
 if [[ -n "${SPARKLE_PUBLIC_KEY:-}" ]]; then
     /usr/libexec/PlistBuddy -c "Add :SUPublicEDKey string $SPARKLE_PUBLIC_KEY" "$APP/Contents/Info.plist"
@@ -84,9 +99,11 @@ fi
 if [[ -n "$DEV_IDENTITY" ]]; then
     echo "Signing with $DEV_IDENTITY so macOS keeps its permissions across builds (LOCAL_SIGN=adhoc to skip)"
     codesign --force --deep --sign "$DEV_IDENTITY" "$APP/Contents/Frameworks/Sparkle.framework"
+    codesign --force --sign "$DEV_IDENTITY" --entitlements Resources/RoomyWidget.entitlements "$WIDGET"
     codesign --force --sign "$DEV_IDENTITY" --identifier io.github.hoangtuanbs.Roomy "$APP"
 elif [[ "$IDENTITY" == "-" ]]; then
     codesign --force --deep --sign - "$APP/Contents/Frameworks/Sparkle.framework"
+    codesign --force --sign - --entitlements Resources/RoomyWidget.entitlements "$WIDGET"
     codesign --force --sign - --identifier io.github.hoangtuanbs.Roomy "$APP"
 else
     SIGN=(codesign --force --timestamp --options runtime --sign "$IDENTITY")
@@ -97,6 +114,7 @@ else
     "${SIGN[@]}" "$FW/Versions/B/Autoupdate"
     "${SIGN[@]}" "$FW/Versions/B/Updater.app"
     "${SIGN[@]}" "$FW"
+    "${SIGN[@]}" --entitlements Resources/RoomyWidget.entitlements "$WIDGET"
     "${SIGN[@]}" --identifier io.github.hoangtuanbs.Roomy --entitlements Resources/RoomyDisk.entitlements "$APP"
 fi
 codesign --verify --deep --strict "$APP"
