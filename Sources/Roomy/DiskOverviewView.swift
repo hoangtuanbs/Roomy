@@ -86,6 +86,10 @@ struct DiskOverviewCard: View {
         } message: { _ in
             Text("Time Machine uses local snapshots to restore files when your backup disk is not connected. Deleting this one cannot be undone.")
         }
+        .sheet(isPresented: Binding(get: { disk.showSystemData }, set: { disk.showSystemData = $0 })) {
+            SystemDataView(perform: performSystemData)
+                .environment(model)
+        }
         .confirmationDialog("Free purgeable space?", isPresented: $confirmThin) {
             Button("Remove Snapshots", role: .destructive) {
                 disk.freePurgeable(scanned: model.scannedBytes)
@@ -94,6 +98,33 @@ struct DiskOverviewCard: View {
         } message: {
             Text("Time Machine removes local snapshots on this disk, oldest first, until up to \((disk.space?.purgeable ?? 0).bytes) is free. Removed snapshots cannot be brought back. macOS also does this on its own when it needs room.")
         }
+    }
+
+    /// A button in "What's in System Data": the sheet closes first when it leads to another tool or a dialog.
+    private func performSystemData(_ action: SystemDataAction, _ piece: SystemDataPiece?) {
+        if action == .showInFinder {
+            let urls = (piece?.paths ?? []).filter { FileManager.default.fileExists(atPath: $0) }.map(URL.init(fileURLWithPath:))
+            if !urls.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(urls) }
+            return
+        }
+        guard action != .managedByMacOS else { return }
+        model.diskOverview.showSystemData = false
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(300))
+            switch action {
+            case .freePurgeable: confirmThin = true
+            case .showSnapshots: expanded = true
+            case .spaceHunters: model.openSpaceHunters()
+            case .developerSpace: model.openDeveloperSpace()
+            case .smartClean: model.openSmartClean()
+            case .fullDiskAccess: model.showFullDiskAccessHelp()
+            case .showInFinder, .managedByMacOS: break
+            }
+        }
+    }
+
+    private func openSystemData() {
+        model.diskOverview.openSystemData(tree: model.tree, fullDiskAccess: model.hasFullDiskAccess)
     }
 
     private var deleteTitle: String {
@@ -120,6 +151,21 @@ struct DiskOverviewCard: View {
                 FreedPill(bytes: freed)
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
+            Button(action: openSystemData) {
+                ViewThatFits(in: .horizontal) {
+                    Label("What's in System Data?", systemImage: "square.stack.3d.up")
+                        .labelStyle(.titleAndIcon)
+                        .lineLimit(1)
+                        .fixedSize()
+                    Image(systemName: "square.stack.3d.up")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("See what the hidden space is made of")
+            .accessibilityLabel(String(localized: "What's in System Data?"))
             if !disk.snapshots.isEmpty {
             Button {
                 expanded.toggle()
@@ -195,6 +241,12 @@ struct DiskOverviewCard: View {
                     PartExplanation(part: part, close: { explaining = nil }, freePurgeable: {
                         explaining = nil
                         confirmThin = true
+                    }, showSystemData: {
+                        explaining = nil
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(250))
+                            openSystemData()
+                        }
                     })
                     .environment(model)
                 }
@@ -268,6 +320,7 @@ private struct PartExplanation: View {
     let part: DiskPart
     let close: () -> Void
     let freePurgeable: () -> Void
+    let showSystemData: () -> Void
 
     var body: some View {
         let disk = model.diskOverview
@@ -295,6 +348,7 @@ private struct PartExplanation: View {
                         bullet(String(localized: "macOS system files in hidden volumes: the swap file, sleep image, updates and the recovery system."))
                         bullet(String(localized: "Local snapshots, the part macOS cannot free on its own."))
                     }
+                    Button("What's in System Data?", action: showSystemData)
                     if !model.hasFullDiskAccess {
                         HStack(spacing: 6) {
                             Image(systemName: "lock.trianglebadge.exclamationmark").foregroundStyle(.orange)
@@ -315,6 +369,7 @@ private struct PartExplanation: View {
                 } else {
                     Text("Everything on this disk outside the scanned folder, plus files RoomyDisk cannot see. Scan the whole disk to see where it goes.")
                         .fixedSize(horizontal: false, vertical: true)
+                    Button("What's in System Data?", action: showSystemData)
                     if let volume = disk.volumePath {
                         Button("Scan \(disk.volumeName)") {
                             close()

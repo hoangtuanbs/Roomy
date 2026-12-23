@@ -39,6 +39,19 @@ final class DiskOverviewModel {
     private(set) var freedBytes: Int64?
     private var freedTask: Task<Void, Never>?
 
+    /// "What's in System Data", opened from the hidden part of the bar.
+    let systemData = SystemDataModel()
+    var showSystemData = false
+
+    /// Opens "What's in System Data" and measures its pieces again.
+    func openSystemData(tree: ScanTree?, fullDiskAccess: Bool) {
+        guard let space else { return }
+        showSystemData = true
+        systemData.load(space: space, isWholeDisk: isWholeDisk,
+                        snapshotCount: snapshotState == .loaded ? snapshots.count : nil,
+                        tree: tree, fullDiskAccess: fullDiskAccess, home: AppEnvironment.home)
+    }
+
     var snapshotMountPoint: String? { volumePath.map(DiskSpace.snapshotMountPoint(forVolume:)) }
     var timeMachineSnapshots: [LocalSnapshot] { snapshots.filter(\.isTimeMachine) }
 
