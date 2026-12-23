@@ -5,10 +5,15 @@ APP="build/RoomyDisk.app"
 # A universal app: Apple silicon (arm64) and Intel (x86_64), each built on its own and joined with lipo. An Apple
 # silicon Mac builds the Intel half too, no Intel Mac needed. ROOMY_ARCHS=arm64 ./scripts/build-app.sh builds one, faster.
 ARCHS="${ROOMY_ARCHS:-arm64 x86_64}"
+# On CI, SwiftPM must not look in the keychain for github.com credentials when it downloads Sparkle: the self-hosted
+# runner is a background service whose keychain is locked, and the lookup then fails the build ("Failed to find
+# credentials for 'https://github.com' in keychain: status -25308"). Sparkle's download needs no credentials.
+SWIFTPM_FLAGS=()
+[[ "${CI:-}" == "true" ]] && SWIFTPM_FLAGS=(--disable-keychain)
 BINARIES=()
 for arch in $ARCHS; do
-    swift build -c release --product Roomy --arch "$arch"
-    BINARIES+=("$(swift build -c release --arch "$arch" --show-bin-path)/Roomy")
+    swift build ${SWIFTPM_FLAGS[@]+"${SWIFTPM_FLAGS[@]}"} -c release --product Roomy --arch "$arch"
+    BINARIES+=("$(swift build ${SWIFTPM_FLAGS[@]+"${SWIFTPM_FLAGS[@]}"} -c release --arch "$arch" --show-bin-path)/Roomy")
 done
 # The first architecture's build folder gives Sparkle (a universal framework) and the Shortcuts metadata inputs.
 BIN_DIR="$(dirname "${BINARIES[0]}")"

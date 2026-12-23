@@ -2,7 +2,7 @@ name: Deploy app (dev)
 
 # Publishes every green build of main as the "dev" pre-release on GitHub, replacing the previous one:
 # https://github.com/hoangtuanbs/roomy/releases/tag/dev
-# It reuses the app that the Build workflow just made and tested, so nothing is compiled twice.
+# It reuses the app that the Build workflow just made and tested, and builds it again only when that app was not stored.
 # Dev builds are not signed by Apple and never update themselves. They are marked as a pre-release,
 # so "latest release" (the website's download button and the update feed) keeps pointing at production.
 on:
@@ -40,8 +40,13 @@ jobs:
         with:
           ref: ${{ env.SHA }}
 
+      # The Build run's app is reused when it was stored. Artifacts go to R2, or to GitHub's storage when the runner has
+      # no R2 keys, and a full GitHub quota there only warns, so the app may be missing: then it is built again here
+      # from the same commit, with the Build run's number, instead of failing the deploy.
       - name: Get the app from the Build run
+        id: artifact
         if: github.event_name == 'workflow_run'
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: RoomyDisk-build-${{ github.event.workflow_run.run_number }}
@@ -49,11 +54,14 @@ jobs:
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
 
-      - name: Build the app (manual run)
-        if: github.event_name == 'workflow_dispatch'
+      - name: Build the app
+        if: github.event_name == 'workflow_dispatch' || steps.artifact.outcome != 'success'
         env:
-          BUILD_NUMBER: ${{ github.run_number }}
+          BUILD_NUMBER: ${{ github.event.workflow_run.run_number || github.run_number }}
         run: |
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_run" ]]; then
+            echo "::notice::The Build run's app was not stored (artifact storage full or no R2 keys), so it is built again from $SHA"
+          fi
           swift --version
           ./scripts/build-app.sh
 

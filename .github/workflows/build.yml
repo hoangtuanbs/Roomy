@@ -25,11 +25,13 @@ jobs:
       - name: Show toolchain
         run: swift --version
 
+      # --disable-keychain: the runner's keychain is locked while it runs as a service, and SwiftPM's lookup of
+      # github.com credentials for the Sparkle download then fails the build. The download needs no credentials.
       - name: Build all products
-        run: swift build
+        run: swift build --disable-keychain
 
       - name: Run tests
-        run: swift test
+        run: swift test --disable-keychain
 
       - name: Build the app bundle
         env:
@@ -40,8 +42,8 @@ jobs:
         # Times a scan of two big folders on the build machine (release build), with and without the APFS clone
         # checks, and prints the item counts and peak memory. Read-only.
         run: |
-          swift build -c release --product roomy-scan
-          bin="$(swift build -c release --show-bin-path)/roomy-scan"
+          swift build --disable-keychain -c release --product roomy-scan
+          bin="$(swift build --disable-keychain -c release --show-bin-path)/roomy-scan"
           for folder in /Applications /usr; do "$bin" --benchmark "$folder"; done
 
       - name: Check the bundle
