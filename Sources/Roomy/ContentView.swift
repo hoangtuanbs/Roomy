@@ -31,6 +31,7 @@ struct ContentView: View {
         .animation(Motion.spring.unless(reduceMotion), value: model.tree != nil)
         .navigationTitle(model.locationName)
         .modifier(MainToolbar())
+        .findInScan()
         .sheet(isPresented: $model.showReview) {
             ReviewSheet().environment(model)
         }
@@ -351,13 +352,6 @@ private struct FilterField: View {
                 .transition(.opacity.combined(with: .scale(scale: 0.6)))
             }
         }
-        .background(alignment: .topLeading) {
-            // Hidden button: ⌘F moves the cursor into the filter, as the toolbar search field used to.
-            Button { focused = true } label: { Color.clear.frame(width: 1, height: 1) }
-                .keyboardShortcut("f", modifiers: .command)
-                .opacity(0)
-                .accessibilityHidden(true)
-        }
         .font(.callout)
         .padding(.horizontal, 9)
         .frame(height: 26)
@@ -472,10 +466,19 @@ struct ContentColumn: View {
 
             DiskOverviewCard()
 
+            if model.find.isActive || model.find.isPresented {
+                FindFilterBar()
+                    .transition(.opacity)
+            }
+
             ZStack {
-                switch model.tab {
-                case .folders: FolderListView().transition(.opacity)
-                case .files: BiggestFilesView().transition(.opacity)
+                if model.find.isActive {
+                    ScanSearchResultsView().transition(.opacity)
+                } else {
+                    switch model.tab {
+                    case .folders: FolderListView().transition(.opacity)
+                    case .files: BiggestFilesView().transition(.opacity)
+                    }
                 }
             }
             .frame(maxHeight: .infinity)

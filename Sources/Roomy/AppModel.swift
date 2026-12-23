@@ -124,6 +124,8 @@ final class AppModel {
     }
     var tab: ContentTab = .folders
     var searchText = ""
+    /// Find in scan: the toolbar search of the whole scan. See ScanSearchView.swift.
+    let find = ScanSearchModel()
     var hovered: ScanTree.Index?
     var categoryFilter: FileCategory?
     var ageFilter: AgeFilter = .any

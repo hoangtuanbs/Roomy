@@ -1704,3 +1704,19 @@
 "Automate" = "Tự động";
 "Insights" = "Thống kê";
 "Read-only · %@" = "Chỉ đọc · %@";
+
+/* Find in scan */
+"Find in scan" = "Tìm trong bản quét";
+"Any size" = "Mọi kích thước";
+"Over 10 MB" = "Trên 10 MB";
+"Over 100 MB" = "Trên 100 MB";
+"Over 1 GB" = "Trên 1 GB";
+"Folders too" = "Cả thư mục";
+"Also list folders that match" = "Hiện cả thư mục khớp";
+"Show in Folder" = "Hiện trong thư mục";
+"Nothing matches" = "Không có kết quả khớp";
+"Try a shorter name, another kind, or a smaller size." = "Thử tên ngắn hơn, loại khác hoặc kích thước nhỏ hơn.";
+"Searching this scan…" = "Đang tìm trong bản quét…";
+"Showing the %@ largest of %@ matches" = "Hiển thị %1$@ mục lớn nhất trong %2$@ kết quả khớp";
+"%@ matches" = "%@ kết quả khớp";
+"Search results" = "Kết quả tìm kiếm";

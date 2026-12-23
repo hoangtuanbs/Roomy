@@ -1704,3 +1704,19 @@
 "Automate" = "Automatique";
 "Insights" = "Aperçus";
 "Read-only · %@" = "Lecture seule · %@";
+
+/* Find in scan */
+"Find in scan" = "Rechercher dans l’analyse";
+"Any size" = "Toute taille";
+"Over 10 MB" = "Plus de 10 Mo";
+"Over 100 MB" = "Plus de 100 Mo";
+"Over 1 GB" = "Plus de 1 Go";
+"Folders too" = "Dossiers aussi";
+"Also list folders that match" = "Afficher aussi les dossiers correspondants";
+"Show in Folder" = "Afficher dans le dossier";
+"Nothing matches" = "Aucun résultat";
+"Try a shorter name, another kind, or a smaller size." = "Essayez un nom plus court, un autre type ou une taille plus petite.";
+"Searching this scan…" = "Recherche dans l’analyse…";
+"Showing the %@ largest of %@ matches" = "Affichage des %1$@ plus grands sur %2$@ correspondances";
+"%@ matches" = "%@ correspondances";
+"Search results" = "Résultats de recherche";

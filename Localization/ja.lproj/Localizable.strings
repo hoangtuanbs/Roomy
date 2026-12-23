@@ -1704,3 +1704,19 @@
 "Automate" = "自動化";
 "Insights" = "インサイト";
 "Read-only · %@" = "読み取り専用 · %@";
+
+/* Find in scan */
+"Find in scan" = "スキャン内を検索";
+"Any size" = "すべてのサイズ";
+"Over 10 MB" = "10 MB 超";
+"Over 100 MB" = "100 MB 超";
+"Over 1 GB" = "1 GB 超";
+"Folders too" = "フォルダも";
+"Also list folders that match" = "一致するフォルダも表示";
+"Show in Folder" = "フォルダで表示";
+"Nothing matches" = "一致する項目がありません";
+"Try a shorter name, another kind, or a smaller size." = "短い名前、別の種類、より小さいサイズを試してください。";
+"Searching this scan…" = "スキャン内を検索中…";
+"Showing the %@ largest of %@ matches" = "%2$@ 件中、大きい順に %1$@ 件を表示";
+"%@ matches" = "%@ 件一致";
+"Search results" = "検索結果";

@@ -1704,3 +1704,19 @@
 "Automate" = "自动化";
 "Insights" = "洞察";
 "Read-only · %@" = "只读 · %@";
+
+/* Find in scan */
+"Find in scan" = "在扫描中查找";
+"Any size" = "任意大小";
+"Over 10 MB" = "超过 10 MB";
+"Over 100 MB" = "超过 100 MB";
+"Over 1 GB" = "超过 1 GB";
+"Folders too" = "包括文件夹";
+"Also list folders that match" = "同时列出匹配的文件夹";
+"Show in Folder" = "在文件夹中显示";
+"Nothing matches" = "没有匹配项";
+"Try a shorter name, another kind, or a smaller size." = "请尝试较短的名称、其他类型或较小的大小。";
+"Searching this scan…" = "正在搜索扫描结果…";
+"Showing the %@ largest of %@ matches" = "显示 %2$@ 个匹配项中最大的 %1$@ 个";
+"%@ matches" = "%@ 个匹配项";
+"Search results" = "搜索结果";
