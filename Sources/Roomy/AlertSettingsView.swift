@@ -36,7 +36,7 @@ struct AlertSettingsView: View {
                 .tabItem { Label("Updates", systemImage: "arrow.triangle.2.circlepath") }
                 .tag(Tab.updates)
             CrashReportSettings()
-                .frame(width: 480, height: 280)
+                .frame(width: 480, height: 240)
                 .tabItem { Label("Privacy", systemImage: "lock.shield") }
                 .tag(Tab.privacy)
         }

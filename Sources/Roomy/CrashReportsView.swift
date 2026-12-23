@@ -68,8 +68,10 @@ struct CrashReportsView: View {
             HStack {
                 Toggle("Keep crash reports", isOn: Binding(get: { enabled }, set: { model.setEnabled($0) }))
                     .toggleStyle(.switch)
-                    .controlSize(.small)
-                Spacer()
+                    .controlSize(.mini)
+                    .font(.caption)
+                    .lineLimit(1)
+                Spacer(minLength: Space.xs)
                 Button("Delete All…") { confirmingDeleteAll = true }
                     .controlSize(.small)
             }
@@ -157,11 +159,12 @@ private struct CrashReportDetail: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .entrance(index: 2, offset: 6)
 
-            ScrollView([.vertical, .horizontal]) {
+            ScrollView(.vertical) {
                 Text(report.text)
                     .font(.system(.caption, design: .monospaced))
                     .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
                     .padding(Space.m)
             }
             .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Color.primary.opacity(0.04)))
