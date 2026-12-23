@@ -69,8 +69,8 @@ struct Location: Identifiable, Hashable {
     var available: Int64? = nil
     /// False for a drive that did not answer in time; the sidebar shows it dimmed and does not open it.
     var isAnswering = true
-    /// True for a drive mounted read-only, such as a simulator runtime or an installer image. It is full by design,
-    /// so the sidebar shows its size without the red "almost full" bar.
+    /// True for a read-only drive with no room on it, such as a simulator runtime or an installer image. It is full
+    /// by design, so the sidebar shows its size without the red "almost full" bar.
     var isReadOnly = false
 }
 

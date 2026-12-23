@@ -60,9 +60,15 @@ extension Location {
     init(drive volume: MountedVolume) {
         self.init(path: volume.path, name: volume.name, symbol: Self.symbol(for: volume.kind),
                   total: volume.totalBytes, available: volume.freeBytes, isAnswering: volume.isResponding,
-                  // The startup volume is mounted read-only (the sealed system), but the space on it is the data
-                  // volume's, so it keeps its bar.
-                  isReadOnly: volume.isReadOnly && volume.kind != .startup)
+                  isReadOnly: Self.isFullByDesign(volume))
+    }
+
+    /// A read-only volume with (almost) no free space, such as a simulator runtime or an installer image: full by
+    /// design, not a disk running out of room. The startup volume is mounted read-only too (the sealed system), but
+    /// the space on it is the data volume's, so it keeps its bar, as does a read-only drive with room on it (an NTFS
+    /// disk, a locked SD card), whose fullness still matters.
+    static func isFullByDesign(_ volume: MountedVolume) -> Bool {
+        volume.isReadOnly && volume.kind != .startup && volume.totalBytes > 0 && volume.freeBytes <= volume.totalBytes / 100
     }
 
     static func symbol(for kind: VolumeKind) -> String {

@@ -579,11 +579,14 @@ struct UsageBar: View {
                 Rectangle()
                     .fill(color.gradient)
                     .frame(width: max(0, inside))
-                Rectangle()
-                    .fill(Color.red.gradient)
-                    .overlay(OverflowStripes(animated: !reduceMotion).opacity(0.28))
-                    .frame(width: overflow)
-                    .offset(x: marker)
+                if overflow > 0 {
+                    // Only over the limit: the stripes redraw 30 times a second while they show.
+                    Rectangle()
+                        .fill(Color.red.gradient)
+                        .overlay(OverflowStripes(animated: !reduceMotion).opacity(0.28))
+                        .frame(width: overflow)
+                        .offset(x: marker)
+                }
                 Path { path in
                     path.move(to: CGPoint(x: marker, y: 0))
                     path.addLine(to: CGPoint(x: marker, y: height))
