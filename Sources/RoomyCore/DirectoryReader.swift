@@ -37,7 +37,7 @@ enum DirectoryReader {
     /// The entries of a folder. With `clones`, files on APFS of `cloneCheckMinimum` or more are asked whether they
     /// share blocks (one more call), and only those that may are asked for their private size (a second).
     static func list(path: String, clones: Bool = false) -> [RawEntry]? {
-        let fd = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        let fd = FileNameBytes.withPath(path) { open($0, O_RDONLY | O_DIRECTORY | O_CLOEXEC) }
         guard fd >= 0 else { return nil }
         guard let dir = fdopendir(fd) else {
             close(fd)
@@ -51,7 +51,7 @@ enum DirectoryReader {
             let name = entryName(ent)
             if name == "." || name == ".." { continue }
             var st = stat()
-            guard fstatat(fd, name, &st, AT_SYMLINK_NOFOLLOW) == 0 else { continue }
+            guard FileNameBytes.withPath(name, { fstatat(fd, $0, &st, AT_SYMLINK_NOFOLLOW) }) == 0 else { continue }
             var entry = makeEntry(name: name, st)
             if askClones && entry.kind == .file && entry.allocated >= cloneCheckMinimum {
                 entry.clone = cloneAttributes(fd: fd, name: name, allocated: entry.allocated)
@@ -65,15 +65,16 @@ enum DirectoryReader {
     /// `readdir` hands out records only `d_reclen` bytes long, shorter than `dirent` with its full `d_name` array, so
     /// `ent.pointee.d_name` must not be touched: that copies the whole array and reads past the record. When the record
     /// ends at the end of a mapped page, as it can on Intel's 4 KB pages, that read crashes the scan (SIGSEGV).
+    /// A name that is not valid UTF-8 keeps its bytes (`FileNameBytes`), so it can still be found on disk.
     static func entryName(_ ent: UnsafeMutablePointer<dirent>) -> String {
         let offset = MemoryLayout<dirent>.offset(of: \dirent.d_name)!
         let name = UnsafeRawPointer(ent).advanced(by: offset).assumingMemoryBound(to: CChar.self)
-        return String(cString: name)
+        return FileNameBytes.name(name)
     }
 
     static func entry(atPath path: String) -> RawEntry? {
         var st = stat()
-        guard lstat(path, &st) == 0 else { return nil }
+        guard FileNameBytes.withPath(path, { lstat($0, &st) }) == 0 else { return nil }
         let name = path.split(separator: "/").last.map(String.init) ?? path
         return makeEntry(name: name, st)
     }
@@ -164,7 +165,7 @@ enum DirectoryReader {
         let size = 4 + 20 + 8 * count
         var buffer = [UInt8](repeating: 0, count: size + 8)
         let status = buffer.withUnsafeMutableBytes { raw in
-            name.withCString { cName in
+            FileNameBytes.withPath(name) { cName in
                 getattrlistat(fd, cName, &request, raw.baseAddress, raw.count, attributeOptions)
             }
         }

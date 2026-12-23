@@ -23,8 +23,8 @@ public struct SystemTrasher: Trasher {
     public func moveToTrash(path: String) throws -> String? {
         #if os(macOS)
         var resulting: NSURL?
-        try FileManager.default.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: &resulting)
-        return resulting?.path
+        try FileManager.default.trashItem(at: FileNameBytes.fileURL(path), resultingItemURL: &resulting)
+        return (resulting as URL?).map(FileNameBytes.path(of:))
         #else
         throw CleanupError.trashUnavailable
         #endif
@@ -252,7 +252,8 @@ public struct FinderTrasher: BatchTrasher {
 
     public func moveToTrash(paths: [String]) -> BatchTrashOutcome {
         #if os(macOS)
-        let existing = paths.filter { FileManager.default.fileExists(atPath: $0) }
+        // AppleScript only takes valid text, so a path with bytes that are not UTF-8 cannot be named to Finder.
+        let existing = paths.filter { !FileNameBytes.hasEscapes($0) && FileManager.default.fileExists(atPath: $0) }
         guard !existing.isEmpty else { return BatchTrashOutcome() }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")

@@ -718,11 +718,11 @@ final class AppModel {
     }
 
     func reveal(_ node: ScanTree.Index) {
-        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path(of: node))])
+        NSWorkspace.shared.activateFileViewerSelecting([FileNameBytes.fileURL(path(of: node))])
     }
 
     func openItem(_ node: ScanTree.Index) {
-        NSWorkspace.shared.open(URL(fileURLWithPath: path(of: node)))
+        NSWorkspace.shared.open(FileNameBytes.fileURL(path(of: node)))
     }
 
     func copyPath(_ node: ScanTree.Index) {
@@ -825,7 +825,7 @@ final class AppModel {
 
     func quickLook(_ node: ScanTree.Index) {
         selection = node
-        QuickLook.shared.show(URL(fileURLWithPath: path(of: node)))
+        QuickLook.shared.show(FileNameBytes.fileURL(path(of: node)))
     }
 
     func toggleQuickLook() {
@@ -838,7 +838,7 @@ final class AppModel {
 
     private func updateQuickLook() {
         guard QuickLook.shared.isVisible, let selection, tree != nil else { return }
-        QuickLook.shared.show(URL(fileURLWithPath: path(of: selection)))
+        QuickLook.shared.show(FileNameBytes.fileURL(path(of: selection)))
     }
 
     private var anySheetOpen: Bool {
@@ -1306,7 +1306,7 @@ final class AppModel {
     }
 
     func revealPath(_ path: String) {
-        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+        NSWorkspace.shared.activateFileViewerSelecting([FileNameBytes.fileURL(path)])
     }
 
     func openTrash() {

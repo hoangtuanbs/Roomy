@@ -37,7 +37,7 @@ final class HistoryModel {
             let reports = file?.load() ?? []
             let history = SpaceFreedHistory(reports: reports)
             let inTrash = Set(history.entries.flatMap(\.items).compactMap(\.trashedTo)
-                .filter { FileManager.default.fileExists(atPath: $0) })
+                .filter(FileNameBytes.exists))
             await self.finish(history, inTrash: inTrash)
         }
     }
@@ -68,8 +68,8 @@ final class HistoryModel {
 
     /// Shows the item in the Trash in Finder, where Put Back brings it home.
     func showInTrash(_ item: CleanupResult) {
-        guard let trash = item.trashedTo, FileManager.default.fileExists(atPath: trash) else { return }
-        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: trash)])
+        guard let trash = item.trashedTo, FileNameBytes.exists(trash) else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([FileNameBytes.fileURL(trash)])
     }
 
     struct Day: Identifiable {

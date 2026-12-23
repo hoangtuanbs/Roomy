@@ -79,7 +79,7 @@ public struct OldDownloadsFinder: Sendable {
     /// The date the item was added to its folder and its last access date, as the file system knows them.
     public static func systemDates(_ path: String) -> ItemDates {
         #if canImport(Darwin)
-        let values = try? URL(fileURLWithPath: path).resourceValues(forKeys: [.addedToDirectoryDateKey, .contentAccessDateKey])
+        let values = try? FileNameBytes.fileURL(path).resourceValues(forKeys: [.addedToDirectoryDateKey, .contentAccessDateKey])
         return ItemDates(added: values?.addedToDirectoryDate, accessed: values?.contentAccessDate)
         #else
         return ItemDates()

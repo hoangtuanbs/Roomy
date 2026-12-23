@@ -37,8 +37,8 @@ public struct FileDetails: Sendable, Equatable {
 
     /// Reads the file's details, or returns nil when nothing is at the path any more.
     public static func load(path: String) -> FileDetails? {
-        let url = URL(fileURLWithPath: path)
-        guard FileManager.default.fileExists(atPath: path) else { return nil }
+        let url = FileNameBytes.fileURL(path)
+        guard FileNameBytes.exists(path) else { return nil }
         let keys: Set<URLResourceKey> = [.creationDateKey, .contentModificationDateKey, .contentAccessDateKey,
                                          .fileSizeKey, .localizedTypeDescriptionKey]
         guard let values = try? url.resourceValues(forKeys: keys) else { return nil }

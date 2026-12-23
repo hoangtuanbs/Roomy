@@ -356,7 +356,7 @@ public struct AutoCleanPlanner: Sendable {
     static func arrivalOrUse(_ path: String) -> Date {
         #if canImport(Darwin)
         let keys: Set<URLResourceKey> = [.addedToDirectoryDateKey, .creationDateKey, .contentAccessDateKey]
-        guard let values = try? URL(fileURLWithPath: path).resourceValues(forKeys: keys) else { return Date() }
+        guard let values = try? FileNameBytes.fileURL(path).resourceValues(forKeys: keys) else { return Date() }
         return [values.addedToDirectoryDate ?? values.creationDate, values.contentAccessDate]
             .compactMap { $0 }.max() ?? Date()
         #else
@@ -367,7 +367,7 @@ public struct AutoCleanPlanner: Sendable {
     /// True for an item iCloud keeps in sync, such as in Desktop & Documents with iCloud Drive on.
     static func isUbiquitous(_ path: String) -> Bool {
         #if canImport(Darwin)
-        return (try? URL(fileURLWithPath: path).resourceValues(forKeys: [.isUbiquitousItemKey]))?.isUbiquitousItem == true
+        return (try? FileNameBytes.fileURL(path).resourceValues(forKeys: [.isUbiquitousItemKey]))?.isUbiquitousItem == true
         #else
         return false
         #endif
@@ -469,7 +469,7 @@ public struct AutoCleanRunner: Sendable {
                     } else if deleting {
                         // removeItem removes a link inside as the link, never what it points to; the item itself was
                         // just checked not to be a link, to hold no cloud-only files and no other disk.
-                        try FileManager.default.removeItem(atPath: candidate.path)
+                        try FileManager.default.removeItem(at: FileNameBytes.fileURL(candidate.path))
                         destination = nil
                     } else {
                         destination = try trasher.moveToTrash(path: candidate.path)
@@ -479,7 +479,7 @@ public struct AutoCleanRunner: Sendable {
                         guard let entry = DirectoryReader.entry(atPath: companion), entry.kind == .file,
                               (companion as NSString).deletingLastPathComponent == candidate.root else { continue }
                         do {
-                            if deleting { try FileManager.default.removeItem(atPath: companion) } else { _ = try trasher.moveToTrash(path: companion) }
+                            if deleting { try FileManager.default.removeItem(at: FileNameBytes.fileURL(companion)) } else { _ = try trasher.moveToTrash(path: companion) }
                         } catch {
                             skipped.append(AutoCleanSkip(path: companion, reason: error.localizedDescription))
                         }

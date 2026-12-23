@@ -299,7 +299,7 @@ enum FileHasher {
 
     /// A hash of the first and last 64 KB, and the length.
     static func edges(_ path: String, length: Int64) -> String? {
-        guard let handle = FileHandle(forReadingAtPath: path) else { return nil }
+        guard let handle = FileNameBytes.openForReading(path) else { return nil }
         defer { try? handle.close() }
         var digest = ContentDigest()
         let edge = DuplicateFinder.edgeSize
@@ -317,7 +317,7 @@ enum FileHasher {
 
     /// A hash of the whole file, read in 1 MB pieces. Nil when cancelled or when the length changed.
     static func full(_ path: String, length: Int64) -> String? {
-        guard let handle = FileHandle(forReadingAtPath: path) else { return nil }
+        guard let handle = FileNameBytes.openForReading(path) else { return nil }
         defer { try? handle.close() }
         var digest = ContentDigest()
         var read: Int64 = 0
@@ -442,7 +442,7 @@ public struct DuplicateSelection: Sendable, Equatable {
 
     /// What a clean may move to the Trash: the ticked copies of groups whose kept copy is still there.
     public func removableFiles(in groups: [DuplicateGroup],
-                               fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> [DuplicateFile] {
+                               fileExists: (String) -> Bool = FileNameBytes.exists) -> [DuplicateFile] {
         groups.filter { fileExists(keptPath(in: $0)) }.flatMap { selectedFiles(in: $0) }
     }
 }
