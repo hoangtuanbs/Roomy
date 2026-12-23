@@ -6,12 +6,26 @@ import UniformTypeIdentifiers
 /// here only; nothing is uploaded.
 @MainActor
 enum SpaceReportExporter {
-    /// What the report is made from, gathered on the main thread.
+    /// What the report is made from. The tree is copied into a snapshot here, on the main thread, so the report can be
+    /// built off it without sharing the live tree.
     struct Source: Sendable {
-        let tree: ScanTree
+        let snapshot: ScanSnapshot
         let disk: DiskSpace?
         let diskName: String
+        let isWholeDisk: Bool
         let scannedAt: Date?
+        let scanIsComplete: Bool
+        let unansweredFolders: Int
+
+        init(tree: ScanTree, disk: DiskSpace?, diskName: String, isWholeDisk: Bool, scannedAt: Date?) {
+            snapshot = tree.snapshot(scannedAt: scannedAt ?? Date())
+            self.disk = disk
+            self.diskName = diskName
+            self.isWholeDisk = isWholeDisk
+            self.scannedAt = scannedAt
+            scanIsComplete = tree.isComplete
+            unansweredFolders = tree.unansweredFolders.count
+        }
     }
 
     static func save(_ source: Source) {
@@ -20,7 +34,8 @@ enum SpaceReportExporter {
         panel.canCreateDirectories = true
         panel.nameFieldStringValue = fileName()
         panel.message = String(localized: "Save a report of what is using space, to send to someone who can help.")
-        let hideName = NSButton(checkboxWithTitle: String(localized: "Hide my user name"), target: nil, action: nil)
+        let hideName = NSButton(checkboxWithTitle: String(localized: "Hide my user name and home folder"),
+                                target: nil, action: nil)
         hideName.state = .on
         hideName.sizeToFit()
         panel.accessoryView = hideName
@@ -40,17 +55,26 @@ enum SpaceReportExporter {
     /// Writes the report to `url`, off the main thread. The save panel's choice ends here; so does the flow test.
     static func write(_ source: Source, options: SpaceReport.Options, to url: URL) async throws {
         let html = await Task.detached(priority: .userInitiated) { () -> String in
-            let changes = SpaceReport.latestChanges(in: AppEnvironment.scanHistory, root: source.tree.rootPath)
+            let tree = ScanTree(snapshot: source.snapshot)
+            // Changes are compared only for a complete scan: a partial one would read its missing folders as shrinks.
+            var changes: ScanDiff?
+            if source.scanIsComplete, let scannedAt = source.scannedAt {
+                changes = SpaceReport.changes(in: AppEnvironment.scanHistory, tree: tree, scannedAt: scannedAt)
+            }
             return SpaceReport.html(SpaceReport.Input(
-                tree: source.tree, disk: source.disk, diskName: source.diskName, scannedAt: source.scannedAt,
-                changes: changes, madeAt: Date(), options: options))
+                tree: tree, disk: source.disk, diskName: source.diskName, isWholeDisk: source.isWholeDisk,
+                scannedAt: source.scannedAt, changes: changes, madeAt: Date(), options: options,
+                scanIsComplete: source.scanIsComplete, unansweredFolders: source.unansweredFolders))
         }.value
         try html.write(to: url, atomically: true, encoding: .utf8)
     }
 
-    /// The options for this Mac: the user name in paths and the language of the page.
+    /// The options for this Mac: the real home folder (resolved, so a symbolic link does not hide it) and the user's
+    /// names, and the language of the page.
     static func options(hideUserName: Bool) -> SpaceReport.Options {
-        SpaceReport.Options(hideUserName: hideUserName, userName: NSUserName(),
+        SpaceReport.Options(hideUserName: hideUserName,
+                            homePath: URL(fileURLWithPath: AppEnvironment.home).resolvingSymlinksInPath().path,
+                            userName: NSUserName(), fullName: NSFullUserName(),
                             language: Bundle.main.preferredLocalizations.first ?? "en")
     }
 

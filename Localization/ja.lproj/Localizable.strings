@@ -1828,7 +1828,6 @@
 "Change" = "変化";
 "Changes since %@" = "%@ からの変化";
 "Found by the scan" = "スキャンで見つかった容量";
-"Hide my user name" = "ユーザ名を隠す";
 "Made with RoomyDisk on %@. This file is self-contained and nothing was uploaded." = "RoomyDisk で %@ に作成。このファイルは単独で完結しており、何もアップロードされていません。";
 "None found." = "見つかりませんでした。";
 "Nothing grew." = "増えたものはありません。";
@@ -1843,3 +1842,6 @@
 "Total change" = "合計の変化";
 "Used" = "使用済み";
 "at least %@" = "少なくとも %@";
+"Save Space Report…" = "容量レポートを保存…";
+"Hide my user name and home folder" = "ユーザ名とホームフォルダを隠す";
+"This scan is incomplete: %lld folders did not answer." = "このスキャンは不完全です: %lld 個のフォルダが応答しませんでした。";

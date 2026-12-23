@@ -7,15 +7,23 @@ import Foundation
 /// escaped, so a file name cannot add markup.
 public enum SpaceReport {
     public struct Options: Sendable, Equatable {
-        /// Replaces `/Users/<userName>` with `~` in every path shown.
+        /// Shows the home folder as `~`, and replaces the user's name wherever it appears as a whole word with `…`.
         public var hideUserName: Bool
+        /// The real home folder, such as `/Users/<name>`. Its `/System/Volumes/Data` and `/private` forms match too.
+        public var homePath: String
+        /// The short user name (`NSUserName()`).
         public var userName: String
+        /// The full name (`NSFullUserName()`), or empty when unknown.
+        public var fullName: String
         /// The page's language, such as "en" or "zh-Hans". Sets the `lang` attribute.
         public var language: String
 
-        public init(hideUserName: Bool = true, userName: String, language: String = "en") {
+        public init(hideUserName: Bool = true, homePath: String, userName: String, fullName: String = "",
+                    language: String = "en") {
             self.hideUserName = hideUserName
+            self.homePath = homePath
             self.userName = userName
+            self.fullName = fullName
             self.language = language
         }
     }
@@ -25,6 +33,8 @@ public enum SpaceReport {
         /// The disk the scanned folder is on, or nil when macOS does not say.
         public var disk: DiskSpace?
         public var diskName: String
+        /// The scan covers the whole disk, so what it did not find is hidden; otherwise it is the rest of the disk.
+        public var isWholeDisk: Bool
         /// When the scan was made, when known.
         public var scannedAt: Date?
         /// What changed since an earlier scan of the same folder, when one is saved.
@@ -32,16 +42,24 @@ public enum SpaceReport {
         /// When the report itself is made.
         public var madeAt: Date
         public var options: Options
+        /// False when some folders did not answer, so the sizes are short.
+        public var scanIsComplete: Bool
+        /// How many folders did not answer in time.
+        public var unansweredFolders: Int
 
-        public init(tree: ScanTree, disk: DiskSpace?, diskName: String, scannedAt: Date?, changes: ScanDiff?,
-                    madeAt: Date, options: Options) {
+        public init(tree: ScanTree, disk: DiskSpace?, diskName: String, isWholeDisk: Bool = false,
+                    scannedAt: Date?, changes: ScanDiff?, madeAt: Date, options: Options,
+                    scanIsComplete: Bool = true, unansweredFolders: Int = 0) {
             self.tree = tree
             self.disk = disk
             self.diskName = diskName
+            self.isWholeDisk = isWholeDisk
             self.scannedAt = scannedAt
             self.changes = changes
             self.madeAt = madeAt
             self.options = options
+            self.scanIsComplete = scanIsComplete
+            self.unansweredFolders = unansweredFolders
         }
     }
 
@@ -49,14 +67,19 @@ public enum SpaceReport {
     public static let listLimit = 20
     /// How many grown and how many shrunk folders the changes list shows.
     public static let changeLimit = 10
+    /// A folder is left out of the biggest folders when one of its subfolders holds this share of its size or more,
+    /// so the list shows where the space is rather than one chain of nested folders.
+    public static let dominantShare = 0.8
 
-    /// The changes since the newest saved scan of `root` that is about a week old (or the oldest one kept), read from
-    /// `store`. Nil when there are fewer than two records or nothing older than the newest one. Same rule as Space Changes.
-    public static func latestChanges(in store: ScanHistoryStore, root: String, now: Date = Date()) -> ScanDiff? {
-        let records = store.records(for: root)
-        guard records.count >= 2, let newest = records.first,
-              let baseline = store.weekAgo(for: root, now: now), baseline.record.date < newest.date else { return nil }
-        return ScanDiff(old: baseline.record, new: newest)
+    /// The changes of `tree` since the saved scan that is about a week old (or the oldest one kept), read from `store`.
+    /// The new side is `tree` itself, so the comparison is with the scan the report is about. Nil when there is no
+    /// older record, or the record is not older than `scannedAt`.
+    public static func changes(in store: ScanHistoryStore, tree: ScanTree, scannedAt: Date,
+                               now: Date = Date()) -> ScanDiff? {
+        guard let baseline = store.weekAgo(for: tree.rootPath, now: now), baseline.record.date < scannedAt else {
+            return nil
+        }
+        return ScanDiff(old: baseline.record, new: FolderSizes(tree: tree, date: scannedAt))
     }
 
     /// The whole page as HTML text.
@@ -64,18 +87,21 @@ public enum SpaceReport {
         let tree = input.tree
         let options = input.options
         let title = String(localized: "Space report")
-        let folder = displayPath(tree.rootPath, options: options)
 
-        var body = ""
-        body += "<header>\n<h1>\(escape(title))</h1>\n"
-        body += "<p class=\"meta\">\(escape(folder))</p>\n"
+        var body = "<header>\n<h1>\(escape(title))</h1>\n"
+        body += "<p class=\"meta\" dir=\"ltr\">\(pathMarkup(tree.rootPath, options))</p>\n"
         if let scannedAt = input.scannedAt {
             body += "<p class=\"meta\">\(escape(String(format: String(localized: "Scanned %@"), dateText(scannedAt))))</p>\n"
+        }
+        if !input.scanIsComplete {
+            let notice = String(format: String(localized: "This scan is incomplete: %lld folders did not answer."),
+                                input.unansweredFolders)
+            body += "<p class=\"warning\">\(escape(notice))</p>\n"
         }
         body += "</header>\n"
 
         if let disk = input.disk {
-            body += diskSection(disk, name: input.diskName)
+            body += diskSection(disk, name: heading(input.diskName, options), isWholeDisk: input.isWholeDisk)
         }
         if let changes = input.changes {
             body += changesSection(changes, options: options)
@@ -86,7 +112,7 @@ public enum SpaceReport {
         body += listSection(title: String(localized: "Biggest files"),
                             nodes: tree.largestFiles(limit: listLimit), tree: tree, options: options)
 
-        if tree.count <= 1 {
+        if !hasItems(tree) {
             body += "<p class=\"empty\">\(escape(String(localized: "Nothing was found in this folder.")))</p>\n"
         }
 
@@ -106,7 +132,7 @@ public enum SpaceReport {
         return html
     }
 
-    // MARK: Escaping and paths
+    // MARK: Escaping
 
     /// Makes `text` safe inside HTML, both as text and inside a quoted attribute. Characters that would confuse a
     /// reader (bidirectional controls, as in a name that runs backwards on screen) are shown as `[U+202E]`, and other
@@ -133,29 +159,131 @@ public enum SpaceReport {
         return out
     }
 
-    /// The path as shown: with `/Users/<name>` replaced by `~` when the user name is hidden.
+    // MARK: Names and paths
+
+    /// The path as shown. With the user name hidden, the home folder (and its `/System/Volumes/Data` and `/private`
+    /// forms, in any letter case) becomes `~`, and any remaining whole-word use of the user's name becomes `…`.
     public static func displayPath(_ path: String, options: Options) -> String {
-        guard options.hideUserName, !options.userName.isEmpty else { return path }
-        let prefix = "/Users/" + options.userName
-        if path == prefix { return "~" }
-        if path.hasPrefix(prefix + "/") { return "~" + path.dropFirst(prefix.count) }
-        return path
+        guard options.hideUserName else { return path }
+        for home in homeVariants(options.homePath) {
+            guard let match = path.range(of: home, options: [.caseInsensitive, .anchored]) else { continue }
+            if match.upperBound == path.endIndex { return "~" }
+            if path[match.upperBound] == "/" {
+                return "~" + redactNames(String(path[match.upperBound...]), options)
+            }
+        }
+        return redactNames(path, options)
+    }
+
+    /// The forms `home` takes in paths: as given, with `/System/Volumes/Data` added or removed, and with `/private`
+    /// added or removed. Longest first, so the most specific one matches.
+    static func homeVariants(_ home: String) -> [String] {
+        var base = home
+        while base.count > 1, base.hasSuffix("/") { base.removeLast() }
+        guard base.count > 1, base.hasPrefix("/") else { return [] }
+        let dataPrefix = "/System/Volumes/Data"
+        let variants = [
+            base,
+            base.hasPrefix(dataPrefix + "/") ? String(base.dropFirst(dataPrefix.count)) : dataPrefix + base,
+            base.hasPrefix("/private/") ? String(base.dropFirst("/private".count)) : "/private" + base,
+        ]
+        var unique: [String] = []
+        for variant in variants.sorted(by: { $0.count > $1.count }) where !unique.contains(variant) {
+            unique.append(variant)
+        }
+        return unique
+    }
+
+    /// Replaces the user's short and full name wherever they appear as a whole word, in any letter case.
+    static func redactNames(_ text: String, _ options: Options) -> String {
+        var out = text
+        // The longer name first: "Tuan Vu" must go before its "Tuan" would turn it into "… Vu".
+        let names = [options.fullName, options.userName].sorted { $0.count > $1.count }
+        for name in names where !name.trimmingCharacters(in: .whitespaces).isEmpty {
+            out = replaceWholeWord(name, in: out)
+        }
+        return out
+    }
+
+    /// Replaces each occurrence of `word` that is not part of a longer word with `…`.
+    static func replaceWholeWord(_ word: String, in text: String) -> String {
+        var result = ""
+        var index = text.startIndex
+        while index < text.endIndex,
+              let found = text.range(of: word, options: [.caseInsensitive, .diacriticInsensitive],
+                                     range: index..<text.endIndex) {
+            let startsWord = found.lowerBound == text.startIndex
+                || !isWordCharacter(text[text.index(before: found.lowerBound)])
+            let endsWord = found.upperBound == text.endIndex || !isWordCharacter(text[found.upperBound])
+            result += text[index..<found.lowerBound]
+            result += (startsWord && endsWord) ? "…" : text[found.lowerBound..<found.upperBound]
+            index = found.upperBound
+        }
+        result += text[index...]
+        return result
+    }
+
+    static func isWordCharacter(_ character: Character) -> Bool {
+        character.isLetter || character.isNumber || character == "_"
+    }
+
+    /// The name of the scanned disk as a heading: the disk's name with the user's name removed, or "Disk" when nothing
+    /// is left to show.
+    static func heading(_ diskName: String, _ options: Options) -> String {
+        let shown = (options.hideUserName ? redactNames(diskName, options) : diskName)
+            .trimmingCharacters(in: .whitespaces)
+        if shown.isEmpty || (options.hideUserName && shown.contains("…")) {
+            return String(localized: "Disk")
+        }
+        return shown
+    }
+
+    /// A path as markup: each component in its own `<bdi>` (so a right-to-left name cannot reorder the slashes),
+    /// joined by `/`.
+    static func pathMarkup(_ path: String, _ options: Options) -> String {
+        displayPath(path, options: options)
+            .split(separator: "/", omittingEmptySubsequences: false)
+            .map { $0.isEmpty ? "" : "<bdi>\(escape(String($0)))</bdi>" }
+            .joined(separator: "/")
+    }
+
+    static func pathCell(_ path: String, _ options: Options) -> String {
+        "<td class=\"path\" dir=\"ltr\">\(pathMarkup(path, options))</td>"
     }
 
     // MARK: Numbers
 
-    /// The biggest folders below the root, biggest first. Removed items and what is inside them are left out.
+    static func liveChildren(_ tree: ScanTree, of node: ScanTree.Index) -> [ScanTree.Index] {
+        tree.children(node).filter { !tree.flags($0).contains(.removed) }
+    }
+
+    /// Whether the scan has anything in it: a root with at least one item that is not removed.
+    static func hasItems(_ tree: ScanTree) -> Bool {
+        !liveChildren(tree, of: ScanTree.root).isEmpty
+    }
+
+    /// The biggest folders below the root, biggest first. A package (such as an app) is listed as one item and not
+    /// opened. A folder is left out when one of its subfolders holds `dominantShare` of its size, so the list shows
+    /// where the space is rather than a chain of nested folders. Removed items are left out.
     static func largestFolders(_ tree: ScanTree, limit: Int) -> [ScanTree.Index] {
         var found: [ScanTree.Index] = []
-        var stack = tree.children(ScanTree.root)
+        var stack = liveChildren(tree, of: ScanTree.root)
         while let node = stack.popLast() {
-            guard !tree.flags(node).contains(.removed) else { continue }
-            if tree.kind(node).isContainer {
-                if tree.size(node) > 0 { found.append(node) }
-                stack.append(contentsOf: tree.children(node))
+            guard tree.kind(node).isContainer else { continue }
+            let size = tree.size(node)
+            guard tree.kind(node) == .directory else {
+                if size > 0 { found.append(node) }
+                continue
             }
+            let children = liveChildren(tree, of: node)
+            // Only subfolders count: a folder whose one big item is a file (a movie in Movies) is still listed.
+            let dominated = children.contains {
+                tree.kind($0).isContainer && Double(tree.size($0)) >= Double(size) * dominantShare
+            }
+            if size > 0 && !dominated { found.append(node) }
+            stack.append(contentsOf: children)
         }
-        // Ties keep the scan's order (a parent comes before its children), which is stable and needs no paths.
+        // Ties keep the scan's order, which is stable and needs no paths.
         let sizes = found.map { tree.size($0) }
         let order = found.indices.sorted { a, b in
             sizes[a] != sizes[b] ? sizes[a] > sizes[b] : a < b
@@ -167,13 +295,12 @@ public enum SpaceReport {
     /// `node_modules`) or a package (such as an app) counts whole under its kind, and other folders are looked into.
     public static func sizesByKind(_ tree: ScanTree) -> [(category: FileCategory, bytes: Int64)] {
         var totals: [FileCategory: Int64] = [:]
-        var stack = tree.children(ScanTree.root)
+        var stack = liveChildren(tree, of: ScanTree.root)
         while let node = stack.popLast() {
-            guard !tree.flags(node).contains(.removed) else { continue }
             let kind = tree.kind(node)
             let category = FileCategory.classify(name: tree.name(node), kind: kind)
             if kind == .directory && category == .folder {
-                stack.append(contentsOf: tree.children(node))
+                stack.append(contentsOf: liveChildren(tree, of: node))
             } else {
                 totals[category, default: 0] += tree.size(node)
             }
@@ -200,20 +327,21 @@ public enum SpaceReport {
 
     static let diskColors = ["#3b82f6", "#94a3b8", "#f59e0b", "#22c55e"]
 
-    static func diskSection(_ disk: DiskSpace, name: String) -> String {
+    static func diskSection(_ disk: DiskSpace, name: String, isWholeDisk: Bool) -> String {
+        let hiddenLabel = isWholeDisk ? String(localized: "Hidden") : String(localized: "Rest of disk")
         let parts: [(label: String, bytes: Int64)] = [
             (String(localized: "Found by the scan"), disk.scanned),
-            (String(localized: "Hidden"), disk.hidden),
+            (hiddenLabel, disk.hidden),
             (String(localized: "Purgeable"), disk.purgeableShown),
             (String(localized: "Free"), disk.free),
         ]
-        var out = "<section>\n<h2>\(escape(name.isEmpty ? String(localized: "Disk") : name))</h2>\n"
+        var out = "<section>\n<h2>\(escape(name))</h2>\n"
         out += "<div class=\"stats\">\n"
         out += stat(ByteFormat.string(disk.total), String(localized: "Total"))
         out += stat(ByteFormat.string(disk.used), String(localized: "Used"))
         out += stat(ByteFormat.string(disk.free), String(localized: "Free"))
         out += stat(ByteFormat.string(disk.purgeableShown), String(localized: "Purgeable"))
-        out += stat(ByteFormat.string(disk.hidden), String(localized: "Hidden"))
+        out += stat(ByteFormat.string(disk.hidden), hiddenLabel)
         out += "</div>\n"
 
         // One bar, split by the four parts; the viewBox is 1000 wide, so each part is its share of 1000.
@@ -263,8 +391,7 @@ public enum SpaceReport {
         for change in changes {
             var amount = signed(change.delta)
             if change.isEstimate { amount = String(format: String(localized: "at least %@"), amount) }
-            out += "<tr><td class=\"num\">\(escape(amount))</td>"
-            out += "<td class=\"path\">\(escape(displayPath(change.path, options: options)))</td></tr>\n"
+            out += "<tr><td class=\"num\">\(escape(amount))</td>\(pathCell(change.path, options))</tr>\n"
         }
         return out + "</tbody>\n</table>\n"
     }
@@ -276,7 +403,7 @@ public enum SpaceReport {
             return out + "<p class=\"empty\">\(escape(String(localized: "None found.")))</p>\n</section>\n"
         }
         let total = kinds.reduce(Int64(0)) { $0 + $1.bytes }
-        // Rows of 26 points; the bar is at most 400 wide, the value text follows it.
+        // Rows of 30 points; the bar is at most 400 wide, the value text follows it.
         let height = kinds.count * 30 + 4
         out += "<svg viewBox=\"0 0 780 \(height)\" role=\"img\">\n"
         for (row, entry) in kinds.enumerated() {
@@ -301,7 +428,7 @@ public enum SpaceReport {
         out += "<th>\(escape(String(localized: "Path")))</th></tr></thead>\n<tbody>\n"
         for node in nodes {
             out += "<tr><td class=\"num\">\(escape(ByteFormat.string(tree.size(node))))</td>"
-            out += "<td class=\"path\">\(escape(displayPath(tree.path(of: node), options: options)))</td></tr>\n"
+            out += "\(pathCell(tree.path(of: node), options))</tr>\n"
         }
         return out + "</tbody>\n</table>\n</section>\n"
     }
@@ -319,7 +446,8 @@ public enum SpaceReport {
     h2 { font-size: 18px; margin: 32px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); word-break: break-all; }
     h3 { font-size: 15px; margin: 18px 0 6px; }
     .meta, .empty, footer { color: var(--muted); }
-    .meta { margin: 0; }
+    .meta { margin: 0; word-break: break-all; }
+    .warning { color: var(--down); font-weight: 600; }
     .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 14px 0; }
     .stat { background: var(--panel); border-radius: 10px; padding: 10px 14px; }
     .stat b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }

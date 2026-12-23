@@ -305,8 +305,10 @@ A macOS app that shows what is using space on your disk and helps you free it up
   HTML file to send to someone who can help: the disk's space (found by the scan, hidden, purgeable and free), the 20
   biggest folders and files with their sizes and paths, the size by kind and, when an earlier scan is saved, what grew
   and shrank. The page has inline styles and charts only: no scripts, no images, no links and no URLs, so opening it
-  fetches nothing. It reads in light and dark and prints well. Your user name is shown as `~` by default; untick
-  **Hide my user name** in the save panel to keep it. Nothing is uploaded; the file stays where you save it.
+  fetches nothing. It reads in light and dark and prints well. By default your home folder shows as `~` and your user
+  name (and full name) as `…` wherever they appear as a whole word; untick **Hide my user name and home folder** in the
+  save panel to keep them. A scan that did not finish says so in the report. Nothing is uploaded; the file stays where
+  you save it.
 - **Compress and Clean…** zips items next to themselves, checks that each zip reads back, and only then moves the originals to the Trash. If an item would shrink by less than 10%, it is left alone.
 - **Safety rules** (`Sources/RoomyCore/SafetyPolicy.swift`) block system folders, your home folder, Keychains, iCloud Drive, cloud drives, Photos libraries, Mail's own folder and parts of device backups, and warn about Library, Git repositories and running apps.
 - **Motion**: lists, the treemap, the rings and every clean move with short spring animations. Treemap tiles slide into place when items are removed, the scan shows a turning ring with a live file count, and each clean ends with the same "space freed" moment. Turn on Reduce Motion in System Settings > Accessibility > Display to keep everything still.

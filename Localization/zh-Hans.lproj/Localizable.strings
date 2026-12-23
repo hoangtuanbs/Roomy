@@ -1828,7 +1828,6 @@
 "Change" = "变化";
 "Changes since %@" = "自 %@ 以来的变化";
 "Found by the scan" = "扫描发现的";
-"Hide my user name" = "隐藏我的用户名";
 "Made with RoomyDisk on %@. This file is self-contained and nothing was uploaded." = "由 RoomyDisk 于 %@ 生成。此文件自成一体，未上传任何内容。";
 "None found." = "未找到。";
 "Nothing grew." = "没有增长的项目。";
@@ -1843,3 +1842,6 @@
 "Total change" = "总变化";
 "Used" = "已用";
 "at least %@" = "至少 %@";
+"Save Space Report…" = "保存空间报告…";
+"Hide my user name and home folder" = "隐藏我的用户名和主文件夹";
+"This scan is incomplete: %lld folders did not answer." = "此次扫描不完整：%lld 个文件夹没有响应。";

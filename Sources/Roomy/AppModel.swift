@@ -1024,8 +1024,8 @@ final class AppModel {
     /// Saves the space report of the scan as one HTML file, to send to someone who can help.
     func exportSpaceReport() {
         guard let tree else { return }
-        SpaceReportExporter.save(.init(tree: tree, disk: diskOverview.space,
-                                       diskName: diskOverview.volumeName, scannedAt: scannedAt))
+        SpaceReportExporter.save(.init(tree: tree, disk: diskOverview.space, diskName: diskOverview.volumeName,
+                                       isWholeDisk: diskOverview.isWholeDisk, scannedAt: scannedAt))
     }
 
     func openSmartClean() {

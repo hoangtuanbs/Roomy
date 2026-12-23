@@ -1828,7 +1828,6 @@
 "Change" = "Änderung";
 "Changes since %@" = "Änderungen seit %@";
 "Found by the scan" = "Vom Scan gefunden";
-"Hide my user name" = "Meinen Benutzernamen verbergen";
 "Made with RoomyDisk on %@. This file is self-contained and nothing was uploaded." = "Erstellt mit RoomyDisk am %@. Diese Datei ist in sich geschlossen, es wurde nichts hochgeladen.";
 "None found." = "Keine gefunden.";
 "Nothing grew." = "Nichts ist gewachsen.";
@@ -1843,3 +1842,6 @@
 "Total change" = "Gesamtänderung";
 "Used" = "Belegt";
 "at least %@" = "mindestens %@";
+"Save Space Report…" = "Speicherbericht sichern…";
+"Hide my user name and home folder" = "Meinen Benutzernamen und Basisordner verbergen";
+"This scan is incomplete: %lld folders did not answer." = "Dieser Scan ist unvollständig: %lld Ordner haben nicht geantwortet.";

@@ -2370,18 +2370,21 @@ final class FlowTest {
         try expect(!find.isActive && find.results(in: tree) == nil, "clearing the search left results behind")
     }
 
-    /// The space report of the sandbox scan is one self-contained HTML file: it lists the scanned folder's biggest
-    /// items, has no scripts or links, and is written without a save panel.
+    /// The space report of the sandbox scan is one self-contained HTML file. It shows the Movies folder as ~/Movies
+    /// (the sandbox home is hidden with the user name), has no scripts or links, and is written without a save panel.
     private func spaceReportScenario() async throws {
         let tree = try self.tree
         let url = URL(fileURLWithPath: state + "/space-report.html")
         let source = SpaceReportExporter.Source(tree: tree, disk: model.diskOverview.space,
-                                                diskName: model.diskOverview.volumeName, scannedAt: model.scannedAt)
+                                                diskName: model.diskOverview.volumeName,
+                                                isWholeDisk: model.diskOverview.isWholeDisk, scannedAt: model.scannedAt)
         try await SpaceReportExporter.write(source, options: SpaceReportExporter.options(hideUserName: true), to: url)
         let html = try String(contentsOf: url, encoding: .utf8)
         try expect(html.hasPrefix("<!DOCTYPE html>"), "the report does not start with the HTML doctype")
         try expect(html.contains("<table") && html.contains("<svg"), "the report has no tables or charts")
-        try expect(html.contains("Movies"), "the report does not list the Movies folder")
+        let movies = "<td class=\"path\" dir=\"ltr\"><bdi>~</bdi>/<bdi>Movies</bdi></td>"
+        try expect(html.contains(movies), "the report has no row for ~/Movies")
+        try expect(!html.contains(home), "the report shows the sandbox home path")
         try expect(!html.contains("<script") && !html.contains("http"), "the report has a script or a URL")
     }
 
