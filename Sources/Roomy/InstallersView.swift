@@ -20,8 +20,9 @@ struct InstallersPanel: View {
                     }
                     .transition(.opacity)
                 } else if receipts.findings.isEmpty {
-                    ContentUnavailableView("No leftovers of installers", systemImage: "checkmark.seal",
-                                           description: Text("Every app installed with an installer is still here, or its installer left nothing behind."))
+                    AllClearView(title: "No leftovers of installers",
+                                 message: Text("Every app installed with an installer is still here, or its installer left nothing behind."),
+                                 gradient: .uninstaller)
                         .transition(.opacity)
                 } else {
                     ScrollView {

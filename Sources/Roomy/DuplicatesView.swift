@@ -237,10 +237,10 @@ private struct DuplicatesResults: View {
             ContentUnavailableView("Could not look for duplicates", systemImage: "exclamationmark.triangle",
                                    description: Text(message))
         } else if dups.groups.isEmpty {
-            ContentUnavailableView(
-                "No duplicates",
-                systemImage: "checkmark.seal",
-                description: Text("No identical files of 1 MB or more were found. Packages, Git folders and protected places are not checked.")
+            AllClearView(
+                title: "No duplicates",
+                message: Text("No identical files of 1 MB or more were found. Packages, Git folders and protected places are not checked."),
+                gradient: .duplicates
             )
         } else {
             ScrollView {

@@ -133,17 +133,42 @@ private struct PageDots: View {
     }
 }
 
+/// The app icon on the welcome page: it bobs gently on a soft coloured glow that breathes with it. Still with Reduce
+/// Motion.
+private struct FloatingIcon: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let icon: NSImage
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
+            let time = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
+            let wave = sin(time * 2 * .pi / 3.2)
+            ZStack {
+                Circle()
+                    .fill(RadialGradient(colors: [Color.accentColor.opacity(0.35), .clear],
+                                         center: .center, startRadius: 10, endRadius: 110))
+                    .frame(width: 220, height: 220)
+                    .scaleEffect(1 + 0.05 * wave)
+                    .blur(radius: 8)
+                Image(nsImage: icon)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: 112, height: 112)
+                    .shadow(color: .black.opacity(0.18 + 0.04 * wave), radius: 14 - 2 * wave, y: 7 - 2 * wave)
+                    .offset(y: -4 * wave)
+            }
+            .frame(width: 112, height: 112)
+        }
+    }
+}
+
 /// Page 1: the app icon, a name and what the app is for.
 private struct WelcomePage: View {
     var body: some View {
         VStack(spacing: Space.l) {
             Spacer(minLength: 0)
             if let icon = NSApp.applicationIconImage {
-                Image(nsImage: icon)
-                    .resizable()
-                    .interpolation(.high)
-                    .frame(width: 112, height: 112)
-                    .shadow(color: .black.opacity(0.18), radius: 14, y: 7)
+                FloatingIcon(icon: icon)
                     .entrance(offset: 0, scale: 0.75)
                     .accessibilityHidden(true)
             }

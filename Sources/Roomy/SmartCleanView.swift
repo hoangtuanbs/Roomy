@@ -151,11 +151,8 @@ private struct SmartCleanResults: View {
     var body: some View {
         let clean = model.smartClean
         if clean.findings.isEmpty {
-            ContentUnavailableView(
-                "Nothing to clean",
-                systemImage: "checkmark.seal",
-                description: Text("No caches, logs or leftovers worth removing were found.")
-            )
+            AllClearView(title: "Nothing to clean",
+                         message: Text("No caches, logs or leftovers worth removing were found."))
         } else {
             ScrollView {
                 VStack(spacing: 10) {

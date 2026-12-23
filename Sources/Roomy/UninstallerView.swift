@@ -779,8 +779,8 @@ private struct OrphansDetail: View {
                     }
                     .transition(.opacity)
                 } else if un.orphans.isEmpty {
-                    ContentUnavailableView("Nothing left behind", systemImage: "checkmark.seal",
-                                           description: Text("No Library items of removed apps were found."))
+                    AllClearView(title: "Nothing left behind",
+                                 message: Text("No Library items of removed apps were found."), gradient: .uninstaller)
                         .transition(.opacity)
                 } else {
                     ScrollView {

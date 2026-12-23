@@ -305,6 +305,64 @@ struct BusyRing<Center: View>: View {
     }
 }
 
+/// The "all clear" state of a tool that found nothing to do: a seal in the tool's colours that pops in, a ring that
+/// draws itself around it, and two soft halos that ripple out once. Replaces the plain grey placeholder, so a clean
+/// result feels like good news. With Reduce Motion everything is simply there.
+struct AllClearView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let title: LocalizedStringKey
+    let message: Text
+    var gradient: LinearGradient = .smartClean
+    var symbol: String = "checkmark.seal.fill"
+    @State private var shown = false
+
+    var body: some View {
+        VStack(spacing: Space.l) {
+            ZStack {
+                ForEach(0..<2, id: \.self) { ring in
+                    Circle()
+                        .stroke(gradient, lineWidth: 2)
+                        .scaleEffect(shown ? 1.5 + 0.35 * Double(ring) : 0.8)
+                        .opacity(shown ? 0 : 0.55)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 1.3).delay(0.25 + 0.18 * Double(ring)), value: shown)
+                }
+                Circle()
+                    .fill(gradient)
+                    .opacity(0.14)
+                Circle()
+                    .trim(from: 0, to: shown ? 1 : 0)
+                    .stroke(gradient, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.7).delay(0.1), value: shown)
+                Image(systemName: symbol)
+                    .font(.system(size: 34, weight: .semibold))
+                    .foregroundStyle(gradient)
+                    .scaleEffect(shown ? 1 : 0.4)
+                    .opacity(shown ? 1 : 0)
+                    .animation(reduceMotion ? nil : Motion.bouncy.delay(0.2), value: shown)
+            }
+            .frame(width: 84, height: 84)
+            .accessibilityHidden(true)
+
+            VStack(spacing: 6) {
+                Text(title)
+                    .font(.title2.weight(.semibold))
+                message
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 380)
+            }
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown ? 0 : 8)
+            .animation(reduceMotion ? nil : Motion.spring.delay(0.3), value: shown)
+        }
+        .padding(32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
+        .onAppear { shown = true }
+    }
+}
+
 // MARK: Colours, type and spacing
 
 extension Color {

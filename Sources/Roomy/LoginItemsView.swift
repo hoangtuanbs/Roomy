@@ -18,8 +18,8 @@ struct LoginItemsPanel: View {
                 }
                 .transition(.opacity)
             } else if login.items.isEmpty {
-                ContentUnavailableView("Nothing starts with your Mac", systemImage: "checkmark.seal",
-                                       description: Text("No launch agents, daemons or app helpers were found."))
+                AllClearView(title: "Nothing starts with your Mac",
+                             message: Text("No launch agents, daemons or app helpers were found."), gradient: .uninstaller)
                     .transition(.opacity)
             } else {
                 ScrollView {
