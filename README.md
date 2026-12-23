@@ -85,6 +85,27 @@ A macOS app that shows what is using space on your disk and helps you free it up
   waste first, with thumbnails; one copy is kept (the oldest one with the plainest path, not one in Downloads or the
   Trash or named like "photo copy.jpg"), and you can pick another with its **Keep** button. **Move Duplicates to
   Trash** moves the rest to the Trash, never every copy.
+  The **Files | Folders** switch at the top finds **duplicate folders** too: whole folders that hold the same files
+  (the same relative paths, byte for byte) as another folder, such as a project folder copied twice, a photo folder
+  copied to a backup folder, or "Trip copy 2". Finder's `.DS_Store`, `._` and `Icon` files are ignored. The scan
+  itself picks the folders with the same names and file counts inside, so nothing is read for the rest; only their
+  files are compared by length, then by their first and last 64 KB, then in full (SHA-256), and hard links are never
+  read twice. Only the topmost matching folders are shown: when two folders match, their matching subfolders are not
+  listed again, though a subfolder that also matches some third folder is. Folders of less than 1 MB, empty folders,
+  packages, Photos, Music and other libraries, folders that tools manage on their own (`.git`, `node_modules`,
+  `DerivedData` and the like, which each project needs) and anything the safety rules block are left out. A folder
+  that holds a cloud-only item is never opened or read, so nothing downloads. Groups slide in while the search runs,
+  with a progress ring, largest folders first. Each group shows its folders with their file count, size and date; the
+  oldest folder with the plainest path is kept, and the copies start ticked when their names say they are copies
+  ("Trip copy", "Trip 2", "Backup/Trip"). Folders that only happen to hold the same files ("Resources" in two
+  projects) get a **Review first** badge and start unticked. A folder in a place the rules advise against (such as
+  `~/Library`) can be kept but never ticked. A copy made of APFS clones or hard links shares its space with the
+  original, so it is counted only by the space it really frees and says so ("Frees only 2 MB: it shares 1.4 GB with
+  its copies"). **Review and Move to Trash…** lists each folder with the copy that stays and what it frees; just
+  before moving, each folder is read again and left alone if it or its kept copy changed since the search. When
+  groups nest, a group whose kept copy is inside a folder going to the Trash is left out, so no content is ever left
+  without a copy. Folders only go to the Trash, the cleaned groups fold away, and the clean shows in Space Freed
+  under Duplicates.
 - **Uninstaller** (below Duplicates in the sidebar, the toolbar, or ⇧⌘U) has four tabs: Apps, Login Items,
   Installers and Updates. **Apps** lists the apps in `/Applications` and
   `~/Applications` with their icons, sizes and when you last used them; search them and sort by size, name or last
@@ -368,7 +389,7 @@ Locally, `VERSION=1.0.0 BUILD_NUMBER=7 ./scripts/build-app.sh` builds with a ver
 `--snapshot <file.png>` saves the window as an image and quits, which is how `docs/screenshot.png` is made.
 
 `RoomyDisk --flow-test <sandbox>` runs the app's flows end to end on the real models and sheets: scanning, Review
-and Clean, Compress, Smart Clean, Duplicates, the Uninstaller, Space Hunters, Cloud Space, the background check and
+and Clean, Compress, Smart Clean, Duplicates (files and folders), the Uninstaller, Space Hunters, Cloud Space, the background check and
 Quick Clean, Disk Health, CSV export, the notification routes, Settings and the translations. It prints
 `flow: PASS <name>` or `flow: FAIL <name>: <reason>` for each and exits with status 1 when any fails;
 `--flow-only <name>,<name>` runs only some. It only runs on a folder inside `$TMPDIR` or `$RUNNER_TEMP` (the Build
