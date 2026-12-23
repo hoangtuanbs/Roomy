@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Developer option for CI: `RoomyDisk --scan <folder> --tour <dir>` waits for the scan, then saves a PNG of each
 /// main screen into <dir> (treemap, rings, Smart Clean, Duplicates, Uninstaller, Space Hunters, Cloud Space, Cloud Backup, Disk Health, Disk overview,
-/// the menu bar popover with Quick Clean, Space Freed history, Usage History and each Settings tab) and quits.
+/// the menu bar popover with Quick Clean, Space Freed history, Usage History, each Settings tab and Crash Reports) and quits.
 /// It only opens screens; nothing is ticked, moved or removed.
 @MainActor
 enum ScreenTour {
@@ -336,13 +336,36 @@ enum ScreenTour {
         popover.close()
 
         await settingsShots(path: path)
+        await crashReportsShot(path: path)
+    }
+
+    /// The Crash Reports window with one made-up report, kept in the tour's temporary folder. The setting itself
+    /// is left as it is.
+    private static func crashReportsShot(path: (String) -> String) async {
+        let payload = Data("""
+            {"crashDiagnostics": [{"diagnosticMetaData": {"appVersion": "0.2.0", "appBuildVersion": "130", "exceptionType": 1,
+              "signal": 11, "osVersion": "macOS 15.2 (24C101)", "platformArchitecture": "arm64",
+              "terminationReason": "Namespace SIGNAL, Code 11 Segmentation fault: 11"},
+              "callStackTree": {"callStacks": [{"threadAttributed": true, "callStackRootFrames": [{"binaryName": "RoomyDisk",
+                "offsetIntoBinaryTextSegment": 74565, "subFrames": [{"binaryName": "SwiftUI", "offsetIntoBinaryTextSegment": 9102}]}]}]}}]}
+            """.utf8)
+        let store = AppEnvironment.crashReportStore
+        try? store.add(CrashReportParser.reports(fromPayload: payload, receivedAt: Date(), homePath: AppEnvironment.home))
+        CrashReportsModel.shared.reload()
+        let window = hostingWindow(CrashReportsView().frame(width: 860, height: 560), title: "Crash Reports")
+        try? await Task.sleep(for: .seconds(2))
+        save(to: path("32-crash-reports"), window: window)
+        window.close()
+        try? store.deleteAll()
+        CrashReportsModel.shared.reload()
     }
 
     /// The real Settings window, opened through the RoomyDisk menu as a click on Settings… would, on each tab.
     private static func settingsShots(path: (String) -> String) async {
         let defaults = AppEnvironment.defaults
         let tabs: [(AlertSettingsView.Tab, String)] = [(.general, "11-settings"), (.checks, "13-settings-checks"),
-                                                       (.updates, "14-settings-updates"), (.usage, "30-settings-usage")]
+                                                       (.updates, "14-settings-updates"), (.usage, "30-settings-usage"),
+                                                       (.privacy, "31-settings-privacy")]
         defaults.set(AlertSettingsView.Tab.general.rawValue, forKey: AlertSettingsView.tabKey)
         let before = Set(NSApplication.shared.windows.map(ObjectIdentifier.init))
         if let menu = NSApplication.shared.mainMenu?.items.first?.submenu,
