@@ -40,9 +40,9 @@ jobs:
         with:
           ref: ${{ env.SHA }}
 
-      # The Build run's app is reused when it was stored. Artifacts go to R2, or to GitHub's storage when the runner has
-      # no R2 keys, and a full GitHub quota there only warns, so the app may be missing: then it is built again here
-      # from the same commit, with the Build run's number, instead of failing the deploy.
+      # The Build run's app is reused when it is in GitHub's artifact storage. Build stores it there only when the runner
+      # has no R2 keys, and a full quota only warns, so it may be missing; an app stored in R2 can't be read here yet.
+      # Either way it is built again from the same commit, with the Build run's number, instead of failing the deploy.
       - name: Get the app from the Build run
         id: artifact
         if: github.event_name == 'workflow_run'
@@ -60,7 +60,7 @@ jobs:
           BUILD_NUMBER: ${{ github.event.workflow_run.run_number || github.run_number }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == "workflow_run" ]]; then
-            echo "::notice::The Build run's app was not stored (artifact storage full or no R2 keys), so it is built again from $SHA"
+            echo "::notice::The Build run's app is not in GitHub's artifact storage, so it is built again from $SHA"
           fi
           swift --version
           ./scripts/build-app.sh
