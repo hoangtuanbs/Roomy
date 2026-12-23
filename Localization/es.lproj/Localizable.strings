@@ -1699,3 +1699,8 @@
 "A crash report is saved on this Mac. Nothing was sent. Click to read it." = "Se guardó un informe de fallo en este Mac. No se envió nada. Haz clic para leerlo.";
 "New crash reports are saved on this Mac. Nothing was sent. Click to read them." = "Se guardaron nuevos informes de fallos en este Mac. No se envió nada. Haz clic para leerlos.";
 "Delete" = "Eliminar";
+
+/* Sidebar groups and read-only drives */
+"Automate" = "Automático";
+"Insights" = "Estadísticas";
+"Read-only · %@" = "Solo lectura · %@";

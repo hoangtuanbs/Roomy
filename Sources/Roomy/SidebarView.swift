@@ -19,7 +19,7 @@ struct SidebarView: View {
 
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 2) {
-                    SidebarSection("Tools")
+                    SidebarSection("Clean Up", first: true)
                     SmartCleanRow()
                         .padding(.bottom, 2)
                     ToolRow(title: "Duplicates", symbol: "doc.on.doc.fill", gradient: .duplicates,
@@ -28,16 +28,20 @@ struct SidebarView: View {
                             help: "Remove apps together with the files they leave behind") { model.openUninstaller() }
                     ToolRow(title: "Space Hunters", symbol: "scope", gradient: .spaceHunters,
                             help: "Find old backups, downloads, Mail attachments and similar photos") { model.openSpaceHunters() }
+                    ToolRow(title: "Developer Space", symbol: "hammer.fill", gradient: .developerSpace,
+                            help: "Clean up old project builds, Docker, Xcode simulators, Homebrew and virtual machines") { model.openDeveloperSpace() }
                     ToolRow(title: "Cloud Space", symbol: "icloud.fill", gradient: .cloudSpace,
                             help: "Free space by removing downloaded copies of cloud files; they stay in the cloud") { model.openCloudSpace() }
+
+                    SidebarSection("Automate")
                     ToolRow(title: "Cloud Backup", symbol: "icloud.and.arrow.up.fill", gradient: .cloudBackup,
                             help: "Move big files you haven't used for months to iCloud Drive or another cloud folder") { model.openCloudBackup() }
                     ToolRow(title: "Folder Limits", symbol: "gauge.with.dots.needle.67percent", gradient: .folderLimits,
                             help: "Keep folders such as Downloads under a size; over the limit, move the oldest or largest items to the Trash") { model.openFolderLimits() }
                     ToolRow(title: "Auto Clean", symbol: "wand.and.sparkles", gradient: .autoClean,
                             help: "Clean build folders such as node_modules and old downloads by themselves, on a schedule, to the Trash") { model.openAutoClean() }
-                    ToolRow(title: "Developer Space", symbol: "hammer.fill", gradient: .developerSpace,
-                            help: "Clean up old project builds, Docker, Xcode simulators, Homebrew and virtual machines") { model.openDeveloperSpace() }
+
+                    SidebarSection("Insights")
                     ToolRow(title: "Disk Health", symbol: "stethoscope", gradient: .diskHealth,
                             help: "See what your disks report about their own health") { model.openDiskHealth() }
                     ToolRow(title: "Space Changes", symbol: "chart.line.uptrend.xyaxis", gradient: .spaceChanges,
@@ -151,21 +155,33 @@ private struct AppMark: View {
     }
 }
 
+/// A section title in the sidebar, with a hairline that fades out to its right, so the long list of tools reads as
+/// a few short groups.
 private struct SidebarSection: View {
     let title: LocalizedStringKey
+    let first: Bool
 
-    init(_ title: LocalizedStringKey) {
+    init(_ title: LocalizedStringKey, first: Bool = false) {
         self.title = title
+        self.first = first
     }
 
     var body: some View {
-        Text(title)
-            .font(Typo.sectionLabel)
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, Space.s)
-            .padding(.top, Space.m)
-            .padding(.bottom, 3)
-            .accessibilityAddTraits(.isHeader)
+        HStack(spacing: Space.s) {
+            Text(title)
+                .font(Typo.sectionLabel)
+                .foregroundStyle(.secondary)
+                .fixedSize()
+            Rectangle()
+                .fill(LinearGradient(colors: [Palette.hairline, Palette.hairline.opacity(0)],
+                                     startPoint: .leading, endPoint: .trailing))
+                .frame(height: 1)
+        }
+        .padding(.horizontal, Space.s)
+        .padding(.top, first ? Space.xs : Space.m)
+        .padding(.bottom, 3)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -299,6 +315,16 @@ private struct LocationRow: View {
                         .font(.system(size: 10.5))
                         .foregroundStyle(.secondary)
                         .padding(.leading, 31)
+                } else if location.isReadOnly, let total = location.total, total > 0 {
+                    HStack(spacing: 4) {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 8, weight: .semibold))
+                        Text(String(format: String(localized: "Read-only · %@"), total.bytes))
+                            .monospacedDigit()
+                    }
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, 31)
                 } else if let total = location.total, let available = location.available, total > 0 {
                     let used = Double(total - available) / Double(total)
                     VStack(alignment: .leading, spacing: 3) {

@@ -1699,3 +1699,8 @@
 "A crash report is saved on this Mac. Nothing was sent. Click to read it." = "クラッシュレポートがこの Mac に保存されました。何も送信されていません。クリックして読みます。";
 "New crash reports are saved on this Mac. Nothing was sent. Click to read them." = "新しいクラッシュレポートがこの Mac に保存されました。何も送信されていません。クリックして読みます。";
 "Delete" = "削除";
+
+/* Sidebar groups and read-only drives */
+"Automate" = "自動化";
+"Insights" = "インサイト";
+"Read-only · %@" = "読み取り専用 · %@";

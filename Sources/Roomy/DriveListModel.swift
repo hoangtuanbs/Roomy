@@ -59,7 +59,10 @@ extension Location {
     /// The sidebar row for a drive: its icon by kind, its name, and how full it is.
     init(drive volume: MountedVolume) {
         self.init(path: volume.path, name: volume.name, symbol: Self.symbol(for: volume.kind),
-                  total: volume.totalBytes, available: volume.freeBytes, isAnswering: volume.isResponding)
+                  total: volume.totalBytes, available: volume.freeBytes, isAnswering: volume.isResponding,
+                  // The startup volume is mounted read-only (the sealed system), but the space on it is the data
+                  // volume's, so it keeps its bar.
+                  isReadOnly: volume.isReadOnly && volume.kind != .startup)
     }
 
     static func symbol(for kind: VolumeKind) -> String {

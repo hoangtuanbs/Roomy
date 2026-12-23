@@ -69,6 +69,9 @@ struct Location: Identifiable, Hashable {
     var available: Int64? = nil
     /// False for a drive that did not answer in time; the sidebar shows it dimmed and does not open it.
     var isAnswering = true
+    /// True for a drive mounted read-only, such as a simulator runtime or an installer image. It is full by design,
+    /// so the sidebar shows its size without the red "almost full" bar.
+    var isReadOnly = false
 }
 
 /// An item waiting for the user to confirm that it goes to the Trash. It holds the path and the words the user was

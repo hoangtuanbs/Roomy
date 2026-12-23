@@ -1699,3 +1699,8 @@
 "A crash report is saved on this Mac. Nothing was sent. Click to read it." = "Un rapport de plantage a été enregistré sur ce Mac. Rien n’a été envoyé. Cliquez pour le lire.";
 "New crash reports are saved on this Mac. Nothing was sent. Click to read them." = "De nouveaux rapports de plantage ont été enregistrés sur ce Mac. Rien n’a été envoyé. Cliquez pour les lire.";
 "Delete" = "Supprimer";
+
+/* Sidebar groups and read-only drives */
+"Automate" = "Automatique";
+"Insights" = "Aperçus";
+"Read-only · %@" = "Lecture seule · %@";

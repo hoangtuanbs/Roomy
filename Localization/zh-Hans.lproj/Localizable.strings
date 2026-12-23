@@ -1699,3 +1699,8 @@
 "A crash report is saved on this Mac. Nothing was sent. Click to read it." = "崩溃报告已保存在这台 Mac 上，未发送任何内容。点击阅读。";
 "New crash reports are saved on this Mac. Nothing was sent. Click to read them." = "新的崩溃报告已保存在这台 Mac 上，未发送任何内容。点击阅读。";
 "Delete" = "删除";
+
+/* Sidebar groups and read-only drives */
+"Automate" = "自动化";
+"Insights" = "洞察";
+"Read-only · %@" = "只读 · %@";

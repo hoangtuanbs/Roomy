@@ -1699,3 +1699,8 @@
 "A crash report is saved on this Mac. Nothing was sent. Click to read it." = "Đã lưu một báo cáo sự cố trên Mac này. Chưa gửi gì. Nhấp để đọc.";
 "New crash reports are saved on this Mac. Nothing was sent. Click to read them." = "Các báo cáo sự cố mới đã được lưu trên Mac này. Chưa gửi gì. Nhấp để đọc.";
 "Delete" = "Xóa";
+
+/* Sidebar groups and read-only drives */
+"Automate" = "Tự động";
+"Insights" = "Thống kê";
+"Read-only · %@" = "Chỉ đọc · %@";
