@@ -345,8 +345,10 @@ public struct ShrinkVideosService: Sendable {
             return result(.failed(String(format: String(localized: "There is not enough free space to make the smaller copy. It can need up to %@."), ByteFormat.string(needed))))
         }
 
-        let temp = Self.temporaryPath(for: path)
-        func discardTemp() { try? fm.removeItem(atPath: temp) }
+        var temp = Self.temporaryPath(for: path)
+        // Never write over (or later remove) anything that is already there.
+        while DirectoryReader.entry(atPath: temp) != nil { temp = Self.temporaryPath(for: path) }
+        func discardTemp() { if temp != path { try? fm.removeItem(atPath: temp) } }
 
         // 1. Encode next to the original.
         do {

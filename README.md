@@ -198,6 +198,23 @@ A macOS app that shows what is using space on your disk and helps you free it up
     compared with Vision and by when they were taken, up to the 3,000 largest. Pictures in Photos libraries are never
     touched. The one with the most pixels, then the newest, is suggested to keep; nothing is ticked, and one picture of
     each group always stays.
+- **Shrink Videos** (the **Shrink Videos…** button on Big videos' screen recordings and old exports in Space Hunters,
+  or **Shrink Video…** in the context menu of a MOV, MP4 or M4V file) makes big videos smaller instead of removing
+  them: screen recordings and camera exports are often several times larger than HEVC needs. The sheet shows each
+  video with a thumbnail, its size now and about how big it will be (its length × the bit rate HEVC is expected to
+  need), and a **Same size** / **1080p** choice (1080p scales larger videos down to 1920 × 1080). Videos under 20 MB,
+  files kept only in the cloud, links, anything inside a Photos, iMovie, Final Cut or TV library, anything the safety
+  rules protect and files another app has open (`lsof`) are left out, and so is an HEVC video already near the
+  expected bit rate ("Already compact"). **Shrink** re-encodes one video at a time on this Mac with AVFoundation
+  (`AVAssetExportPresetHEVCHighestQuality` or `AVAssetExportPresetHEVC1920x1080`), off the main thread, with a ring
+  per video and a bar for the whole pass; **Stop** cancels the current video and skips the rest. The new file is
+  written next to the original under a hidden temporary name (`.Name.shrinking-1a2b3c4d.mov`) and checked: it must
+  exist, have a video track, last within 0.5 seconds of the original and be at least 10% smaller, or it is removed
+  and the original kept ("Already compact"). It then gets the original's creation and modification dates,
+  permissions and Finder tags, the original goes to the Trash and the new file takes its name. If that last rename
+  fails, the original is put back from the Trash; if even that fails, both copies are kept. Nothing is deleted for
+  good except the temporary file of a failed attempt, and each video saved is listed in Space Freed. Return never
+  starts the work. Finished rows show the space saved counting up with a check; with Reduce Motion it just appears.
 - **Cloud Space** (below Space Hunters in the sidebar, the toolbar, or ⇧⌘L, "Free Up Cloud Space…") frees space
   without deleting anything: it removes the downloaded copies of files kept in **iCloud Drive** (and apps' iCloud
   folders in `~/Library/Mobile Documents`) and in **Dropbox, OneDrive, Google Drive and Box** (`~/Library/CloudStorage`).
@@ -263,7 +280,7 @@ A macOS app that shows what is using space on your disk and helps you free it up
 - **Space Freed** (below Disk Health in the sidebar, or ⇧⌘T, "Space Freed History…") shows what RoomyDisk has freed
   from the cleanup history it keeps (`~/Library/Application Support/Roomy/cleanup-history.jsonl`): the total, a bar for
   each of the last 12 months, and every clean by date or by tool (Smart Clean, Duplicates, Uninstaller, Space Hunters,
-  Review and Clean, Quick Clean, Compress, Login Items, Shortcuts and the command line). Open a clean to see each item
+  Review and Clean, Quick Clean, Compress, Shrink Videos, Login Items, Shortcuts and the command line). Open a clean to see each item
   it moved; **Show in Trash** selects it in the Trash while it is still there, so Put Back brings it home. Cleans from
   before tools were noted are listed as "Earlier cleans". It only reads.
 - **Shortcuts actions**: **Scan Folder** (the total and the biggest items of a folder, as text), **Get Free Space**,
@@ -425,8 +442,13 @@ Locally, `VERSION=1.0.0 BUILD_NUMBER=7 ./scripts/build-app.sh` builds with a ver
 `--snapshot <file.png>` saves the window as an image and quits, which is how `docs/screenshot.png` is made.
 
 `RoomyDisk --flow-test <sandbox>` runs the app's flows end to end on the real models and sheets: scanning, Review
+<<<<<<< HEAD
 and Clean, Compress, Smart Clean, Duplicates (files and folders), the Uninstaller, Space Hunters, Cloud Space, the background check and
 Quick Clean, Disk Health, CSV export, the space report, the notification routes, Settings and the translations. It prints
+=======
+and Clean, Compress, Shrink Videos, Smart Clean, Duplicates, the Uninstaller, Space Hunters, Cloud Space, the background check and
+Quick Clean, Disk Health, CSV export, the notification routes, Settings and the translations. It prints
+>>>>>>> a171fbd (Translate Shrink Videos and describe it in the README)
 `flow: PASS <name>` or `flow: FAIL <name>: <reason>` for each and exits with status 1 when any fails;
 `--flow-only <name>,<name>` runs only some. It only runs on a folder inside `$TMPDIR` or `$RUNNER_TEMP` (the Build
 workflow makes one with sample files): the features look in `<sandbox>/home` instead of your home folder, settings
