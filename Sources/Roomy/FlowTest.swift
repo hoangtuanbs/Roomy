@@ -109,6 +109,7 @@ final class FlowTest {
         await run("disk-health") { try await self.diskHealthScenario() }
         await run("free-purgeable") { try await self.freePurgeableScenario() }
         await run("csv-export") { try await self.csvScenario() }
+        await run("find-in-scan") { try await self.findInScanScenario() }
         await run("notification-route") { try await self.notificationScenario() }
         await run("settings") { try await self.settingsScenario() }
         await run("welcome") { try await self.welcomeScenario() }
@@ -2263,6 +2264,30 @@ final class FlowTest {
     }
 
     /// Export as CSV writes a header and a row for each item of the open folder, and with depth 2 the items inside.
+    /// Find in scan searches the shown scan: a name finds the fixture films, a kind narrows it, and clearing the
+    /// search leaves the results.
+    private func findInScanScenario() async throws {
+        let tree = try self.tree
+        let find = model.find
+        find.criteria.text = "holiday"
+        find.refresh(tree: tree)
+        try await waitUntil("the search for holiday", limit: 20) { find.results != nil && !find.isSearching }
+        let names = find.results?.matches.map { tree.name($0) } ?? []
+        try expect(names.contains("holiday.mov") && names.contains("holiday copy.mov"),
+                   "the search for holiday found \(names)")
+        try expect(find.results?.matches.allSatisfy { !tree.flags($0).contains(.removed) } ?? false,
+                   "the search found items that were removed")
+
+        find.criteria.kind = .video
+        find.refresh(tree: tree)
+        try await waitUntil("the search with the video kind", limit: 20) { find.results != nil && !find.isSearching }
+        let videos = find.results?.matches.map { tree.name($0) } ?? []
+        try expect(videos.contains("holiday.mov"), "the video search found \(videos)")
+
+        find.clear()
+        try expect(!find.isActive && find.results == nil, "clearing the search left results behind")
+    }
+
     private func csvScenario() async throws {
         let tree = try self.tree
         model.go(to: ScanTree.root)
