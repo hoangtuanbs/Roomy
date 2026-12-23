@@ -39,6 +39,15 @@ A macOS app that shows what is using space on your disk and helps you free it up
   item removable. On older macOS, or with Apple Intelligence off, the button doesn't show.
 - **Quick Look**: select an item in a list, the treemap or the rings and press Space (or ⌘Y). The arrow keys move the
   preview through the list.
+- **Find in scan** (the search field in the toolbar, or ⌘F) searches the scan you are looking at instead of hunting
+  through the treemap. Type part of a name (case and accents are ignored, and `*` matches any run of characters, so
+  `*.pdf` finds every PDF and `report*` every name that starts with "report"). While a search is active the results
+  replace the folder list, largest first, up to 2,000 with the total counted in full, and each row shows its folder.
+  Chips narrow them by kind, by size (over 10 MB, 100 MB or 1 GB), by age (not modified for 30 days, 6 months or a year)
+  and can add folders too. Every row works as in the lists: select it for File Info, press Space for Quick Look, drag it
+  to the tray or open its menu. **Show in Folder** leaves the search and selects the item where it lives. Esc, or
+  **Clear search**, returns to the folder view. The search runs off the main thread over the scan already in memory, so
+  it never touches the disk, and a new query cancels the one still running.
 - **Collect** items in the **tray** at the bottom of the window: drag them there from any list, the treemap or the
   rings, choose **Add to Tray** in the context menu, or tick them. The tray shows each item with its size and the total,
   and **Review and Clean…** moves them to the Trash after you review them, so Put Back still works.
