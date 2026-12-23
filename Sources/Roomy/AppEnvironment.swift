@@ -93,6 +93,16 @@ enum AppEnvironment {
     }()
     /// The screen tour runs with the same fake tools as the flow test, so it never runs Docker, Xcode or Homebrew.
     static let isScreenTour = CommandLine.arguments.contains("--tour")
+
+    /// Held for the whole flow test or screen tour. When another app or a system dialog stays in front, macOS treats
+    /// RoomyDisk as a background app and slows its timers and work (App Nap), and the checks' time limits then fail
+    /// for reasons that have nothing to do with the app.
+    nonisolated(unsafe) private static var checkActivity: NSObjectProtocol?
+    static func keepCheckRunsAtFullSpeed() {
+        guard checkActivity == nil else { return }
+        checkActivity = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiated, .latencyCritical, .idleSystemSleepDisabled], reason: "RoomyDisk flow test or screen tour")
+    }
     /// The background check the launch agent starts (`RoomyDisk --background-check`): no window, one check, then quit.
     static let isBackgroundCheck = CommandLine.arguments.contains("--background-check")
     /// True in the flow test and the screen tour: the developer tools are fakes there.

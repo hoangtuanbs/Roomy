@@ -296,6 +296,7 @@ final class AppModel {
             }
         }
         if let i = args.firstIndex(of: "--tour"), i + 1 < args.count {
+            AppEnvironment.keepCheckRunsAtFullSpeed()
             ScreenTour.run(model: self, into: (args[i + 1] as NSString).expandingTildeInPath)
         } else if !args.contains("--snapshot") {
             // The tour runs its own check; snapshots don't need one.

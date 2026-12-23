@@ -34,6 +34,7 @@ final class FlowTest {
     static func start(model: AppModel) {
         guard let sandbox = AppEnvironment.flowSandbox else { return }
         setvbuf(stdout, nil, _IOLBF, 0)
+        AppEnvironment.keepCheckRunsAtFullSpeed()
         let test = FlowTest(model: model, sandbox: sandbox)
         current = test
         watchClock()
@@ -66,6 +67,8 @@ final class FlowTest {
         }
         try? await Task.sleep(for: .seconds(1.5))
         NSApplication.shared.activate(ignoringOtherApps: true)
+        try? await Task.sleep(for: .seconds(0.5))
+        if !NSApplication.shared.isActive { say("flow: note \(Self.focusState())") }
 
         await run("scan") { try await self.scanScenario() }
         await run("accessibility") { try await self.accessibilityScenario() }
@@ -317,9 +320,20 @@ final class FlowTest {
     private func waitUntil(_ what: String, limit: Double = 60, _ done: () -> Bool) async throws {
         let start = Date()
         while !done() {
-            if Date().timeIntervalSince(start) > limit { throw Failure("timed out after \(Int(limit)) s waiting for \(what)") }
+            if Date().timeIntervalSince(start) > limit {
+                throw Failure("timed out after \(Int(limit)) s waiting for \(what) (\(Self.focusState()))")
+            }
             try? await Task.sleep(for: .milliseconds(50))
         }
+    }
+
+    /// Which app has the screen's focus. On the CI Mac a system dialog (such as a permission prompt) can stay in front
+    /// of every window: RoomyDisk then never becomes the active app, sheets open late and its work runs at low
+    /// priority, so a timeout says so.
+    static func focusState() -> String {
+        let front = NSWorkspace.shared.frontmostApplication
+        let name = front?.localizedName ?? front?.bundleIdentifier ?? "none"
+        return NSApplication.shared.isActive ? "RoomyDisk is the active app" : "RoomyDisk is not the active app; in front: \(name)"
     }
 
     /// Checks that each moved item left the sandbox for the Trash, and notes it to be put back at the end.

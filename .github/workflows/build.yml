@@ -91,6 +91,17 @@ jobs:
           test ${#files[@]} -gt 0 || { echo "::error::No Localizable.strings in the bundle"; exit 1; }
           plutil -lint "${files[@]}"
 
+      - name: Check what is in front of the screen
+        # The app checks below need RoomyDisk in front. A system dialog left open on the runner's screen (a permission
+        # prompt, a password request) keeps the focus, and the flow tests and screenshots then time out.
+        run: |
+          front=$(lsappinfo info -only name "$(lsappinfo front)" 2>/dev/null | sed -n 's/.*="\(.*\)"/\1/p')
+          echo "In front: ${front:-nothing}"
+          case "$front" in
+            UserNotificationCenter|SecurityAgent|CoreServicesUIAgent|"System Settings")
+              echo "::warning::A system dialog ($front) is in front on the runner's screen. Answer it on the Mac, or the app checks may time out." ;;
+          esac
+
       - name: Launch the app and check it stays up
         run: |
           build/RoomyDisk.app/Contents/MacOS/RoomyDisk > "$RUNNER_TEMP/launch.log" 2>&1 &
