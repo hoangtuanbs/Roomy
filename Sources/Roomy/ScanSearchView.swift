@@ -148,8 +148,9 @@ struct ScanSearchResultsView: View {
         let find = model.find
 
         if let tree = model.tree {
-            if let results = find.results {
-                let rows = results.matches.filter { !tree.flags($0).contains(.removed) }
+            if let results = find.results(in: tree) {
+                // Indexes are checked against the scan again, as a safety net for a scan that changed under them.
+                let rows = results.matches.filter { $0 < tree.count && !tree.flags($0).contains(.removed) }
                 VStack(spacing: 0) {
                     summary(results)
                     if rows.isEmpty {
@@ -181,8 +182,6 @@ struct ScanSearchResultsView: View {
                         .onDeleteCommand {
                             if let node = model.selection { model.requestTrash(node) }
                         }
-                        // Esc goes back to the folder view.
-                        .onExitCommand { model.find.clear() }
                     }
                 }
             } else {
@@ -218,7 +217,7 @@ struct ScanSearchResultsView: View {
     private func open(_ node: ScanTree.Index) {
         guard let tree = model.tree else { return }
         if tree.kind(node) == .directory {
-            model.find.clear()
+            leaveSearch()
             model.open(node)
         } else {
             model.activate(node)
@@ -228,8 +227,15 @@ struct ScanSearchResultsView: View {
     /// Leaves the search and selects the item in the folder that holds it.
     private func showInFolder(_ node: ScanTree.Index) {
         guard let tree = model.tree, let parent = tree.parent(node) else { return }
-        model.find.clear()
+        leaveSearch()
         model.go(to: parent)
         model.selection = node
+    }
+
+    /// Back to the folder list, with the folder filter cleared too, so the item is listed where it lives.
+    private func leaveSearch() {
+        model.find.clear()
+        model.tab = .folders
+        model.searchText = ""
     }
 }

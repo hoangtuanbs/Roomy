@@ -213,10 +213,10 @@ final class ScanSearchTests: XCTestCase {
     func testCancelledSearchThrows() async {
         let snapshot = tree().searchSnapshot()
         let task = Task.detached {
-            try Task.checkCancellation()
+            // Cancel this very task before the search starts, so the outcome does not depend on timing.
+            withUnsafeCurrentTask { $0?.cancel() }
             return try ScanSearch(text: "a").run(on: snapshot)
         }
-        task.cancel()
         do {
             _ = try await task.value
             XCTFail("a cancelled search should throw")

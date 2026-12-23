@@ -51,6 +51,14 @@ final class ScanSearchModel {
     private(set) var generation = 0
 
     @ObservationIgnored private var pending: Task<Void, Never>?
+    /// The scan the results were made from. Their indexes mean nothing in another scan, so they are shown only for it.
+    @ObservationIgnored private weak var resultsTree: ScanTree?
+
+    /// The results for `tree`, or nil while they are of another scan or not made yet.
+    func results(in tree: ScanTree?) -> ScanSearchResults? {
+        guard let tree, tree === resultsTree else { return nil }
+        return results
+    }
 
     /// True while any filter narrows the scan. The results replace the folder list only then.
     var isActive: Bool {
@@ -63,6 +71,13 @@ final class ScanSearchModel {
         criteria = Criteria()
         cancel()
         results = nil
+        resultsTree = nil
+        isSearching = false
+    }
+
+    /// Stops a search still running, before the scan it reads is changed on the main thread.
+    func stopSearch() {
+        cancel()
         isSearching = false
     }
 
@@ -71,8 +86,14 @@ final class ScanSearchModel {
         cancel()
         guard isActive, let tree else {
             results = nil
+            resultsTree = nil
             isSearching = false
             return
+        }
+        if tree !== resultsTree {
+            // Results of another scan must not be shown, not even while this one is searched.
+            results = nil
+            resultsTree = nil
         }
         let search = makeSearch()
         let snapshot = tree.searchSnapshot()
@@ -89,6 +110,7 @@ final class ScanSearchModel {
             }
             guard !Task.isCancelled, let self else { return }
             self.results = found
+            self.resultsTree = tree
             self.isSearching = false
             self.generation += 1
         }

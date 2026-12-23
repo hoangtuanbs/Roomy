@@ -2263,31 +2263,37 @@ final class FlowTest {
         try expect(health.overall != nil, "no overall verdict")
     }
 
-    /// Export as CSV writes a header and a row for each item of the open folder, and with depth 2 the items inside.
-    /// Find in scan searches the shown scan: a name finds the fixture films, a kind narrows it, and clearing the
-    /// search leaves the results.
+    /// Find in scan searches the shown scan: a name finds a file made for the check, a kind narrows the search, and
+    /// clearing it leaves the results. The file is made here and the scan is read again, so no earlier scenario's
+    /// clean-up can have removed it.
     private func findInScanScenario() async throws {
+        let fixture = try sandboxed(home + "/Movies/find fixture.mov")
+        defer { try? FileManager.default.removeItem(atPath: fixture) }
+        try write("Movies/find fixture.mov", bytes: 2_000_000, fill: 41)
+        model.scan(path: home, useCache: false)
+        try await waitUntil("the scan with the fixture", limit: 60) {
+            if case .ready = model.state { return !model.isRefreshing }
+            return false
+        }
         let tree = try self.tree
         let find = model.find
-        find.criteria.text = "holiday"
+        find.criteria.text = "find fixture"
         find.refresh(tree: tree)
-        try await waitUntil("the search for holiday", limit: 20) { find.results != nil && !find.isSearching }
-        let names = find.results?.matches.map { tree.name($0) } ?? []
-        try expect(names.contains("holiday.mov") && names.contains("holiday copy.mov"),
-                   "the search for holiday found \(names)")
-        try expect(find.results?.matches.allSatisfy { !tree.flags($0).contains(.removed) } ?? false,
-                   "the search found items that were removed")
+        try await waitUntil("the search for the fixture", limit: 20) { find.results(in: tree) != nil && !find.isSearching }
+        let names = find.results(in: tree)?.matches.map { tree.name($0) } ?? []
+        try expect(names == ["find fixture.mov"], "the search for the fixture found \(names)")
 
         find.criteria.kind = .video
         find.refresh(tree: tree)
-        try await waitUntil("the search with the video kind", limit: 20) { find.results != nil && !find.isSearching }
-        let videos = find.results?.matches.map { tree.name($0) } ?? []
-        try expect(videos.contains("holiday.mov"), "the video search found \(videos)")
+        try await waitUntil("the search with the video kind", limit: 20) { find.results(in: tree) != nil && !find.isSearching }
+        let videos = find.results(in: tree)?.matches.map { tree.name($0) } ?? []
+        try expect(videos == ["find fixture.mov"], "the video search found \(videos)")
 
         find.clear()
-        try expect(!find.isActive && find.results == nil, "clearing the search left results behind")
+        try expect(!find.isActive && find.results(in: tree) == nil, "clearing the search left results behind")
     }
 
+    /// Export as CSV writes a header and a row for each item of the open folder, and with depth 2 the items inside.
     private func csvScenario() async throws {
         let tree = try self.tree
         model.go(to: ScanTree.root)

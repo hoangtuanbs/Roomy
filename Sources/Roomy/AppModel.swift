@@ -523,6 +523,7 @@ final class AppModel {
     /// Shows a new tree. With `keepPlace`, the open folder, the selection and the tray carry over by path.
     private func install(_ new: ScanTree, scannedAt date: Date, keepPlace: Bool) {
         subtreeTask?.cancel()
+        find.stopSearch()
         rescanningNode = nil
         var folderPath: String?
         var selectionPath: String?
@@ -596,6 +597,7 @@ final class AppModel {
             self.rescanningNode = nil
             // Skip it if a new scan replaced the tree meanwhile, or the folder went to the Trash.
             guard let fresh, let current = self.tree, current === tree, !current.flags(node).contains(.removed) else { return }
+            find.stopSearch()
             current.replaceSubtree(node, with: fresh)
             self.basket = self.basket.filter { !current.flags($0).contains(.removed) }
             if let selection = self.selection, current.flags(selection).contains(.removed) { self.selection = nil }
@@ -856,14 +858,20 @@ final class AppModel {
     }
 
     /// Space opens and closes Quick Look for the selection, and Esc goes back from the file info to the map, unless a
-    /// text field is being edited or a sheet is open.
+    /// text field is being edited or a sheet is open. While Find in scan is active, Esc clears the search first, in
+    /// every state of the list, even when the search field has the focus.
     private func installKeyMonitor() {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let handled = MainActor.assumeIsolated { () -> Bool in
                 guard let self, event.keyCode == 49 || event.keyCode == 53,
                       event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
                       let window = event.window, !(window is NSPanel), window.attachedSheet == nil,
-                      !(window.firstResponder is NSText), !self.anySheetOpen,
+                      !self.anySheetOpen else { return false }
+                if event.keyCode == 53, self.find.isActive {
+                    self.find.clear()
+                    return true
+                }
+                guard !(window.firstResponder is NSText),
                       self.selection != nil, case .ready = self.state else { return false }
                 if event.keyCode == 53 {
                     // Esc leaves the file info for the map. A text field or a sheet keeps its own Esc.
@@ -985,6 +993,7 @@ final class AppModel {
     /// Drops the moved items from the scan. A full clean empties the tray and shows its result; a single item leaves
     /// the rest of the tray as it was.
     private func finishCleanup(_ report: CleanupReport, clearsBasket: Bool = true) {
+        find.stopSearch()
         if let tree {
             for result in report.succeeded {
                 if let node = tree.index(ofPath: result.path) { tree.detach(node) }
@@ -1210,6 +1219,7 @@ final class AppModel {
     private func applyRemoved(_ paths: [String]) {
         autoCheck.drop(paths)
         if let tree, !paths.isEmpty {
+            find.stopSearch()
             for path in paths {
                 if let node = tree.index(ofPath: path) { tree.detach(node) }
             }
