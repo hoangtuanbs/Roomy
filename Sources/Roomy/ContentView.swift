@@ -38,6 +38,7 @@ struct ContentView: View {
         .sheet(isPresented: $model.showCompress, onDismiss: { model.closeCompress() }) {
             CompressSheet().environment(model)
         }
+        .shrinkVideosSheet(model, from: .main)
         .sheet(isPresented: $model.showSmartClean) {
             SmartCleanView().environment(model)
         }

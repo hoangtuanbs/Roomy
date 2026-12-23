@@ -152,6 +152,7 @@ final class AppModel {
     private var compressTask: Task<Void, Never>?
 
     let smartClean = SmartCleanModel()
+    let shrinkVideos = ShrinkVideosModel()
     let diskOverview = DiskOverviewModel()
     var showSmartClean = false
     let duplicates = DuplicatesModel()
@@ -246,6 +247,10 @@ final class AppModel {
         spaceHunters.onRemoved = { [weak self] paths in self?.applyRemoved(paths) }
         spaceHunters.onShowAccessHelp = { [weak self] in self?.showAccessHelpFromHunters() }
         autoCheck.onRemoved = { [weak self] paths in self?.applyRemoved(paths) }
+        shrinkVideos.onShrunk = { [weak self] result in
+            self?.applyShrunkVideo(result)
+            self?.spaceHunters.applyShrunkVideo(result)
+        }
         if Self.presentsLaunchSheets {
             migrateEarlierInstall()
             presentOnboardingAtLaunch()
@@ -855,7 +860,7 @@ final class AppModel {
             || showCloudSpace || showCloudBackup || showFolderLimits || showAutoClean || showDeveloperSpace || showDiskHealth || showHistory
             || showSpaceChanges || showUsageHistory
             || showExplain || showOnboarding
-            || showWhatsNew
+            || showWhatsNew || shrinkVideos.presentation != nil
     }
 
     /// Space opens and closes Quick Look for the selection, and Esc goes back from the file info to the map, unless a
@@ -1237,6 +1242,22 @@ final class AppModel {
             treeVersion += 1
             noteRemoved(paths)
         }
+        refreshLocations()
+    }
+
+    /// A video that Shrink Videos re-encoded keeps its path; the scan shows its new size.
+    private func applyShrunkVideo(_ result: ShrinkResult) {
+        guard let tree, let node = tree.index(ofPath: result.path), let parent = tree.parent(node) else { return }
+        let wasSelected = selection == node, wasInBasket = basket.contains(node)
+        tree.detach(node)
+        let replaced = tree.insertFile(named: tree.name(node), in: parent, size: result.newBytes,
+                                       modified: tree.modifiedDate(node))
+        basket = basket.filter { !tree.flags($0).contains(.removed) }
+        if wasInBasket { basket.insert(replaced) }
+        if wasSelected { selection = replaced }
+        biggestFiles = tree.largestFiles(limit: 500)
+        treeVersion += 1
+        saveCache()
         refreshLocations()
     }
 

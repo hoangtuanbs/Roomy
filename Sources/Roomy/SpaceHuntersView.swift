@@ -142,6 +142,7 @@ struct SpaceHuntersView: View {
         }
         .frame(minWidth: 780, idealWidth: 860, minHeight: 600, idealHeight: 720)
         .interactiveDismissDisabled(hunters.isBusy)
+        .shrinkVideosSheet(model, from: .spaceHunters)
         .alert("Move \(hunters.selectedCount) \(Plural.word(hunters.selectedCount, "item", "items")) to the Trash?",
                isPresented: $confirmClean) {
             Button("Move to Trash") { hunters.clean() }

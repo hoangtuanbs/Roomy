@@ -1,0 +1,182 @@
+import Foundation
+import Observation
+import RoomyCore
+
+/// State for Shrink Videos: the chosen videos, the quality, and re-encoding them one at a time off the main thread
+/// with `ShrinkVideosService`. Opened from Big videos in Space Hunters or from a video's context menu.
+@MainActor
+@Observable
+final class ShrinkVideosModel {
+    /// Which window shows the sheet: the main window, or the Space Hunters sheet on top of it.
+    enum Presentation: Equatable {
+        case main, spaceHunters
+    }
+
+    enum Phase: Equatable {
+        case loading, ready, working, finished
+    }
+
+    enum RowState: Equatable {
+        case waiting
+        case working(Double)
+        case done(ShrinkResult)
+    }
+
+    struct Row: Identifiable, Equatable {
+        var id: String { candidate.path }
+        let candidate: ShrinkCandidate
+        var state: RowState = .waiting
+
+        var result: ShrinkResult? {
+            if case .done(let result) = state { return result }
+            return nil
+        }
+    }
+
+    var presentation: Presentation?
+    private(set) var phase: Phase = .loading
+    private(set) var rows: [Row] = []
+    var quality: ShrinkQuality = .sameSize
+    /// The videos a running pass works through, fixed when it starts.
+    private(set) var queue: [String] = []
+    /// How far along the current video is, from 0 to 1.
+    private(set) var currentFraction: Double = 0
+    private(set) var doneCount = 0
+    private var task: Task<Void, Never>?
+    /// Called on the main thread after each video that was shrunk, so the scan and Space Hunters show its new size.
+    var onShrunk: ((ShrinkResult) -> Void)?
+
+    /// Smaller videos are shown as too small. The flow test lowers it for its small fixture video.
+    static var minimumBytes: Int64 { AppEnvironment.isFlowTest ? 1_000_000 : 20_000_000 }
+
+    func makeService() -> ShrinkVideosService {
+        ShrinkVideosService(policy: AppEnvironment.policy, history: AppEnvironment.history,
+                            minimumBytes: Self.minimumBytes)
+    }
+
+    var isWorking: Bool { phase == .working }
+
+    /// Rows that will be shrunk at the chosen quality.
+    var shrinkableRows: [Row] { rows.filter { $0.candidate.skip(for: quality) == nil } }
+
+    var estimatedSaving: Int64 { shrinkableRows.reduce(0) { $0 + $1.candidate.estimatedSaving(quality) } }
+
+    var results: [ShrinkResult] { rows.compactMap(\.result) }
+    var savedBytes: Int64 { results.reduce(0) { $0 + $1.savedBytes } }
+    var shrunkCount: Int { results.filter(\.succeeded).count }
+
+    /// The whole pass, from 0 to 1.
+    var overallFraction: Double {
+        guard !queue.isEmpty else { return phase == .finished ? 1 : 0 }
+        return min(1, (Double(doneCount) + currentFraction) / Double(queue.count))
+    }
+
+    // MARK: Opening and closing
+
+    /// Opens the sheet with these videos and reads each one.
+    func open(paths: [String], from presentation: Presentation) {
+        guard !isWorking else { return }
+        task?.cancel()
+        rows = []
+        queue = []
+        doneCount = 0
+        currentFraction = 0
+        phase = .loading
+        self.presentation = presentation
+        let service = makeService()
+        var seen = Set<String>()
+        let unique = paths.filter { seen.insert($0).inserted }
+        task = Task { [weak self] in
+            var found: [ShrinkCandidate] = []
+            for path in unique {
+                if Task.isCancelled { return }
+                found.append(await service.candidate(path: path))
+            }
+            guard let self, !Task.isCancelled else { return }
+            // Videos that can be shrunk first, biggest first; the skipped ones after them.
+            self.rows = found.sorted { a, b in
+                let aSkip = a.skip(for: self.quality) != nil, bSkip = b.skip(for: self.quality) != nil
+                if aSkip != bSkip { return !aSkip }
+                return a.bytes != b.bytes ? a.bytes > b.bytes : a.name < b.name
+            }.map { Row(candidate: $0) }
+            self.phase = .ready
+        }
+    }
+
+    func close() {
+        guard !isWorking else { return }
+        task?.cancel()
+        task = nil
+        presentation = nil
+        rows = []
+        queue = []
+        phase = .loading
+    }
+
+    func remove(_ row: Row) {
+        guard phase == .ready else { return }
+        rows.removeAll { $0.id == row.id }
+    }
+
+    // MARK: Shrinking
+
+    func start() {
+        guard phase == .ready else { return }
+        let paths = shrinkableRows.map(\.id)
+        guard !paths.isEmpty else { return }
+        queue = paths
+        doneCount = 0
+        currentFraction = 0
+        phase = .working
+        let quality = self.quality
+        let service = makeService()
+        task = Task { [weak self] in
+            for path in paths {
+                if Task.isCancelled { break }
+                self?.setState(.working(0), for: path)
+                self?.currentFraction = 0
+                let report = self?.progressHandler(for: path) ?? { _ in }
+                let result = await service.shrink(path: path, quality: quality, progress: report)
+                guard let self else { return }
+                self.setState(.done(result), for: path)
+                self.doneCount += 1
+                self.currentFraction = 0
+                if result.succeeded { self.onShrunk?(result) }
+            }
+            self?.finish()
+        }
+    }
+
+    func cancel() {
+        task?.cancel()
+    }
+
+    /// Hands progress from the encoder's thread to the main thread.
+    private nonisolated func progressHandler(for path: String) -> @Sendable (Double) -> Void {
+        { [weak self] fraction in
+            Task { @MainActor in self?.progress(fraction, for: path) }
+        }
+    }
+
+    private func progress(_ fraction: Double, for path: String) {
+        guard let index = rows.firstIndex(where: { $0.id == path }), case .working = rows[index].state else { return }
+        let clamped = min(1, max(0, fraction))
+        rows[index].state = .working(clamped)
+        currentFraction = clamped
+    }
+
+    private func setState(_ state: RowState, for path: String) {
+        guard let index = rows.firstIndex(where: { $0.id == path }) else { return }
+        rows[index].state = state
+    }
+
+    private func finish() {
+        // Videos a Stop left waiting were not touched.
+        for path in queue {
+            guard let index = rows.firstIndex(where: { $0.id == path }), rows[index].result == nil else { continue }
+            rows[index].state = .done(ShrinkResult(path: path, originalBytes: rows[index].candidate.bytes, outcome: .cancelled))
+        }
+        task = nil
+        phase = .finished
+    }
+}

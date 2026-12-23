@@ -81,6 +81,7 @@ final class FlowTest {
         await run("what-is-this") { try await self.explainScenario() }
         await run("review-and-clean") { try await self.reviewScenario() }
         await run("compress-and-clean") { try await self.compressScenario() }
+        await run("shrink-videos") { try await self.shrinkVideosScenario() }
         await run("space-hunters") { try await self.spaceHuntersScenario() }
         await run("system-data") { try await self.systemDataScenario() }
         await run("duplicates") { try await self.duplicatesScenario() }
@@ -467,6 +468,9 @@ final class FlowTest {
     private func closeSheets() async {
         model.showReview = false
         if model.showCompress { model.closeCompress() }
+        model.shrinkVideos.cancel()
+        try? await waitUntil("Shrink Videos to stop", limit: 30) { !model.shrinkVideos.isWorking }
+        model.shrinkVideos.close()
         model.showSmartClean = false
         model.showDuplicates = false
         model.showUninstaller = false
@@ -921,6 +925,46 @@ final class FlowTest {
         try expect(try isRemoved(path), "notes.txt is still in the scan")
         try expect(try tree.index(ofPath: archive) != nil, "the archive is not in the scan")
         model.closeCompress()
+    }
+
+    /// Shrink Videos on a fixture movie of its own: the sheet reads it, re-encodes it in HEVC, and the smaller file
+    /// keeps the name and modification date while the original goes to the Trash. Space Freed notes the shrink.
+    private func shrinkVideosScenario() async throws {
+        let path = DiskScanner.standardize(try sandboxed(home + "/Movies/Shrink Fixture/flow-shrink.mov"))
+        try FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent,
+                                                withIntermediateDirectories: true)
+        try await SampleMovie.write(to: path, seconds: 2)
+        let modified = Date(timeIntervalSince1970: 1_700_000_000)
+        try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: path)
+        let before = Self.fileSize(path)
+
+        let shrink = model.shrinkVideos
+        shrink.open(paths: [path], from: .main)
+        try await expectSheet("Shrink Videos")
+        try await waitUntil("the videos to be read", limit: 20) { shrink.phase == .ready }
+        try expect(shrink.shrinkableRows.map(\.id) == [path],
+                   "shrinkable: \(shrink.shrinkableRows.map(\.id)), skipped: \(shrink.rows.map { $0.candidate.skip(for: shrink.quality)?.message ?? "-" })")
+        try expect(shrink.estimatedSaving > 0, "no saving is estimated")
+        shrink.quality = .sameSize
+        shrink.start()
+        try await waitUntil("the shrink", limit: 90) { shrink.phase == .finished }
+        guard let result = shrink.results.first, shrink.results.count == 1 else { throw Failure("no result") }
+        try expect(result.succeeded, "shrinking failed: \(result.message ?? "?")")
+        guard let trash = result.trashedTo else { throw Failure("no Trash location for the original") }
+        try expect(!isInSandbox(trash) && exists(trash), "the original is not in the Trash (\(trash))")
+        trashed.append((path, trash))
+        try expect(exists(path) && Self.fileSize(path) < before, "the video at \(path) is not smaller")
+        let date = try FileManager.default.attributesOfItem(atPath: path)[.modificationDate] as? Date
+        try expect(date == modified, "the modification date is \(String(describing: date))")
+        let info = await VideoInspector.info(path: path)
+        try expect(info?.isHEVC == true, "the new video is \(info?.codec ?? "unreadable")")
+        let folder = (path as NSString).deletingLastPathComponent
+        let leftovers = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).filter { $0.contains(".shrinking-") }
+        try expect(leftovers.isEmpty, "temporary files were left: \(leftovers)")
+        let history = AppEnvironment.history?.load() ?? []
+        try expect(history.last?.tool == .shrinkVideos && history.last?.results.map(\.path) == [path],
+                   "the history does not have the shrink")
+        shrink.close()
     }
 
     /// Old downloads, an old iPhone backup and two sizes of one picture. Nothing is removed.

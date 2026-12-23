@@ -33,6 +33,9 @@ struct NodeMenu: View {
             .disabled(model.verdict(for: node).isBlocked)
             Button("Compress and Move Original to Trash…") { model.startCompress(node) }
                 .disabled(!model.canCompress(node))
+            if model.isShrinkableVideo(node) {
+                Button("Shrink Video…") { model.openShrinkVideo(node) }
+            }
             Button("Move to Trash") { model.requestTrash(node) }
                 .disabled(model.verdict(for: node).isBlocked)
         }

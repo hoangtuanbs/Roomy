@@ -521,6 +521,20 @@ final class SpaceHuntersModel {
         phase = .done
     }
 
+    /// A big video that Shrink Videos re-encoded keeps its path with a smaller size, and is no longer ticked.
+    func applyShrunkVideo(_ result: ShrinkResult) {
+        guard result.succeeded else { return }
+        videoGroups = videoGroups.map { group in
+            VideoGroup(kind: group.kind, items: group.items.map { item in
+                guard item.path == result.path else { return item }
+                return VideoItem(path: item.path, name: item.name, bytes: result.newBytes, date: item.date,
+                                 isPreselected: false)
+            })
+        }
+        selected.remove(result.path)
+        refreshLists()
+    }
+
     /// The conversation without the removed files, or nil when none of its files are left.
     private func conversation(_ conversation: ChatConversation, without removed: Set<String>) -> ChatConversation? {
         let kept = conversation.attachments.filter { !removed.contains($0.path) }

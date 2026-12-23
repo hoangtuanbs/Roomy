@@ -571,6 +571,18 @@ private struct VideoGroupSection: View {
                     .padding(.horizontal, 14)
                     .padding(.bottom, 4)
             }
+            if group.kind == .screenRecordings || group.kind == .exports {
+                Button {
+                    model.shrinkVideos.open(paths: group.items.map(\.path), from: .spaceHunters)
+                } label: {
+                    Label("Shrink Videos…", systemImage: "arrow.down.right.and.arrow.up.left")
+                }
+                .controlSize(.small)
+                .disabled(hunters.isBusy)
+                .help("Re-encode these videos in HEVC to make them smaller, instead of removing them")
+                .padding(.horizontal, 14)
+                .padding(.bottom, 4)
+            }
             ForEach(group.items.prefix(shownRows)) { item in
                 HunterRow(path: item.path, title: item.name,
                           detail: String(format: String(localized: "Changed %@"), item.date.formatted(.relative(presentation: .named))),
