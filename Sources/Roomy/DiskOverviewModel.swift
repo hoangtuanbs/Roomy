@@ -43,13 +43,25 @@ final class DiskOverviewModel {
     let systemData = SystemDataModel()
     var showSystemData = false
 
-    /// Opens "What's in System Data" and measures its pieces again.
-    func openSystemData(tree: ScanTree?, fullDiskAccess: Bool) {
-        guard let space else { return }
+    /// The overview shows the startup disk. "What's in System Data" is offered only there: its pieces are folders of
+    /// the startup disk, so on another disk they would explain nothing.
+    var isStartupDisk: Bool {
+        guard let volumePath else { return false }
+        return volumePath == "/" || volumePath == "/System/Volumes/Data"
+    }
+
+    /// Opens "What's in System Data". The sheet measures the pieces itself, in its own task.
+    func openSystemData() {
+        guard space != nil, isStartupDisk else { return }
         showSystemData = true
-        systemData.load(space: space, isWholeDisk: isWholeDisk,
-                        snapshotCount: snapshotState == .loaded ? snapshots.count : nil,
-                        tree: tree, fullDiskAccess: fullDiskAccess, home: AppEnvironment.home)
+    }
+
+    /// Measures the pieces of System Data for the disk as it is now. Awaited from the sheet's task, which cancels it.
+    func measureSystemData(tree: ScanTree?, fullDiskAccess: Bool) async {
+        guard let space, isStartupDisk else { return }
+        await systemData.measure(space: space, isWholeDisk: isWholeDisk,
+                                 snapshotCount: snapshotState == .loaded ? snapshots.count : nil,
+                                 tree: tree, fullDiskAccess: fullDiskAccess, home: AppEnvironment.home)
     }
 
     var snapshotMountPoint: String? { volumePath.map(DiskSpace.snapshotMountPoint(forVolume:)) }

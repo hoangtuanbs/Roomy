@@ -106,7 +106,8 @@ public enum SystemDataSize: Sendable, Equatable {
         if sizes.allSatisfy({ if case .unknown = $0 { return true }; return false }) { return .unknown }
         if let access {
             let anyRead = sizes.contains { if case .denied = $0 { return false }; return true }
-            return anyRead ? .atLeast(total, access) : .denied(access)
+            // Nothing found where something was refused: say why, not "at least zero".
+            return anyRead && total > 0 ? .atLeast(total, access) : .denied(access)
         }
         return .bytes(total)
     }
@@ -123,14 +124,23 @@ public struct SystemDataEntry: Sendable, Equatable {
     public var device: UInt64
     public var inode: UInt64
     public var linkCount: UInt64
+    /// For an APFS clone: the id its family shares, and the space only this file uses.
+    public var cloneID: UInt64?
+    public var clonePrivateBytes: Int64
+    /// Its contents are in the cloud (an iCloud or cloud drive placeholder): it takes no space and is not opened.
+    public var isDataless: Bool
 
-    public init(name: String, isDirectory: Bool, allocated: Int64, device: UInt64 = 0, inode: UInt64 = 0, linkCount: UInt64 = 1) {
+    public init(name: String, isDirectory: Bool, allocated: Int64, device: UInt64 = 0, inode: UInt64 = 0,
+                linkCount: UInt64 = 1, cloneID: UInt64? = nil, clonePrivateBytes: Int64 = 0, isDataless: Bool = false) {
         self.name = name
         self.isDirectory = isDirectory
         self.allocated = allocated
         self.device = device
         self.inode = inode
         self.linkCount = linkCount
+        self.cloneID = cloneID
+        self.clonePrivateBytes = clonePrivateBytes
+        self.isDataless = isDataless
     }
 }
 
@@ -145,7 +155,7 @@ public enum SystemDataListing: Sendable, Equatable {
 public protocol SystemDataFileReader: Sendable {
     /// The item at `path` itself, without following a symbolic link. Nil when there is nothing there.
     func item(atPath path: String) -> SystemDataEntry?
-    /// The entries of the folder at `path`.
+    /// The entries of the folder at `path`, with clones marked.
     func list(_ path: String) -> SystemDataListing
 }
 
@@ -153,9 +163,11 @@ public protocol SystemDataFileReader: Sendable {
 public struct DiskSystemDataReader: SystemDataFileReader {
     /// With Full Disk Access on, a folder macOS still refuses is one only macOS or an administrator may read.
     public let fullDiskAccess: Bool
+    public let home: String
 
-    public init(fullDiskAccess: Bool) {
+    public init(fullDiskAccess: Bool, home: String) {
         self.fullDiskAccess = fullDiskAccess
+        self.home = DiskScanner.standardize(home)
     }
 
     public func item(atPath path: String) -> SystemDataEntry? {
@@ -173,16 +185,23 @@ public struct DiskSystemDataReader: SystemDataFileReader {
         }
         if fd < 0 {
             if code == ENOENT || code == ENOTDIR { return .missing }
-            return .denied(SystemDataLocations.access(forErrno: code, fullDiskAccess: fullDiskAccess))
+            return .denied(SystemDataLocations.access(forErrno: code, path: path, home: home, fullDiskAccess: fullDiskAccess))
         }
         close(fd)
-        guard let entries = DirectoryReader.list(path: path) else { return .denied(.notReadable) }
+        // Clones are asked for, so a family's shared blocks are counted once, as in the scan.
+        guard let entries = DirectoryReader.list(path: path, clones: true) else { return .denied(.notReadable) }
         return .entries(entries.map(Self.entry))
     }
 
     private static func entry(_ raw: RawEntry) -> SystemDataEntry {
-        SystemDataEntry(name: raw.name, isDirectory: raw.kind == .directory, allocated: raw.allocated,
-                        device: raw.device, inode: raw.inode, linkCount: raw.linkCount)
+        let isDirectory = raw.kind == .directory
+        return SystemDataEntry(
+            name: raw.name, isDirectory: isDirectory, allocated: raw.allocated,
+            device: raw.device, inode: raw.inode, linkCount: raw.linkCount,
+            cloneID: raw.clone?.id, clonePrivateBytes: raw.clone?.privateBytes ?? 0,
+            isDataless: CloudPlaceholder.isDataless(flags: raw.fileFlags, allocated: raw.allocated, length: raw.length,
+                                                    isDirectory: isDirectory, inCloudFolder: false)
+        )
     }
 }
 
@@ -196,10 +215,26 @@ public struct SystemDataLocations: Sendable {
         self.home = DiskScanner.standardize(home)
     }
 
-    /// A refused folder: `EPERM` is macOS's privacy protection, which Full Disk Access lifts, unless it is already on.
-    /// Anything else (`EACCES`, …) needs an administrator.
-    public static func access(forErrno code: Int32, fullDiskAccess: Bool) -> FolderAccess {
-        code == EPERM && !fullDiskAccess ? .needsFullDiskAccess : .notReadable
+    /// A refused folder. `EPERM` inside the home folder is macOS's privacy protection, which Full Disk Access lifts
+    /// (unless it is already on). Outside the home folder, and for anything else (`EACCES`, …), only macOS or an
+    /// administrator may read it: system protection refuses with `EPERM` too, and Full Disk Access does not lift it.
+    public static func access(forErrno code: Int32, path: String, home: String, fullDiskAccess: Bool) -> FolderAccess {
+        guard code == EPERM, !fullDiskAccess, SystemDataBreakdown.isInside(DiskScanner.standardize(path),
+                                                                            DiskScanner.standardize(home)) else {
+            return .notReadable
+        }
+        return .needsFullDiskAccess
+    }
+
+    /// Folders macOS guards with a permission prompt ("would like to access files in your Documents folder", "data
+    /// from other apps"): Documents, Desktop, Downloads and other apps' containers. They are only read with Full Disk
+    /// Access, so measuring never makes macOS ask.
+    public func promptsForAccess(_ path: String) -> Bool {
+        let p = DiskScanner.standardize(path)
+        for folder in ["Documents", "Desktop", "Downloads"] where SystemDataBreakdown.isInside(p, home + "/" + folder) {
+            return true
+        }
+        return p.hasPrefix(home + "/Library/Containers/")
     }
 
     /// The folders of `kind`. Names that match a pattern (such as `Install macOS*.app`) are looked up with `reader`.
@@ -207,7 +242,9 @@ public struct SystemDataLocations: Sendable {
         let library = home + "/Library"
         switch kind {
         case .swap:
-            return ["/private/var/vm"]
+            // Swap files live on their own volume since macOS 10.15 and can be measured without root; the sleep
+            // image stays in /private/var/vm.
+            return ["/System/Volumes/VM", "/private/var/vm/sleepimage"]
         case .snapshots, .purgeable:
             return []
         case .deviceBackups:
@@ -222,8 +259,11 @@ public struct SystemDataLocations: Sendable {
             }
             return paths
         case .onDeviceAssets:
-            // Apple Intelligence models, voices, dictionaries and other assets macOS downloads on its own.
-            return ["/System/Library/AssetsV2", "/private/var/MobileAsset"]
+            // Apple Intelligence models, voices, dictionaries and other assets macOS downloads on its own. Older
+            // macOS kept some in /private/var/MobileAsset, which current macOS no longer has.
+            var paths = ["/System/Library/AssetsV2"]
+            if reader.item(atPath: "/private/var/MobileAsset") != nil { paths.append("/private/var/MobileAsset") }
+            return paths
         case .logs:
             // Diagnostic reports are inside each of these.
             return ["/private/var/log", "/Library/Logs", library + "/Logs"]
@@ -241,10 +281,21 @@ public struct SystemDataLocations: Sendable {
         }
     }
 
+    /// Every folder that would prompt, of every piece. Patterns are not looked up (none of them prompts), so this
+    /// reads nothing and can run on the main thread.
+    public func promptingPaths() -> [String] {
+        SystemDataKind.measured.flatMap { paths(for: $0, reader: NothingReader()) }.filter(promptsForAccess)
+    }
+
     private func children(of folder: String, reader: SystemDataFileReader,
                           where matches: (SystemDataEntry) -> Bool) -> [String] {
         guard case .entries(let entries) = reader.list(folder) else { return [] }
         return entries.filter(matches).map { DiskScanner.join(folder, $0.name) }.sorted()
+    }
+
+    private struct NothingReader: SystemDataFileReader {
+        func item(atPath path: String) -> SystemDataEntry? { nil }
+        func list(_ path: String) -> SystemDataListing { .missing }
     }
 }
 
@@ -274,6 +325,30 @@ public struct SystemDataMeasurement: Sendable, Equatable {
     public var size: SystemDataSize { SystemDataSize.combined(paths.map(\.size)) }
 }
 
+/// Counts each piece of disk space once across every piece of one breakdown, as the scanner does: a hard link after
+/// the first adds nothing, and a clone after the first of its family adds only its private space. Shared by the
+/// pieces' walks, which run at the same time, so it locks.
+public final class SystemDataSpaceCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var counter = SpaceCounter()
+
+    public init() {}
+
+    /// The space `entry` adds that nothing counted before it.
+    public func bytes(for entry: SystemDataEntry) -> Int64 {
+        lock.lock()
+        defer { lock.unlock() }
+        if !entry.isDirectory && entry.linkCount > 1 {
+            guard counter.seenInodes.insert(InodeKey(device: entry.device, inode: entry.inode)).inserted else { return 0 }
+        }
+        if let id = entry.cloneID, !entry.isDirectory {
+            let family = SpaceCounter.family(device: entry.device, id: id)
+            if !counter.cloneFamilies.insert(family).inserted { return entry.clonePrivateBytes }
+        }
+        return entry.allocated
+    }
+}
+
 /// Measures the pieces of System Data off the main thread, each within a time limit. Pure apart from `reader`,
 /// so tests give it a fake tree and a fake clock.
 public struct SystemDataMeasurer: Sendable {
@@ -285,13 +360,24 @@ public struct SystemDataMeasurer: Sendable {
     /// Asked between folders: true stops the walk. The walk runs on a thread of its own, outside the task that
     /// waits for it, so task cancellation alone does not reach it.
     public var isCancelled: @Sendable () -> Bool
+    /// With Full Disk Access off, folders that would make macOS ask for permission are not read.
+    public var fullDiskAccess: Bool
+    /// What the scan found in those folders, used instead of reading them. A folder missing here is left out.
+    public var scannedPromptingPaths: [String: Int64]
+    /// Counts hard links and clones once across all the pieces measured with this measurer.
+    public let counter: SystemDataSpaceCounter
 
     public init(reader: SystemDataFileReader, home: String, timeLimit: TimeInterval = 20,
+                fullDiskAccess: Bool = false, scannedPromptingPaths: [String: Int64] = [:],
+                counter: SystemDataSpaceCounter = SystemDataSpaceCounter(),
                 now: @escaping @Sendable () -> Date = { Date() },
                 isCancelled: @escaping @Sendable () -> Bool = { false }) {
         self.reader = reader
         self.locations = SystemDataLocations(home: home)
         self.timeLimit = timeLimit
+        self.fullDiskAccess = fullDiskAccess
+        self.scannedPromptingPaths = scannedPromptingPaths
+        self.counter = counter
         self.now = now
         self.isCancelled = isCancelled
     }
@@ -308,23 +394,30 @@ public struct SystemDataMeasurer: Sendable {
     /// Measures one piece on the calling thread. Blocking.
     public func measureNow(_ kind: SystemDataKind) -> SystemDataMeasurement {
         let deadline = now().addingTimeInterval(timeLimit)
-        let paths = locations.paths(for: kind, reader: reader)
-        return SystemDataMeasurement(kind: kind, paths: paths.map {
-            SystemDataPathSize(path: $0, size: size(of: $0, deadline: deadline))
-        })
+        var out: [SystemDataPathSize] = []
+        for path in locations.paths(for: kind, reader: reader) {
+            if !fullDiskAccess && locations.promptsForAccess(path) {
+                // Never read: macOS would ask. The scan may already know its size.
+                if let found = scannedPromptingPaths[path] { out.append(SystemDataPathSize(path: path, size: .bytes(found))) }
+                continue
+            }
+            out.append(SystemDataPathSize(path: path, size: size(of: path, deadline: deadline)))
+        }
+        return SystemDataMeasurement(kind: kind, paths: out)
     }
 
-    /// The space a file or folder takes, counting hard links once. A missing path is 0 bytes.
+    /// The space a file or folder takes, counting hard links and clones once and staying on its volume. A missing
+    /// path is 0 bytes.
     public func size(of path: String, deadline: Date) -> SystemDataSize {
         guard let root = reader.item(atPath: path) else {
-            // lstat can be refused too, when a folder above it is protected.
+            // lstat is refused too when a folder above it is protected; a missing folder above is just missing.
             if case .denied(let access) = reader.list(path) { return .denied(access) }
             return .bytes(0)
         }
-        guard root.isDirectory else { return .bytes(root.allocated) }
+        guard root.isDirectory else { return .bytes(counter.bytes(for: root)) }
+        if root.isDataless { return .bytes(0) }
         var total = root.allocated
         var refused: FolderAccess?
-        var seen = Set<HardLink>()
         var stack = [path]
         var first = true
         while let folder = stack.popLast() {
@@ -337,22 +430,22 @@ public struct SystemDataMeasurer: Sendable {
                 if refused != .needsFullDiskAccess { refused = access }
             case .entries(let entries):
                 for entry in entries {
-                    if !entry.isDirectory && entry.linkCount > 1 {
-                        guard seen.insert(HardLink(device: entry.device, inode: entry.inode)).inserted else { continue }
+                    // Cloud-only items take no space here, and opening them could make macOS download them.
+                    if entry.isDataless { continue }
+                    if entry.isDirectory {
+                        // Another volume mounted inside is not part of this folder, as in the scan.
+                        guard entry.device == root.device else { continue }
+                        total += entry.allocated
+                        stack.append(DiskScanner.join(folder, entry.name))
+                    } else {
+                        total += counter.bytes(for: entry)
                     }
-                    total += entry.allocated
-                    if entry.isDirectory { stack.append(DiskScanner.join(folder, entry.name)) }
                 }
             }
             first = false
         }
-        if let refused { return .atLeast(total, refused) }
+        if let refused { return total > 0 ? .atLeast(total, refused) : .denied(refused) }
         return .bytes(total)
-    }
-
-    private struct HardLink: Hashable {
-        let device: UInt64
-        let inode: UInt64
     }
 }
 
@@ -508,16 +601,29 @@ extension SystemDataBreakdown {
     /// folder inside `path`. `/private/…` is also looked up without `/private` (paths are standardized), and every
     /// path also under `/System/Volumes/Data`, for a scan of the startup disk's data volume.
     public static func scanLookup(_ tree: ScanTree) -> (String) -> Int64 {
+        { path in scanSize(tree, at: path) ?? 0 }
+    }
+
+    /// How much a scan found at `path`, or nil when the scan does not cover it.
+    public static func scanSize(_ tree: ScanTree, at path: String) -> Int64? {
         let root = tree.rootPath
-        return { path in
-            var candidates = [path]
-            if path.hasPrefix("/private/") { candidates.append(String(path.dropFirst("/private".count))) }
-            candidates += candidates.map { "/System/Volumes/Data" + $0 }
-            for candidate in candidates {
-                if let index = tree.index(ofPath: candidate) { return tree.size(index) }
-                if isInside(root, candidate) && root != candidate { return tree.size(ScanTree.root) }
-            }
-            return 0
+        var candidates = [path]
+        if path.hasPrefix("/private/") { candidates.append(String(path.dropFirst("/private".count))) }
+        candidates += candidates.map { "/System/Volumes/Data" + $0 }
+        for candidate in candidates {
+            if let index = tree.index(ofPath: candidate) { return tree.size(index) }
+            if isInside(root, candidate) && root != candidate { return tree.size(ScanTree.root) }
         }
+        return nil
+    }
+
+    /// What the scan found in the folders that would make macOS ask for permission, so they need not be read.
+    public static func scannedPromptingPaths(_ tree: ScanTree?, home: String) -> [String: Int64] {
+        guard let tree else { return [:] }
+        var out: [String: Int64] = [:]
+        for path in SystemDataLocations(home: home).promptingPaths() {
+            if let size = scanSize(tree, at: path) { out[path] = size }
+        }
+        return out
     }
 }

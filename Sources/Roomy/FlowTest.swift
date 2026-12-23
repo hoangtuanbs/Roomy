@@ -946,7 +946,14 @@ final class FlowTest {
         let disk = model.diskOverview
         model.refreshDiskOverview()
         try await waitUntil("the disk overview", limit: 10) { disk.space != nil }
-        disk.openSystemData(tree: model.tree, fullDiskAccess: model.hasFullDiskAccess)
+        guard disk.isStartupDisk else {
+            // The sandbox is on another disk (a runner's work disk): the breakdown is only offered for the startup disk.
+            disk.openSystemData()
+            try expect(!disk.showSystemData, "the breakdown opened for \(disk.volumePath ?? "nil"), not the startup disk")
+            say("flow: note system-data: the sandbox is on \(disk.volumePath ?? "?"), so only the startup-disk check ran")
+            return
+        }
+        disk.openSystemData()
         try await expectSheet("What's in System Data")
         let data = disk.systemData
         try await waitUntil("System Data to be measured", limit: 60) { data.phase == .ready }

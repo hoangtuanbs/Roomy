@@ -11,6 +11,12 @@ final class SystemDataBreakdownTests: XCTestCase {
         var refused: [String: FolderAccess] = [:]
         /// Hard links: path → inode, for files with more than one link.
         var links: [String: UInt64] = [:]
+        /// Clones: path → (family id, private bytes).
+        var clones: [String: (id: UInt64, privateBytes: Int64)] = [:]
+        /// Folders on another volume (a different device number); everything else is on device 1.
+        var otherVolume: Set<String> = []
+        /// Paths whose lstat is refused, standing for prompting folders: reading them would make macOS ask.
+        private(set) var touched: [String] = []
         /// Seconds each listing takes, to stand for a slow or stuck disk.
         var listDelay: TimeInterval = 0
         private(set) var listings = 0
@@ -35,14 +41,19 @@ final class SystemDataBreakdownTests: XCTestCase {
         }
 
         func item(atPath path: String) -> SystemDataEntry? {
+            lock.withLock { touched.append(path) }
             let name = (path as NSString).lastPathComponent
             if let size = files[path] { return entry(name, path: path, size: size) }
-            if folders.contains(path) { return SystemDataEntry(name: name, isDirectory: true, allocated: 0) }
+            if folders.contains(path) { return folderEntry(name, path: path) }
             return nil
         }
 
+        private func folderEntry(_ name: String, path: String) -> SystemDataEntry {
+            SystemDataEntry(name: name, isDirectory: true, allocated: 0, device: otherVolume.contains(path) ? 2 : 1)
+        }
+
         func list(_ path: String) -> SystemDataListing {
-            lock.withLock { listings += 1 }
+            lock.withLock { listings += 1; touched.append(path) }
             if listDelay > 0 { Thread.sleep(forTimeInterval: listDelay) }
             if let access = refused[path] { return .denied(access) }
             guard folders.contains(path) else { return .missing }
@@ -52,7 +63,7 @@ final class SystemDataBreakdownTests: XCTestCase {
                 out.append(entry((file as NSString).lastPathComponent, path: file, size: size))
             }
             for folder in folders where folder.hasPrefix(prefix) && !folder.dropFirst(prefix.count).contains("/") {
-                out.append(SystemDataEntry(name: (folder as NSString).lastPathComponent, isDirectory: true, allocated: 0))
+                out.append(folderEntry((folder as NSString).lastPathComponent, path: folder))
             }
             return .entries(out)
         }
@@ -61,7 +72,11 @@ final class SystemDataBreakdownTests: XCTestCase {
             if let inode = links[path] {
                 return SystemDataEntry(name: name, isDirectory: false, allocated: size, device: 1, inode: inode, linkCount: 2)
             }
-            return SystemDataEntry(name: name, isDirectory: false, allocated: size)
+            if let clone = clones[path] {
+                return SystemDataEntry(name: name, isDirectory: false, allocated: size, device: 1,
+                                       cloneID: clone.id, clonePrivateBytes: clone.privateBytes)
+            }
+            return SystemDataEntry(name: name, isDirectory: false, allocated: size, device: 1)
         }
     }
 
@@ -81,21 +96,26 @@ final class SystemDataBreakdownTests: XCTestCase {
 
     let home = "/Users/test"
 
-    private func measurer(_ tree: FakeTree, timeLimit: TimeInterval = 20, clock: SteppingClock? = nil) -> SystemDataMeasurer {
+    private func measurer(_ tree: FakeTree, timeLimit: TimeInterval = 20, clock: SteppingClock? = nil,
+                          fullDiskAccess: Bool = false, scanned: [String: Int64] = [:],
+                          counter: SystemDataSpaceCounter = SystemDataSpaceCounter()) -> SystemDataMeasurer {
         if let clock {
-            return SystemDataMeasurer(reader: tree, home: home, timeLimit: timeLimit, now: { clock.now() })
+            return SystemDataMeasurer(reader: tree, home: home, timeLimit: timeLimit, fullDiskAccess: fullDiskAccess,
+                                      scannedPromptingPaths: scanned, counter: counter, now: { clock.now() })
         }
-        return SystemDataMeasurer(reader: tree, home: home, timeLimit: timeLimit)
+        return SystemDataMeasurer(reader: tree, home: home, timeLimit: timeLimit, fullDiskAccess: fullDiskAccess,
+                                  scannedPromptingPaths: scanned, counter: counter)
     }
 
     // MARK: Sizing
 
     func testSwapAndSleepImageAreAddedUp() {
-        let tree = FakeTree(files: ["/private/var/vm/sleepimage": 2_000, "/private/var/vm/swapfile0": 1_000,
-                                    "/private/var/vm/swapfile1": 1_000])
+        let tree = FakeTree(files: ["/private/var/vm/sleepimage": 2_000, "/System/Volumes/VM/swapfile0": 1_000,
+                                    "/System/Volumes/VM/swapfile1": 1_000,
+                                    "/private/var/vm/swapfile9": 500])
         let m = measurer(tree).measureNow(.swap)
-        XCTAssertEqual(m.size, .bytes(4_000))
-        XCTAssertEqual(m.paths.map(\.path), ["/private/var/vm"])
+        XCTAssertEqual(m.size, .bytes(4_000), "swap from its own volume, only the sleep image from /private/var/vm")
+        XCTAssertEqual(m.paths.map(\.path), ["/System/Volumes/VM", "/private/var/vm/sleepimage"])
     }
 
     func testNestedFoldersAreWalkedAndHardLinksCountedOnce() {
@@ -166,10 +186,35 @@ final class SystemDataBreakdownTests: XCTestCase {
     }
 
     func testErrnoDecidesTheReason() {
-        XCTAssertEqual(SystemDataLocations.access(forErrno: EPERM, fullDiskAccess: false), .needsFullDiskAccess)
-        XCTAssertEqual(SystemDataLocations.access(forErrno: EPERM, fullDiskAccess: true), .notReadable,
+        let mail = "\(home)/Library/Mail"
+        XCTAssertEqual(SystemDataLocations.access(forErrno: EPERM, path: mail, home: home, fullDiskAccess: false),
+                       .needsFullDiskAccess)
+        XCTAssertEqual(SystemDataLocations.access(forErrno: EPERM, path: mail, home: home, fullDiskAccess: true), .notReadable,
                        "with Full Disk Access already on, asking for it again would not help")
-        XCTAssertEqual(SystemDataLocations.access(forErrno: EACCES, fullDiskAccess: false), .notReadable)
+        XCTAssertEqual(SystemDataLocations.access(forErrno: EACCES, path: mail, home: home, fullDiskAccess: false), .notReadable)
+    }
+
+    func testEPERMOnSystemFoldersIsNotReadableNotFullDiskAccess() {
+        // System protection refuses with EPERM too, and Full Disk Access does not lift it.
+        for path in ["/System/Library/AssetsV2/com_apple_MobileAsset_UAF_FM_CodeLM", "/private/var/db/x", "/Library/Logs/x",
+                     "/Users/someoneelse/Library"] {
+            XCTAssertEqual(SystemDataLocations.access(forErrno: EPERM, path: path, home: home, fullDiskAccess: false),
+                           .notReadable, path)
+        }
+    }
+
+    func testRealReaderSaysNotReadableForARefusedSystemFolder() throws {
+        // A folder outside home with no permissions: EACCES for a normal user, and not a Full Disk Access matter.
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("systemdata-\(UUID().uuidString)").path
+        defer {
+            chmod(root + "/locked", 0o755)
+            try? FileManager.default.removeItem(atPath: root)
+        }
+        try FileManager.default.createDirectory(atPath: root + "/locked", withIntermediateDirectories: true)
+        chmod(root + "/locked", 0)
+        try XCTSkipIf(getuid() == 0, "root reads everything")
+        let reader = DiskSystemDataReader(fullDiskAccess: false, home: "/Users/nobody-here")
+        XCTAssertEqual(reader.list(root + "/locked"), .denied(.notReadable))
     }
 
     func testCombinedSizes() {
@@ -202,7 +247,7 @@ final class SystemDataBreakdownTests: XCTestCase {
     }
 
     func testStuckDiskIsLeftBehindByTheHardLimit() async {
-        let tree = FakeTree(files: ["/private/var/vm/swapfile0": 1_000])
+        let tree = FakeTree(files: ["/System/Volumes/VM/swapfile0": 1_000])
         tree.listDelay = 3
         let start = Date()
         let m = await measurer(tree, timeLimit: 0.2).measure(.swap)
@@ -323,6 +368,100 @@ final class SystemDataBreakdownTests: XCTestCase {
         XCTAssertEqual(read.action, .spaceHunters)
     }
 
+    // MARK: Clones, hard links and volumes
+
+    func testClonesAreCountedOnceLikeTheScan() {
+        let caches = "\(home)/Library/Caches"
+        let tree = FakeTree(files: ["\(caches)/a.bin": 1_000, "\(caches)/b.bin": 1_000, "\(caches)/c.bin": 1_000])
+        // Two clones of one family: the first counts in full, the other only its own 100 bytes.
+        tree.clones["\(caches)/a.bin"] = (id: 7, privateBytes: 50)
+        tree.clones["\(caches)/b.bin"] = (id: 7, privateBytes: 100)
+        let size = measurer(tree).measureNow(.userCaches).size.knownBytes
+        XCTAssertTrue(size == 2_100 || size == 2_050, "got \(size)")
+    }
+
+    func testHardLinksAndClonesAreCountedOnceAcrossPieces() {
+        let tree = FakeTree(files: ["\(home)/Library/Caches/x": 400, "\(home)/Library/Developer/y": 400,
+                                    "\(home)/Library/Caches/c1": 900, "\(home)/Library/Logs/c2": 900])
+        tree.links["\(home)/Library/Caches/x"] = 5
+        tree.links["\(home)/Library/Developer/y"] = 5
+        tree.clones["\(home)/Library/Caches/c1"] = (id: 3, privateBytes: 0)
+        tree.clones["\(home)/Library/Logs/c2"] = (id: 3, privateBytes: 20)
+        let counter = SystemDataSpaceCounter()
+        let caches = measurer(tree, counter: counter).measureNow(.userCaches)
+        let developer = measurer(tree, counter: counter).measureNow(.developer)
+        let logs = measurer(tree, counter: counter).measureNow(.logs)
+        XCTAssertEqual(caches.size, .bytes(1_300))
+        XCTAssertEqual(developer.size, .bytes(0), "the hard link was counted by the caches already")
+        XCTAssertEqual(logs.size, .bytes(20), "the clone adds only its own space")
+    }
+
+    func testWalkStaysOnItsVolume() {
+        let caches = "\(home)/Library/Caches"
+        let tree = FakeTree(files: ["\(caches)/here": 100, "\(caches)/mounted/there": 9_000])
+        tree.otherVolume.insert("\(caches)/mounted")
+        XCTAssertEqual(measurer(tree).measureNow(.userCaches).size, .bytes(100))
+    }
+
+    // MARK: Folders macOS asks about
+
+    func testPromptingFoldersAreNotReadWithoutFullDiskAccess() {
+        let utm = "\(home)/Library/Containers/com.utmapp.UTM/Data/Documents"
+        let parallels = "\(home)/Documents/Parallels"
+        let tree = FakeTree(files: ["\(utm)/Linux.utm/disk.img": 5_000, "\(parallels)/Win.pvm/disk": 7_000,
+                                    "\(home)/Parallels/Mac.pvm/disk": 3_000])
+        let m = measurer(tree).measureNow(.virtualMachines)
+        XCTAssertEqual(m.size, .bytes(3_000))
+        XCTAssertFalse(m.paths.contains { $0.path == utm || $0.path == parallels })
+        XCTAssertFalse(tree.touched.contains { $0.hasPrefix(utm) || $0.hasPrefix(parallels) },
+                       "a folder macOS would ask about was touched: \(tree.touched.filter { $0.contains("Containers") || $0.contains("Documents") })")
+    }
+
+    func testPromptingFolderSizeComesFromTheScan() {
+        let parallels = "\(home)/Documents/Parallels"
+        let tree = FakeTree(files: ["\(parallels)/Win.pvm/disk": 7_000])
+        let m = measurer(tree, scanned: [parallels: 6_500]).measureNow(.virtualMachines)
+        XCTAssertEqual(m.paths.first { $0.path == parallels }?.size, .bytes(6_500))
+        XCTAssertFalse(tree.touched.contains { $0.hasPrefix(parallels) })
+    }
+
+    func testPromptingFoldersAreReadWithFullDiskAccess() {
+        let parallels = "\(home)/Documents/Parallels"
+        let tree = FakeTree(files: ["\(parallels)/Win.pvm/disk": 7_000])
+        XCTAssertEqual(measurer(tree, fullDiskAccess: true).measureNow(.virtualMachines).size, .bytes(7_000))
+    }
+
+    func testPromptingPathsAreTheOnesInDocumentsAndOtherContainers() {
+        let locations = SystemDataLocations(home: home)
+        let prompting = Set(locations.promptingPaths())
+        XCTAssertTrue(prompting.contains("\(home)/Documents/Parallels"))
+        XCTAssertTrue(prompting.contains("\(home)/Library/Containers/com.apple.mail/Data/Library/Mail Downloads"))
+        XCTAssertTrue(prompting.contains("\(home)/Library/Containers/com.docker.docker/Data/vms"))
+        XCTAssertFalse(prompting.contains("\(home)/Library/Caches"))
+        XCTAssertFalse(prompting.contains("\(home)/Parallels"))
+        XCTAssertFalse(locations.promptsForAccess("\(home)/DocumentsOld/x"))
+    }
+
+    func testMissingParentIsMissingNotDenied() {
+        // Nothing at ~/Library/Application Support/MobileSync: 0 bytes, no badge.
+        let m = measurer(FakeTree()).measureNow(.deviceBackups)
+        XCTAssertEqual(m.size, .bytes(0))
+    }
+
+    func testNothingReadBesideARefusalIsNotAtLeastZero() {
+        XCTAssertEqual(SystemDataSize.combined([.bytes(0), .bytes(0), .denied(.needsFullDiskAccess)]), .denied(.needsFullDiskAccess))
+        let tree = FakeTree(refused: ["\(home)/Library/Caches/locked": .needsFullDiskAccess])
+        XCTAssertEqual(measurer(tree).measureNow(.userCaches).size, .denied(.needsFullDiskAccess),
+                       "an empty folder with a refused one inside says why, not \"at least zero\"")
+    }
+
+    func testMobileAssetIsOnlyMeasuredWhereItExists() {
+        let locations = SystemDataLocations(home: home)
+        XCTAssertEqual(locations.paths(for: .onDeviceAssets, reader: FakeTree()), ["/System/Library/AssetsV2"])
+        let old = FakeTree(files: ["/private/var/MobileAsset/x": 1])
+        XCTAssertEqual(locations.paths(for: .onDeviceAssets, reader: old), ["/System/Library/AssetsV2", "/private/var/MobileAsset"])
+    }
+
     // MARK: Looking up what the scan found
 
     func testScanLookupFindsFoldersInAScan() {
@@ -360,7 +499,7 @@ final class SystemDataBreakdownTests: XCTestCase {
         defer { try? FileManager.default.removeItem(atPath: root) }
         try FileManager.default.createDirectory(atPath: root + "/Library/Caches/app", withIntermediateDirectories: true)
         try Data(repeating: 1, count: 100_000).write(to: URL(fileURLWithPath: root + "/Library/Caches/app/blob"))
-        let reader = DiskSystemDataReader(fullDiskAccess: false)
+        let reader = DiskSystemDataReader(fullDiskAccess: false, home: root)
         XCTAssertEqual(reader.list(root + "/nothing-here"), .missing)
         let m = SystemDataMeasurer(reader: reader, home: root).measureNow(.userCaches)
         XCTAssertTrue(m.size.isComplete)

@@ -124,7 +124,7 @@ struct DiskOverviewCard: View {
     }
 
     private func openSystemData() {
-        model.diskOverview.openSystemData(tree: model.tree, fullDiskAccess: model.hasFullDiskAccess)
+        model.diskOverview.openSystemData()
     }
 
     private var deleteTitle: String {
@@ -151,6 +151,7 @@ struct DiskOverviewCard: View {
                 FreedPill(bytes: freed)
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
+            if disk.isStartupDisk {
             Button(action: openSystemData) {
                 ViewThatFits(in: .horizontal) {
                     Label("What's in System Data?", systemImage: "square.stack.3d.up")
@@ -166,6 +167,7 @@ struct DiskOverviewCard: View {
             .buttonStyle(.plain)
             .help("See what the hidden space is made of")
             .accessibilityLabel(String(localized: "What's in System Data?"))
+            }
             if !disk.snapshots.isEmpty {
             Button {
                 expanded.toggle()
@@ -348,7 +350,9 @@ private struct PartExplanation: View {
                         bullet(String(localized: "macOS system files in hidden volumes: the swap file, sleep image, updates and the recovery system."))
                         bullet(String(localized: "Local snapshots, the part macOS cannot free on its own."))
                     }
-                    Button("What's in System Data?", action: showSystemData)
+                    if disk.isStartupDisk {
+                        Button("What's in System Data?", action: showSystemData)
+                    }
                     if !model.hasFullDiskAccess {
                         HStack(spacing: 6) {
                             Image(systemName: "lock.trianglebadge.exclamationmark").foregroundStyle(.orange)
@@ -369,7 +373,9 @@ private struct PartExplanation: View {
                 } else {
                     Text("Everything on this disk outside the scanned folder, plus files RoomyDisk cannot see. Scan the whole disk to see where it goes.")
                         .fixedSize(horizontal: false, vertical: true)
-                    Button("What's in System Data?", action: showSystemData)
+                    if disk.isStartupDisk {
+                        Button("What's in System Data?", action: showSystemData)
+                    }
                     if let volume = disk.volumePath {
                         Button("Scan \(disk.volumeName)") {
                             close()

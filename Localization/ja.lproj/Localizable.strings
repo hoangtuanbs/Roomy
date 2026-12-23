@@ -1798,7 +1798,6 @@
 "Open Space Hunters" = "Space Hunters を開く";
 "Open Developer Space" = "開発者向けスペースを開く";
 "Open Smart Clean" = "スマートクリーンを開く";
-"Sizes are what RoomyDisk could read without admin rights. A folder the scan already found is shown but not counted twice." = "サイズは RoomyDisk が管理者権限なしで読めた分です。スキャンですでに見つかったフォルダは表示されますが、二重には数えません。";
 "Measuring…" = "計測中…";
 "Read-only: nothing is removed from here." = "読み取り専用：ここからは何も削除されません。";
 "Measured " = "計測済み ";
@@ -1822,3 +1821,5 @@
 "The rest: the macOS system volume, the recovery system, APFS's own records and files RoomyDisk could not read." = "残り：macOS のシステムボリューム、復旧システム、APFS 自体の記録、RoomyDisk が読めなかったファイルです。";
 "Everything on the disk outside the scanned folder, plus files RoomyDisk could not read. Scan the whole disk to explain more." = "スキャンしたフォルダ以外のディスク上のすべてと、RoomyDisk が読めなかったファイルです。ディスク全体をスキャンするともっと詳しくわかります。";
 "Full Disk Access would let RoomyDisk read more of it." = "フルディスクアクセスがあれば、RoomyDisk はもっと読み取れます。";
+"Sizes are what RoomyDisk could read without admin rights. A folder the scan already found is shown but not counted again. macOS doesn't say which caches it counts as purgeable, so a little may be counted in both." = "サイズは RoomyDisk が管理者権限なしで読めた分です。スキャンですでに見つかったフォルダは表示されますが、もう一度は数えません。macOS はどのキャッシュをパージ可能としているかを示さないため、一部が両方に数えられることがあります。";
+"Part of this may already be in purgeable space." = "この一部はすでにパージ可能な領域に含まれている可能性があります。";

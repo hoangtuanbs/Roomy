@@ -111,6 +111,8 @@ struct SystemDataView: View {
     /// Runs a piece's action. The card closes the sheet first when the action opens another tool.
     let perform: (SystemDataAction, SystemDataPiece?) -> Void
     @State private var grown = false
+    /// Changed by Refresh: the sheet's task restarts, which cancels the measuring before it.
+    @State private var refreshes = 0
     @State private var hovered: String?
 
     private var data: SystemDataModel { model.diskOverview.systemData }
@@ -150,7 +152,7 @@ struct SystemDataView: View {
                                            turnOnAccess: { perform(.fullDiskAccess, nil) })
                                 .entrance(index: rows(breakdown).count + 1)
                         }
-                        Label("Sizes are what RoomyDisk could read without admin rights. A folder the scan already found is shown but not counted twice.",
+                        Label("Sizes are what RoomyDisk could read without admin rights. A folder the scan already found is shown but not counted again. macOS doesn't say which caches it counts as purgeable, so a little may be counted in both.",
                               systemImage: "info.circle")
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -171,7 +173,7 @@ struct SystemDataView: View {
                         .accessibilityLabel(Text("Measuring…"))
                 }
                 Button {
-                    model.diskOverview.openSystemData(tree: model.tree, fullDiskAccess: model.hasFullDiskAccess)
+                    refreshes += 1
                 } label: {
                     Label("Refresh", systemImage: "arrow.clockwise")
                 }
@@ -188,7 +190,10 @@ struct SystemDataView: View {
                 withAnimation(Motion.spring.delay(0.15)) { grown = true }
             }
         }
-        .onDisappear { data.cancel() }
+        .task(id: refreshes) {
+            // Cancelled when the sheet closes or Refresh restarts it, so only its own measuring is stopped.
+            await model.diskOverview.measureSystemData(tree: model.tree, fullDiskAccess: model.hasFullDiskAccess)
+        }
     }
 
     private var subtitle: String {
@@ -337,7 +342,8 @@ private struct SystemDataRow: View {
                     Text(note)
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 10)
@@ -367,6 +373,11 @@ private struct SystemDataRow: View {
 
     /// Why the piece adds less than its size: the scan or an earlier piece already counts it.
     private var note: String? {
+        let notes = [overlapNote, purgeableNote].compactMap { $0 }
+        return notes.isEmpty ? nil : notes.joined(separator: " ")
+    }
+
+    private var overlapNote: String? {
         guard let piece, piece.size.knownBytes > 0 else { return nil }
         if piece.isAllFoundElsewhere {
             return piece.foundByScan > 0 ? String(localized: "Found by the scan, so not counted again here.")
@@ -376,6 +387,12 @@ private struct SystemDataRow: View {
             return String(format: String(localized: "%@ of it found by the scan, not counted twice."), piece.foundByScan.bytes)
         }
         return nil
+    }
+
+    /// macOS counts some caches as purgeable, and does not say which, so the two can overlap.
+    private var purgeableNote: String? {
+        guard row.kind == .userCaches, let piece, piece.countedBytes > 0 else { return nil }
+        return String(localized: "Part of this may already be in purgeable space.")
     }
 
     @ViewBuilder

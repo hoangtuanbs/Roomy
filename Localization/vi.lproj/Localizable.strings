@@ -1798,7 +1798,6 @@
 "Open Space Hunters" = "Mở Săn tìm dung lượng";
 "Open Developer Space" = "Mở Không gian nhà phát triển";
 "Open Smart Clean" = "Mở Dọn dẹp thông minh";
-"Sizes are what RoomyDisk could read without admin rights. A folder the scan already found is shown but not counted twice." = "Kích thước là những gì RoomyDisk đọc được mà không cần quyền quản trị. Thư mục bản quét đã tìm thấy vẫn được hiển thị nhưng không bị tính hai lần.";
 "Measuring…" = "Đang đo…";
 "Read-only: nothing is removed from here." = "Chỉ đọc: không có gì bị xóa ở đây.";
 "Measured " = "Đã đo ";
@@ -1822,3 +1821,5 @@
 "The rest: the macOS system volume, the recovery system, APFS's own records and files RoomyDisk could not read." = "Phần còn lại: ổ hệ thống macOS, hệ thống khôi phục, dữ liệu riêng của APFS và các tệp RoomyDisk không đọc được.";
 "Everything on the disk outside the scanned folder, plus files RoomyDisk could not read. Scan the whole disk to explain more." = "Mọi thứ trên ổ đĩa bên ngoài thư mục đã quét, cùng các tệp RoomyDisk không đọc được. Quét toàn bộ ổ đĩa để giải thích thêm.";
 "Full Disk Access would let RoomyDisk read more of it." = "Toàn quyền truy cập ổ đĩa sẽ giúp RoomyDisk đọc được nhiều hơn.";
+"Sizes are what RoomyDisk could read without admin rights. A folder the scan already found is shown but not counted again. macOS doesn't say which caches it counts as purgeable, so a little may be counted in both." = "Kích thước là những gì RoomyDisk đọc được mà không cần quyền quản trị. Thư mục bản quét đã tìm thấy vẫn được hiển thị nhưng không bị tính lại. macOS không cho biết bộ nhớ đệm nào được tính là có thể giải phóng, nên một phần nhỏ có thể bị tính ở cả hai.";
+"Part of this may already be in purgeable space." = "Một phần trong số này có thể đã nằm trong dung lượng có thể giải phóng.";

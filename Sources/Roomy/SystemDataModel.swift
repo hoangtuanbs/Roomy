@@ -4,6 +4,9 @@ import RoomyCore
 
 /// "What's in System Data": measures the pieces of the disk overview's hidden space off the main thread and puts
 /// them together as they come in. Read-only; each piece links to the tool that handles it.
+///
+/// Measuring runs inside the sheet's own task (`measure` is awaited from `.task`), so closing the sheet or pressing
+/// Refresh cancels exactly the measuring that belongs to it, and a late close can never stop a newer one.
 @MainActor
 @Observable
 final class SystemDataModel {
@@ -17,9 +20,6 @@ final class SystemDataModel {
     private(set) var isWholeDisk = true
     private(set) var hasFullDiskAccess = true
     private var measurements: [SystemDataKind: SystemDataMeasurement] = [:]
-    private var task: Task<Void, Never>?
-    /// Stops the walks of the last measuring, which run on threads of their own.
-    private var stop = StopFlag()
     private var generation = 0
     private var hidden: Int64 = 0
     private var purgeable: Int64 = 0
@@ -34,12 +34,11 @@ final class SystemDataModel {
         phase == .measuring && SystemDataKind.measured.contains(kind) && measurements[kind] == nil
     }
 
-    /// Measures every piece again for the disk as it is now. The scan's results, when there are any, say which
-    /// folders were already found, so they are not counted twice.
-    func load(space: DiskSpace, isWholeDisk: Bool, snapshotCount: Int?, tree: ScanTree?, fullDiskAccess: Bool, home: String) {
-        task?.cancel()
-        stop.set()
-        stop = StopFlag()
+    /// Measures every piece again for the disk as it is now, and returns when all are in or the calling task is
+    /// cancelled. The scan's results, when there are any, say which folders were already found, so they are not
+    /// counted twice, and give the size of folders that are not read because macOS would ask for permission.
+    func measure(space: DiskSpace, isWholeDisk: Bool, snapshotCount: Int?, tree: ScanTree?, fullDiskAccess: Bool,
+                 home: String) async {
         generation += 1
         let current = generation
         self.isWholeDisk = isWholeDisk
@@ -51,16 +50,20 @@ final class SystemDataModel {
         measurements = [:]
         phase = .measuring
         rebuild()
-        let flag = stop
-        let measurer = SystemDataMeasurer(reader: DiskSystemDataReader(fullDiskAccess: fullDiskAccess), home: home,
-                                          timeLimit: timeLimit, isCancelled: { flag.isSet })
-        task = Task {
+        let stop = StopFlag()
+        let measurer = SystemDataMeasurer(
+            reader: DiskSystemDataReader(fullDiskAccess: fullDiskAccess, home: home), home: home,
+            timeLimit: timeLimit, fullDiskAccess: fullDiskAccess,
+            scannedPromptingPaths: SystemDataBreakdown.scannedPromptingPaths(tree, home: home),
+            isCancelled: { stop.isSet }
+        )
+        await withTaskCancellationHandler {
             await withTaskGroup(of: SystemDataMeasurement.self) { group in
                 for kind in SystemDataKind.measured {
                     group.addTask { await measurer.measure(kind) }
                 }
                 for await measurement in group {
-                    guard current == generation else {
+                    guard current == generation, !Task.isCancelled else {
                         group.cancelAll()
                         return
                     }
@@ -68,16 +71,12 @@ final class SystemDataModel {
                     rebuild()
                 }
             }
-            guard current == generation else { return }
-            phase = .ready
+        } onCancel: {
+            // The walks run on threads of their own; this reaches them.
+            stop.set()
         }
-    }
-
-    func cancel() {
-        task?.cancel()
-        stop.set()
-        generation += 1
-        if phase == .measuring { phase = measurements.isEmpty ? .idle : .ready }
+        guard current == generation else { return }
+        phase = measurements.isEmpty ? .idle : .ready
     }
 
     private func rebuild() {

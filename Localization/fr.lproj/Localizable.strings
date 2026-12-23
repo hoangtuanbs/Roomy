@@ -1798,7 +1798,6 @@
 "Open Space Hunters" = "Ouvrir Space Hunters";
 "Open Developer Space" = "Ouvrir Espace développeur";
 "Open Smart Clean" = "Ouvrir le Nettoyage intelligent";
-"Sizes are what RoomyDisk could read without admin rights. A folder the scan already found is shown but not counted twice." = "Les tailles correspondent à ce que RoomyDisk a pu lire sans droits d'administrateur. Un dossier déjà trouvé par l'analyse est affiché mais pas compté deux fois.";
 "Measuring…" = "Mesure…";
 "Read-only: nothing is removed from here." = "Lecture seule : rien n'est supprimé ici.";
 "Measured " = "Mesuré : ";
@@ -1822,3 +1821,5 @@
 "The rest: the macOS system volume, the recovery system, APFS's own records and files RoomyDisk could not read." = "Le reste : le volume système de macOS, le système de récupération, les données propres d'APFS et les fichiers que RoomyDisk n'a pas pu lire.";
 "Everything on the disk outside the scanned folder, plus files RoomyDisk could not read. Scan the whole disk to explain more." = "Tout ce qui se trouve sur le disque en dehors du dossier analysé, plus les fichiers que RoomyDisk n'a pas pu lire. Analysez le disque entier pour en expliquer davantage.";
 "Full Disk Access would let RoomyDisk read more of it." = "L'accès complet au disque permettrait à RoomyDisk d'en lire davantage.";
+"Sizes are what RoomyDisk could read without admin rights. A folder the scan already found is shown but not counted again. macOS doesn't say which caches it counts as purgeable, so a little may be counted in both." = "Les tailles correspondent à ce que RoomyDisk a pu lire sans droits d'administrateur. Un dossier déjà trouvé par l'analyse est affiché mais pas compté de nouveau. macOS n'indique pas quels caches il compte comme purgeables, une petite partie peut donc être comptée deux fois.";
+"Part of this may already be in purgeable space." = "Une partie peut déjà figurer dans l'espace purgeable.";
