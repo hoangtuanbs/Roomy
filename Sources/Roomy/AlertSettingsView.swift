@@ -3,10 +3,10 @@ import RoomyCore
 import SwiftUI
 
 /// The Settings window, in tabs: the menu bar icon, the background junk check with the alerts, the watched folders,
-/// and updates. Each tab has its own height, so the window fits it, and its form scrolls when a translation runs long.
+/// updates, and the opt-in crash reports. Each tab has its own height, so the window fits it, and its form scrolls when a translation runs long.
 struct AlertSettingsView: View {
     enum Tab: String {
-        case general, checks, watch, usage, updates
+        case general, checks, watch, usage, updates, privacy
     }
 
     /// The chosen tab, kept between openings. The screenshot tour sets it to show each tab.
@@ -35,6 +35,10 @@ struct AlertSettingsView: View {
                 .frame(width: 480, height: 160)
                 .tabItem { Label("Updates", systemImage: "arrow.triangle.2.circlepath") }
                 .tag(Tab.updates)
+            CrashReportSettings()
+                .frame(width: 480, height: 280)
+                .tabItem { Label("Privacy", systemImage: "lock.shield") }
+                .tag(Tab.privacy)
         }
     }
 }

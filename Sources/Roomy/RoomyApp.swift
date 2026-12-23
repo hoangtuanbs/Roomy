@@ -86,6 +86,11 @@ struct RoomyApp: App {
         }
         .windowResizability(.contentSize)
 
+        Window("Crash Reports", id: CrashReportsModel.windowID) {
+            CrashReportsView()
+        }
+        .defaultSize(width: 860, height: 560)
+
         MenuBarExtra(isInserted: AppEnvironment.isBackgroundCheck ? .constant(false) : $showInMenuBar) {
             MenuBarView()
                 .environment(model)
@@ -115,6 +120,7 @@ struct HelpCommands: Commands {
             Divider()
             Button("Email Us…") { About.emailSupport() }
             Button("Donate…") { openWindow(id: "donate") }
+            Button("Crash Reports…") { openWindow(id: CrashReportsModel.windowID) }
             Divider()
             Button("RoomyDisk on GitHub") { NSWorkspace.shared.open(About.projectURL) }
         }
@@ -128,6 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         MainActor.assumeIsolated { _ = AppUpdater.shared }
         UNUserNotificationCenter.current().delegate = self
         MainActor.assumeIsolated { UninstallService.register() }
+        MainActor.assumeIsolated { CrashReportsModel.shared.start() }
     }
 
     // Keep running with the menu bar icon after the last window closes.
@@ -140,6 +147,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// and one on the failing disk notice opens Disk Health. This works with the menu bar icon hidden too.
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
+        // A new crash report opens its own window rather than a sheet of the main one.
+        if response.notification.request.identifier == CrashReportsModel.noticeIdentifier {
+            Task { @MainActor in
+                NSApp.activate(ignoringOtherApps: true)
+                MainWindow.openAction?(id: CrashReportsModel.windowID)
+            }
+            completionHandler()
+            return
+        }
         let route = Self.route(forNotification: response.notification.request.identifier)
         Task { @MainActor in MainWindow.show(route) }
         completionHandler()

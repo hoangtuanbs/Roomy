@@ -91,6 +91,12 @@ enum AppEnvironment {
         if isScreenTour { return AutoCleanLog(fileURL: URL(fileURLWithPath: NSTemporaryDirectory() + "RoomyTour/auto-clean-log.json")) }
         return .standard
     }()
+    /// The crash reports the person chose to keep. The flow test and the screen tour keep them away from the real ones.
+    static let crashReportStore: CrashReportStore = {
+        if let flowSandbox { return CrashReportStore(directory: URL(fileURLWithPath: flowSandbox + "/state/Crash Reports")) }
+        if isScreenTour { return CrashReportStore(directory: URL(fileURLWithPath: NSTemporaryDirectory() + "RoomyTour/Crash Reports")) }
+        return .standard
+    }()
     /// The screen tour runs with the same fake tools as the flow test, so it never runs Docker, Xcode or Homebrew.
     static let isScreenTour = CommandLine.arguments.contains("--tour")
 

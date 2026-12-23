@@ -113,6 +113,7 @@ final class FlowTest {
         await run("settings") { try await self.settingsScenario() }
         await run("welcome") { try await self.welcomeScenario() }
         await run("whats-new") { try await self.whatsNewScenario() }
+        await run("crash-reports") { try await self.crashReportsScenario() }
         await run("media-and-messages") { try await self.mediaAndMessagesScenario() }
         await run("localization") { try await self.localizationScenario() }
         finish()
@@ -485,6 +486,50 @@ final class FlowTest {
     }
 
     // MARK: Scenarios
+
+    /// Crash reports: off by default, so a payload from macOS keeps nothing; turned on, its crash is kept once with
+    /// the user name hidden, one notice is posted, the window and the Settings tab open, and deleting empties the
+    /// folder. MetricKit is never asked in the flow test: the payload is handed to the model directly.
+    private func crashReportsScenario() async throws {
+        let reports = CrashReportsModel.shared
+        let payload = Data("""
+            {"crashDiagnostics": [{"diagnosticMetaData": {"appVersion": "0.2.0", "appBuildVersion": "130", "exceptionType": 1,
+              "signal": 11, "osVersion": "macOS 15.2 (24C101)", "virtualMemoryRegionInfo": "\(home)/Library/x"},
+              "callStackTree": {"callStacks": [{"threadAttributed": true,
+                "callStackRootFrames": [{"binaryName": "RoomyDisk", "offsetIntoBinaryTextSegment": 4096}]}]}}]}
+            """.utf8)
+        try expect(!CrashReportsModel.isEnabled, "crash reports are on before the person turned them on")
+        try expect(reports.receive(payloads: [payload]).isEmpty && reports.store.load().isEmpty, "a report was kept while they are off")
+
+        reports.setEnabled(true)
+        defer { reports.setEnabled(false) }
+        let noticesBefore = Notices.recorded.count
+        let added = reports.receive(payloads: [payload])
+        try expect(added.count == 1, "\(added.count) reports were kept, not 1")
+        try expect(added.first?.summary == "Crash: EXC_BAD_ACCESS (SIGSEGV)", "the summary is \(added.first?.summary ?? "nil")")
+        try expect(!(added.first?.text.contains(home) ?? true), "the report shows the home folder path")
+        try expect(reports.receive(payloads: [payload]).isEmpty, "the same report was kept twice")
+        try await waitUntil("the crash notice", limit: 5) { Notices.recorded.count > noticesBefore }
+        try expect(Notices.recorded.last == CrashReportsModel.noticeIdentifier, "the notice is \(Notices.recorded.last ?? "none")")
+
+        MainWindow.openAction?(id: CrashReportsModel.windowID)
+        var window: NSWindow?
+        try await waitUntil("the Crash Reports window", limit: 10) {
+            window = NSApp.windows.first { $0.isVisible && $0.title == String(localized: "Crash Reports") }
+            return window != nil
+        }
+        window?.close()
+
+        AppEnvironment.defaults.set(AlertSettingsView.Tab.privacy.rawValue, forKey: AlertSettingsView.tabKey)
+        let settings = try await openSettings()
+        try? await Task.sleep(for: .milliseconds(800))
+        try expect(settings.isVisible, "the Settings window closed on the Privacy tab")
+        settings.close()
+        AppEnvironment.defaults.set(AlertSettingsView.Tab.general.rawValue, forKey: AlertSettingsView.tabKey)
+
+        reports.deleteAll()
+        try expect(reports.reports.isEmpty && reports.store.load().isEmpty, "Delete All left reports behind")
+    }
 
     /// What's new: after an update (lastSeenVersion is an older version) the sheet opens once with the notes of the
     /// version it is updated to, closing it records that version as seen, and the next launch shows nothing. The
