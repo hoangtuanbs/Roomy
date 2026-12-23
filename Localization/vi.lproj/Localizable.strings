@@ -1760,10 +1760,10 @@
 "This frees about %@. One copy of every folder is kept, and you can use Put Back in Finder to restore anything." = "Thao tác này giải phóng khoảng %@. Mỗi thư mục giữ lại một bản, và bạn có thể dùng Đưa về chỗ cũ trong Finder để khôi phục.";
 "Same as %@, which is kept" = "Giống %@, bản được giữ lại";
 "It shares most of its space with its copy, so moving it frees little." = "Thư mục này dùng chung phần lớn dung lượng với bản sao của nó, nên chuyển đi giải phóng rất ít.";
-"%lld ticked %@ left out, because the copy kept of their group would go to the Trash too." = "Bỏ qua %lld %@ đã chọn, vì bản được giữ lại của nhóm cũng sẽ bị chuyển vào Thùng rác.";
+"%lld ticked %@ left out, because moving them would take away a copy that is kept." = "Bỏ qua %lld %@ đã chọn, vì chuyển chúng đi sẽ làm mất một bản được giữ lại.";
 "folder is" = "thư mục";
 "folders are" = "thư mục";
-"Each folder is checked again just before it moves. A folder that changed since the search is left alone." = "Mỗi thư mục được kiểm tra lại ngay trước khi chuyển. Thư mục đã thay đổi kể từ lúc tìm sẽ được giữ nguyên.";
+"Just before it moves, each folder and the copy kept are checked again: if a file was added, removed, written or resized since the search, the folder is left alone." = "Ngay trước khi chuyển, mỗi thư mục và bản được giữ lại đều được kiểm tra lại: nếu có tệp nào được thêm, xóa, ghi hoặc đổi kích thước kể từ lúc tìm, thư mục đó được giữ nguyên.";
 "Moved %lld %@ to the Trash and kept one copy of each. Empty the Trash to get the space back for good, or use Put Back in Finder to restore anything." = "Đã chuyển %lld %@ vào Thùng rác và giữ lại một bản của mỗi thư mục. Làm rỗng Thùng rác để lấy lại dung lượng vĩnh viễn, hoặc dùng Đưa về chỗ cũ trong Finder để khôi phục.";
 "Folders whose contents match another folder." = "Thư mục có nội dung giống một thư mục khác.";
 "Matching folders in %@." = "Thư mục trùng khớp trong %@.";

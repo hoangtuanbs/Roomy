@@ -1760,10 +1760,10 @@
 "This frees about %@. One copy of every folder is kept, and you can use Put Back in Finder to restore anything." = "Cela libère environ %@. Une copie de chaque dossier est conservée, et vous pouvez utiliser Remettre dans le Finder pour tout restaurer.";
 "Same as %@, which is kept" = "Identique à %@, qui est conservé";
 "It shares most of its space with its copy, so moving it frees little." = "Il partage l’essentiel de son espace avec sa copie : le déplacer libère peu.";
-"%lld ticked %@ left out, because the copy kept of their group would go to the Trash too." = "%lld %@ cochés sont laissés de côté, car la copie conservée de leur groupe irait aussi dans la corbeille.";
+"%lld ticked %@ left out, because moving them would take away a copy that is kept." = "%lld %@ cochés sont laissés de côté, car les déplacer retirerait une copie conservée.";
 "folder is" = "dossier";
 "folders are" = "dossiers";
-"Each folder is checked again just before it moves. A folder that changed since the search is left alone." = "Chaque dossier est vérifié à nouveau juste avant d’être déplacé. Un dossier modifié depuis la recherche n’est pas touché.";
+"Just before it moves, each folder and the copy kept are checked again: if a file was added, removed, written or resized since the search, the folder is left alone." = "Juste avant le déplacement, chaque dossier et la copie conservée sont vérifiés à nouveau : si un fichier a été ajouté, supprimé, modifié ou redimensionné depuis la recherche, le dossier n’est pas touché.";
 "Moved %lld %@ to the Trash and kept one copy of each. Empty the Trash to get the space back for good, or use Put Back in Finder to restore anything." = "%lld %@ déplacés dans la corbeille, avec une copie de chacun conservée. Videz la corbeille pour récupérer l’espace définitivement, ou utilisez Remettre dans le Finder pour restaurer.";
 "Folders whose contents match another folder." = "Dossiers dont le contenu est identique à celui d’un autre dossier.";
 "Matching folders in %@." = "Dossiers identiques dans %@.";

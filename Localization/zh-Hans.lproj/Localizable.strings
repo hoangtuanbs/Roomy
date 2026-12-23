@@ -1760,10 +1760,10 @@
 "This frees about %@. One copy of every folder is kept, and you can use Put Back in Finder to restore anything." = "这将释放约 %@。每个文件夹保留一份副本，你可以使用“放回原处”恢复任何内容。";
 "Same as %@, which is kept" = "与 %@ 相同，该文件夹将被保留";
 "It shares most of its space with its copy, so moving it frees little." = "它的大部分空间与其副本共享，因此移走它释放的空间很少。";
-"%lld ticked %@ left out, because the copy kept of their group would go to the Trash too." = "已略过 %lld 个勾选的%@，因为否则其分组中保留的副本也会被移到废纸篓。";
+"%lld ticked %@ left out, because moving them would take away a copy that is kept." = "已略过 %lld 个勾选的%@，因为移走它们会带走一份要保留的副本。";
 "folder is" = "文件夹";
 "folders are" = "文件夹";
-"Each folder is checked again just before it moves. A folder that changed since the search is left alone." = "每个文件夹在移动前都会再次检查。自查找以来发生变化的文件夹将保持不动。";
+"Just before it moves, each folder and the copy kept are checked again: if a file was added, removed, written or resized since the search, the folder is left alone." = "移动前会再次检查每个文件夹和保留的副本：如果自查找以来有文件被添加、删除、写入或改变大小，该文件夹将保持不动。";
 "Moved %lld %@ to the Trash and kept one copy of each. Empty the Trash to get the space back for good, or use Put Back in Finder to restore anything." = "已将 %lld 个%@移到废纸篓，并为每个保留了一份副本。清空废纸篓可永久收回空间，或使用“放回原处”恢复任何内容。";
 "Folders whose contents match another folder." = "内容与另一个文件夹相同的文件夹。";
 "Matching folders in %@." = "%@ 中相同的文件夹。";

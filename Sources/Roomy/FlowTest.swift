@@ -1093,6 +1093,9 @@ final class FlowTest {
 
         let duplicates = model.duplicates
         let folders = duplicates.folders
+        // Runs before the folder is deleted (defers run last first), even when a check fails: no search is left
+        // running, and the files side does not start one on the deleted folder.
+        defer { duplicates.stopAndShowFiles() }
         model.openDuplicates()
         try await expectSheet("Duplicates")
         try await waitUntil("the file search", limit: 60) { !duplicates.isBusy }
@@ -1103,8 +1106,8 @@ final class FlowTest {
         try expect(folders.groups.count == 1 && Set(folders.groups[0].folders.map(\.path)) == [original, copy],
                    "groups: \(folders.groups.map { $0.folders.map(\.path) })")
         let pairs = folders.removablePairs
-        try expect(pairs.map(\.copy.path) == [copy] && pairs.map(\.original) == [original],
-                   "ticked: \(pairs.map(\.copy.path)), kept: \(pairs.map(\.original))")
+        let ticked = pairs.map { $0.copy.path }, kept = pairs.map { $0.original.path }
+        try expect(ticked == [copy] && kept == [original], "ticked: \(ticked), kept: \(kept)")
         // The clean starts from the review, which closes as it starts.
         folders.showReview = true
         try? await Task.sleep(for: .milliseconds(500))
@@ -1117,7 +1120,6 @@ final class FlowTest {
         try expect(exists(original + "/day2/beach.raw"), "the kept folder is gone")
         try expect(folders.groups.isEmpty, "the cleaned group is still listed")
         try expect(!folders.showReview, "the review is still open")
-        duplicates.mode = .files
     }
 
     /// The Uninstaller lists the fake app, finds its leftovers and moves them with the app.

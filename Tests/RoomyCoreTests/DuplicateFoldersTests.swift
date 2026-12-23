@@ -139,10 +139,65 @@ final class DuplicateFoldersTests: XCTestCase {
         try file("A/.DS_Store", content(seed: 40, count: 6_148))
         try file("A/assets/.DS_Store", content(seed: 41, count: 6_148))
         try file("A backup/.DS_Store", content(seed: 42, count: 8_196))
-        try file("A backup/._main.bin", content(seed: 43, count: 4_096))
+        try file("A/Icon\r", Data())
         let groups = try await find()
         XCTAssertEqual(groups.map(names), [["A", "A backup"]])
         XCTAssertEqual(groups.first?.fileCount, 3)
+    }
+
+    func testAppleDoubleFilesAreComparedLikeOtherFiles() async throws {
+        try project("A")
+        try project("A backup")
+        try file("A/._main.bin", content(seed: 43, count: 4_096))
+        try file("A backup/._main.bin", content(seed: 43, count: 4_096))
+        try project("B", seed: 50)
+        try project("B backup", seed: 50)
+        try file("B/._main.bin", content(seed: 44, count: 4_096))
+        try file("B backup/._main.bin", content(seed: 45, count: 4_096))
+        try project("C", seed: 60)
+        try project("C backup", seed: 60)
+        try file("C backup/._main.bin", content(seed: 46, count: 4_096))
+        let groups = try await find()
+        let found = Set(groups.map(names))
+        XCTAssertTrue(found.contains(["A", "A backup"]), "\(found)")
+        XCTAssertEqual(groups.first { names($0) == ["A", "A backup"] }?.fileCount, 4)
+        XCTAssertFalse(found.contains(["B", "B backup"]), "different resource forks are different contents")
+        XCTAssertFalse(found.contains(["C", "C backup"]), "an extra ._ file is an extra file")
+    }
+
+    func testFoldersHoldingATrashOrASystemStoreAreRefused() async throws {
+        for store in [".Trashes", ".Trash", ".DocumentRevisions-V100", ".Spotlight-V100", ".TemporaryItems"] {
+            try project("Disk \(store)/Photos")
+            try project("Disk \(store)/Photos copy")
+            try file("Disk \(store)/Photos copy/\(store)/item.bin", content(seed: 70, count: 10))
+            try file("Disk \(store)/Photos/\(store)/item.bin", content(seed: 70, count: 10))
+        }
+        let groups = try await find()
+        let found = groups.map(names).flatMap { $0 }
+        XCTAssertFalse(found.contains { $0.hasSuffix("/Photos") || $0.hasSuffix("/Photos copy") }, "\(found)")
+    }
+
+    func testFoldersWhoseLinksLeadIntoAnotherCopyAreNotOffered() async throws {
+        // B links to a file in A by its absolute path, and so does A: trashing A would break B.
+        for folder in ["A", "A copy"] {
+            try project(folder)
+            try fm.createSymbolicLink(atPath: home + "/" + folder + "/shortcut", withDestinationPath: home + "/A/main.bin")
+        }
+        // Relative links that stay inside their own folder are fine.
+        for folder in ["R", "R copy"] {
+            try project(folder, seed: 80)
+            try fm.createSymbolicLink(atPath: home + "/" + folder + "/shortcut", withDestinationPath: "assets/logo.bin")
+        }
+        // A relative link that climbs into the other copy is not.
+        for folder in ["U", "U copy"] {
+            try project(folder, seed: 90)
+            try fm.createSymbolicLink(atPath: home + "/" + folder + "/shortcut", withDestinationPath: "../U/main.bin")
+        }
+        let groups = try await find()
+        let found = Set(groups.map(names))
+        XCTAssertTrue(found.contains(["R", "R copy"]), "\(found)")
+        XCTAssertFalse(found.contains(["A", "A copy"]), "\(found)")
+        XCTAssertFalse(found.contains(["U", "U copy"]), "\(found)")
     }
 
     func testEmptyAndSmallFoldersAreNotReported() async throws {
@@ -277,8 +332,8 @@ final class DuplicateFoldersTests: XCTestCase {
         let selection = DuplicateFolderSelection(groups: groups)
         let pairs = selection.removablePairs(in: groups)
         XCTAssertEqual(pairs.map(\.copy.name), ["Trip copy"])
-        XCTAssertEqual(pairs.map(\.original), [home + "/Trip"])
-        XCTAssertTrue(pairs.allSatisfy { DuplicateFolderFinder.stillMatches($0.copy.path, $0.original) })
+        XCTAssertEqual(pairs.map(\.original.path), [home + "/Trip"])
+        XCTAssertTrue(pairs.allSatisfy { DuplicateFolderFinder.stillMatches($0.copy, $0.original) })
 
         let trash = TestTrasher(folder: home + "/../" + UUID().uuidString)
         defer { try? fm.removeItem(atPath: trash.folder) }
@@ -293,16 +348,70 @@ final class DuplicateFoldersTests: XCTestCase {
         XCTAssertNil(groups[0].removing([home + "/Trip copy"]), "one copy left is no group")
     }
 
-    func testAFolderThatChangedSinceTheSearchNoLongerMatches() async throws {
+    /// Finds Trip and Trip copy, and returns the copy and the original as the search saw them.
+    private func tripPair() async throws -> (copy: DuplicateFolder, original: DuplicateFolder) {
         try project("Trip")
         try project("Trip copy")
-        XCTAssertTrue(DuplicateFolderFinder.stillMatches(home + "/Trip copy", home + "/Trip"))
+        let groups = try await find()
+        let group = try XCTUnwrap(groups.first)
+        return (try XCTUnwrap(group.folders.first { $0.name == "Trip copy" }),
+                try XCTUnwrap(group.folders.first { $0.name == "Trip" }))
+    }
+
+    func testAFolderThatChangedSinceTheSearchNoLongerMatches() async throws {
+        let (copy, original) = try await tripPair()
+        XCTAssertTrue(DuplicateFolderFinder.stillMatches(copy, original))
+        XCTAssertFalse(DuplicateFolderFinder.stillMatches(original, original), "a folder is no copy of itself")
         try file("Trip copy/new.txt", content(seed: 100, count: 10))
-        XCTAssertFalse(DuplicateFolderFinder.stillMatches(home + "/Trip copy", home + "/Trip"))
-        XCTAssertFalse(DuplicateFolderFinder.stillMatches(home + "/Trip", home + "/Trip"), "a folder is no copy of itself")
-        XCTAssertFalse(DuplicateFolderFinder.stillMatches(home + "/Trip/assets", home + "/Trip"))
+        XCTAssertFalse(DuplicateFolderFinder.stillMatches(copy, original), "a file was added")
+    }
+
+    func testAnEditThatKeepsTheLengthIsCaught() async throws {
+        let (copy, original) = try await tripPair()
+        // Same length, other bytes, in the kept copy: the copy may now be the only one with the old contents.
+        var data = try Data(contentsOf: URL(fileURLWithPath: home + "/Trip/main.bin"))
+        data[150_000] ^= 0xFF
+        try data.write(to: URL(fileURLWithPath: home + "/Trip/main.bin"))
+        XCTAssertFalse(DuplicateFolderFinder.stillMatches(copy, original), "a same-length edit of the kept copy went unseen")
+    }
+
+    func testAnEditThatPutsTheOldDateBackIsCaught() async throws {
+        let (copy, original) = try await tripPair()
+        let path = home + "/Trip copy/notes.txt"
+        let date = try XCTUnwrap(fm.attributesOfItem(atPath: path)[.modificationDate] as? Date)
+        try content(seed: 101, count: 2_000).write(to: URL(fileURLWithPath: path))
+        try fm.setAttributes([.modificationDate: date], ofItemAtPath: path)
+        XCTAssertFalse(DuplicateFolderFinder.stillMatches(copy, original), "the change time shows the write")
+    }
+
+    func testAMissingOriginalOrSnapshotNeverMatches() async throws {
+        let (copy, original) = try await tripPair()
+        let bare = DuplicateFolder(path: copy.path, fileCount: copy.fileCount, length: copy.length, bytes: copy.bytes,
+                                   modified: copy.modified)
+        XCTAssertFalse(DuplicateFolderFinder.stillMatches(bare, original), "a folder the search did not read")
         try fm.removeItem(atPath: home + "/Trip")
-        XCTAssertFalse(DuplicateFolderFinder.stillMatches(home + "/Trip copy", home + "/Trip"), "the original is gone")
+        XCTAssertFalse(DuplicateFolderFinder.stillMatches(copy, original), "the original is gone")
+    }
+
+    func testAKeptFolderNeverLosesASubfolderToAnotherGroup() {
+        let date = Date(timeIntervalSince1970: 0)
+        func folder(_ path: String) -> DuplicateFolder {
+            DuplicateFolder(path: path, fileCount: 1, length: 10, bytes: 10, modified: date)
+        }
+        // G1 = {A, B} keeps A and ticks B. G2 = {A/x, B/x, C} keeps C and ticks A/x.
+        let g1 = DuplicateFolderGroup(id: "g1", fileCount: 2, length: 20, folders: [folder("/u/A"), folder("/u/B")])
+        let g2 = DuplicateFolderGroup(id: "g2", fileCount: 1, length: 10,
+                                      folders: [folder("/u/A/x"), folder("/u/B/x"), folder("/u/C")])
+        var selection = DuplicateFolderSelection()
+        selection.keep(g1.folders.first { $0.path == "/u/A" }!, in: g1)
+        selection.setAll(g1, selected: true)
+        selection.keep(g2.folders.first { $0.path == "/u/C" }!, in: g2)
+        selection.setAll(g2, selected: false)
+        selection.toggle(g2.folders.first { $0.path == "/u/A/x" }!, in: g2)
+        XCTAssertEqual(Set(selection.selectedFolders(in: [g1, g2]).map(\.path)), ["/u/B", "/u/A/x"])
+        let removable = selection.removableFolders(in: [g1, g2], fileExists: { _ in true }).map(\.path)
+        XCTAssertEqual(removable, ["/u/B"], "A is kept, so its subfolder x stays")
+        XCTAssertEqual(selection.removablePairs(in: [g1, g2], fileExists: { _ in true }).map(\.original.path), ["/u/A"])
     }
 
     func testAKeptFolderInsideARemovedFolderBlocksItsGroup() {
@@ -324,17 +433,50 @@ final class DuplicateFoldersTests: XCTestCase {
     }
 
     func testCopyNames() {
-        XCTAssertTrue(DuplicateFolderGroup.isNamedLikeCopy("/u/Photos copy", of: "Photos"))
-        XCTAssertTrue(DuplicateFolderGroup.isNamedLikeCopy("/u/Photos copy 2", of: "Photos"))
-        XCTAssertTrue(DuplicateFolderGroup.isNamedLikeCopy("/u/Photos (1)", of: "Photos"))
-        XCTAssertTrue(DuplicateFolderGroup.isNamedLikeCopy("/u/Photos 2", of: "Photos"))
-        XCTAssertTrue(DuplicateFolderGroup.isNamedLikeCopy("/u/Photos-old", of: "Photos"))
-        XCTAssertTrue(DuplicateFolderGroup.isNamedLikeCopy("/u/Photos backup", of: "Photos"))
-        XCTAssertTrue(DuplicateFolderGroup.isNamedLikeCopy("/u/Old Mac/Photos", of: "Photos"))
-        XCTAssertTrue(DuplicateFolderGroup.isNamedLikeCopy("/Volumes/Backups/Photos", of: "Photos"))
-        XCTAssertFalse(DuplicateFolderGroup.isNamedLikeCopy("/u/Two/Resources", of: "Resources"))
-        XCTAssertFalse(DuplicateFolderGroup.isNamedLikeCopy("/u/Holiday", of: "Photos"))
-        XCTAssertFalse(DuplicateFolderGroup.isNamedLikeCopy("/u/Photoshop", of: "Photos"))
+        let photos = "/u/Photos"
+        XCTAssertTrue(DuplicateFolderGroup.isNamedLikeCopy("/u/Photos copy", of: photos))
+        XCTAssertTrue(DuplicateFolderGroup.isNamedLikeCopy("/u/Photos copy 2", of: photos))
+        XCTAssertTrue(DuplicateFolderGroup.isNamedLikeCopy("/u/Photos (1)", of: photos))
+        XCTAssertTrue(DuplicateFolderGroup.isNamedLikeCopy("/u/Photos 2", of: photos))
+        XCTAssertTrue(DuplicateFolderGroup.isNamedLikeCopy("/u/Photos-old", of: photos))
+        XCTAssertTrue(DuplicateFolderGroup.isNamedLikeCopy("/u/Photos backup", of: photos))
+        XCTAssertTrue(DuplicateFolderGroup.isNamedLikeCopy("/u/Old Mac/Photos", of: photos))
+        XCTAssertTrue(DuplicateFolderGroup.isNamedLikeCopy("/Volumes/Backups/Photos", of: photos))
+        XCTAssertFalse(DuplicateFolderGroup.isNamedLikeCopy("/u/Two/Resources", of: "/u/One/Resources"))
+        XCTAssertFalse(DuplicateFolderGroup.isNamedLikeCopy("/u/Holiday", of: photos))
+        XCTAssertFalse(DuplicateFolderGroup.isNamedLikeCopy("/u/Photoshop", of: photos))
+        // Only what lies below the shared part of the paths counts.
+        XCTAssertFalse(DuplicateFolderGroup.isNamedLikeCopy("/u/Archive/ProjB/Resources", of: "/u/Archive/ProjA/Resources"))
+        XCTAssertFalse(DuplicateFolderGroup.isNamedLikeCopy("/old/u/Two/Resources", of: "/old/u/One/Resources"))
+        XCTAssertTrue(DuplicateFolderGroup.isNamedLikeCopy("/u/Archive/Old/Resources", of: "/u/Archive/ProjA/Resources"))
+    }
+
+    func testFoldersInsideAnArchiveThatOnlyShareANameNeedAReview() async throws {
+        try project("Archive/ProjA/Resources")
+        try file("Archive/ProjA/main.swift", content(seed: 120, count: 10))
+        try project("Archive/ProjB/Resources")
+        try file("Archive/ProjB/main.swift", content(seed: 121, count: 10))
+        let groups = try await find()
+        let group = try XCTUnwrap(groups.first)
+        XCTAssertEqual(names(group), ["Archive/ProjA/Resources", "Archive/ProjB/Resources"])
+        XCTAssertFalse(group.looksLikeCopies, "being inside Archive does not make either one a copy")
+        XCTAssertTrue(DuplicateFolderSelection(groups: groups).selectedFolders(in: groups).isEmpty)
+    }
+
+    func testTheCopyNamesAreJudgedAgainstTheFolderKept() {
+        let date = Date(timeIntervalSince1970: 0)
+        func folder(_ path: String) -> DuplicateFolder {
+            DuplicateFolder(path: path, fileCount: 1, length: 10, bytes: 10, modified: date)
+        }
+        // Trip/x is kept because its parent is kept, although the keep rule alone prefers the shorter Desk/x.
+        let outer = DuplicateFolderGroup(id: "outer", fileCount: 2, length: 20, folders: [folder("/u/Trip"), folder("/u/Trip copy")])
+        let inner = DuplicateFolderGroup(id: "inner", fileCount: 1, length: 10,
+                                         folders: [folder("/u/Trip/x"), folder("/u/Trip copy/x"), folder("/u/D/x")])
+        XCTAssertEqual(inner.suggestedKeep.path, "/u/D/x")
+        let selection = DuplicateFolderSelection(groups: [outer, inner])
+        XCTAssertEqual(selection.keptPath(in: inner), "/u/Trip/x")
+        XCTAssertFalse(inner.looksLikeCopies(keeping: "/u/Trip/x"), "D/x is not named like a copy of Trip/x")
+        XCTAssertFalse(selection.isTicked(inner.folders.first { $0.path == "/u/D/x" }!, in: inner))
     }
 
     // MARK: Progress and cancelling

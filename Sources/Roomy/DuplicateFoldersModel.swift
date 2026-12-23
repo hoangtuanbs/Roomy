@@ -45,8 +45,19 @@ final class DuplicateFoldersModel {
     var selectedBytes: Int64 { selection.selectedBytes(in: groups) }
     var wastedBytes: Int64 { groups.reduce(0) { $0 + $1.wastedBytes } }
     var cleanFraction: Double { cleanTotal == 0 ? 0 : Double(cleanedCount) / Double(cleanTotal) }
-    /// What a clean would move now, with the copy each one matches.
-    var removablePairs: [(copy: DuplicateFolder, original: String)] { selection.removablePairs(in: groups) }
+    /// What a clean would move now, with the copy each one matches. Whether each kept copy still exists is asked
+    /// once per search, not on every redraw; the clean itself asks again.
+    var removablePairs: [(copy: DuplicateFolder, original: DuplicateFolder)] {
+        selection.removablePairs(in: groups, fileExists: cachedExists)
+    }
+    @ObservationIgnored private var existsCache: [String: Bool] = [:]
+
+    private func cachedExists(_ path: String) -> Bool {
+        if let known = existsCache[path] { return known }
+        let found = FileNameBytes.exists(path)
+        existsCache[path] = found
+        return found
+    }
 
     /// Searches the scan when there is one, otherwise scans `folder` first, unless the last search looked there.
     func searchIfNeeded(tree: ScanTree?, folder: String?) {
@@ -61,6 +72,7 @@ final class DuplicateFoldersModel {
         generation += 1
         groups = []
         selection = DuplicateFolderSelection()
+        existsCache = [:]
         expanded = []
         report = nil
         errorMessage = nil
@@ -132,7 +144,8 @@ final class DuplicateFoldersModel {
     /// holds the same files as the copy that is kept. Folders that changed are left alone and reported.
     func clean() {
         guard phase == .ready else { return }
-        let pairs = removablePairs.map { (path: $0.copy.path, bytes: $0.copy.bytes, original: $0.original) }
+        existsCache = [:]
+        let pairs = selection.removablePairs(in: groups)
         guard !pairs.isEmpty else { return }
         showReview = false
         cleanTotal = pairs.count
@@ -145,13 +158,13 @@ final class DuplicateFoldersModel {
             var skipped: [CleanupResult] = []
             var paths: [String] = []
             var sizes: [String: Int64] = [:]
-            for pair in pairs {
-                if DuplicateFolderFinder.stillMatches(pair.path, pair.original) {
-                    paths.append(pair.path)
-                    sizes[pair.path] = pair.bytes
+            for (copy, original) in pairs {
+                if DuplicateFolderFinder.stillMatches(copy, original) {
+                    paths.append(copy.path)
+                    sizes[copy.path] = copy.bytes
                 } else {
                     let reason = String(localized: "This folder or the copy that is kept changed since the search, so it was left alone.")
-                    skipped.append(CleanupResult(path: pair.path, bytes: pair.bytes, trashedTo: nil, error: reason))
+                    skipped.append(CleanupResult(path: copy.path, bytes: copy.bytes, trashedTo: nil, error: reason))
                 }
             }
             for result in skipped {
@@ -184,6 +197,7 @@ final class DuplicateFoldersModel {
 
     private func finishClean(_ report: CleanupReport) async {
         self.report = report
+        existsCache = [:]
         cleanedCount = cleanTotal
         cleanedBytes = report.freedBytes
         let removed = report.succeeded.map(\.path)

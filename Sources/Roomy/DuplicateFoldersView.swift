@@ -374,7 +374,7 @@ private struct DuplicateFolderCard: View {
                             .font(.headline)
                             .lineLimit(1)
                             .truncationMode(.middle)
-                        if !group.looksLikeCopies {
+                        if !group.looksLikeCopies(keeping: kept) {
                             Badge(text: "Review first", color: .orange)
                                 .help("These folders are not named like copies of each other. They may only happen to hold the same files, so nothing is ticked until you choose.")
                         }
@@ -460,7 +460,9 @@ private struct DuplicateFolderCard: View {
     private func accessibilityTitle(_ name: String) -> String {
         var label = String(format: String(localized: "%@, %lld copies, %lld files, %@ each"), name, group.folders.count,
                            group.fileCount, group.length.bytes)
-        if !group.looksLikeCopies { label += ". " + String(localized: "Review first") }
+        if !group.looksLikeCopies(keeping: model.duplicates.folders.selection.keptPath(in: group)) {
+            label += ". " + String(localized: "Review first")
+        }
         if group.sharedBytes > 0 { label += ". " + String(localized: "Shares space") }
         return label
     }
@@ -628,7 +630,7 @@ private struct DuplicateFoldersReview: View {
                             .lineLimit(1)
                             .truncationMode(.middle)
                         Label(String(format: String(localized: "Same as %@, which is kept"),
-                                     (pair.original as NSString).abbreviatingWithTildeInPath),
+                                     (pair.original.path as NSString).abbreviatingWithTildeInPath),
                               systemImage: "checkmark.circle.fill")
                             .font(.caption)
                             .foregroundStyle(.green)
@@ -650,12 +652,12 @@ private struct DuplicateFoldersReview: View {
             .listStyle(.bordered)
 
             if leftOut > 0 {
-                Text("\(leftOut) ticked \(Plural.word(leftOut, "folder is", "folders are")) left out, because the copy kept of their group would go to the Trash too.")
+                Text("\(leftOut) ticked \(Plural.word(leftOut, "folder is", "folders are")) left out, because moving them would take away a copy that is kept.")
                     .font(.caption)
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text("Each folder is checked again just before it moves. A folder that changed since the search is left alone.")
+            Text("Just before it moves, each folder and the copy kept are checked again: if a file was added, removed, written or resized since the search, the folder is left alone.")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)

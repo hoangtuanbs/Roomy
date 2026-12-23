@@ -16,9 +16,11 @@ public struct DuplicateFolder: Sendable, Hashable, Identifiable {
     public let modified: Date
     /// Why this folder may not go to the Trash, when the safety rules advise against it. It can still be the copy kept.
     public let protection: String?
+    /// What the folder held when it was compared, to check just before a clean that nothing changed since.
+    public let snapshot: FolderSnapshot?
 
     public init(path: String, fileCount: Int, length: Int64, bytes: Int64, sharedBytes: Int64 = 0,
-                modified: Date, protection: String? = nil) {
+                modified: Date, protection: String? = nil, snapshot: FolderSnapshot? = nil) {
         self.path = path
         self.fileCount = fileCount
         self.length = length
@@ -26,12 +28,60 @@ public struct DuplicateFolder: Sendable, Hashable, Identifiable {
         self.sharedBytes = sharedBytes
         self.modified = modified
         self.protection = protection
+        self.snapshot = snapshot
     }
 
     public var name: String { (path as NSString).lastPathComponent }
     public var canBeTrashed: Bool { protection == nil }
     /// True when most of the folder's space is shared with its copies, so moving it frees little.
     public var isMostlyShared: Bool { sharedBytes > 0 && sharedBytes >= bytes }
+}
+
+/// A file's identity, length and times, read with `lstat`. Any write changes the change time (`ctime`), which no
+/// app can set back, so an equal stamp means the file was not written since.
+public struct FileStamp: Sendable, Hashable {
+    let device: UInt64
+    let inode: UInt64
+    let length: Int64
+    let modified: Int64
+    let modifiedNanos: Int64
+    let changed: Int64
+    let changedNanos: Int64
+
+    static func read(_ path: String) -> FileStamp? {
+        var st = stat()
+        guard FileNameBytes.withPath(path, { lstat($0, &st) }) == 0 else { return nil }
+        #if canImport(Darwin)
+        let m = st.st_mtimespec, c = st.st_ctimespec
+        #else
+        let m = st.st_mtim, c = st.st_ctim
+        #endif
+        return FileStamp(device: UInt64(truncatingIfNeeded: st.st_dev), inode: UInt64(truncatingIfNeeded: st.st_ino),
+                         length: Int64(st.st_size), modified: Int64(m.tv_sec), modifiedNanos: Int64(m.tv_nsec),
+                         changed: Int64(c.tv_sec), changedNanos: Int64(c.tv_nsec))
+    }
+}
+
+/// What a folder held when it was compared: every item, and the stamp of every file before it was read.
+public final class FolderSnapshot: Sendable, Hashable {
+    let items: [DuplicateFolderFinder.Item]
+    /// By path relative to the folder.
+    let stamps: [String: FileStamp]
+
+    init(items: [DuplicateFolderFinder.Item], stamps: [String: FileStamp]) {
+        self.items = items
+        self.stamps = stamps
+    }
+
+    /// True when the folder at `path` holds exactly the same items now, and no file in it was written, replaced or
+    /// resized since the snapshot.
+    func isCurrent(at path: String) -> Bool {
+        guard let now = DuplicateFolderFinder.listing(path), now == items else { return false }
+        return stamps.allSatisfy { relative, stamp in FileStamp.read(path + "/" + relative) == stamp }
+    }
+
+    public static func == (a: FolderSnapshot, b: FolderSnapshot) -> Bool { a === b }
+    public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
 }
 
 /// Folders that hold the same files with the same contents. The copy the keep rule prefers comes first.
@@ -60,25 +110,36 @@ public struct DuplicateFolderGroup: Sendable, Identifiable, Equatable {
     /// Space the copies share with each other (clones and hard links), which removing them does not free.
     public var sharedBytes: Int64 { folders.dropFirst().reduce(0) { $0 + $1.sharedBytes } }
 
-    /// True when every copy but the suggested one is named like a copy of it ("Photos copy", "Photos 2", "Photos (1)",
-    /// "Photos backup"). When not, the folders may only happen to match (two projects with the same assets), so the
-    /// app asks the person to review the group before anything is ticked.
-    public var looksLikeCopies: Bool {
-        let keep = suggestedKeep.name
-        return folders.dropFirst().allSatisfy { Self.isNamedLikeCopy($0.path, of: keep) }
+    /// True when every copy but the suggested one is named like a copy of it. See `looksLikeCopies(keeping:)`.
+    public var looksLikeCopies: Bool { looksLikeCopies(keeping: suggestedKeep.path) }
+
+    /// True when every copy that can go, other than `keptPath`, is named like a copy of the kept folder ("Photos
+    /// copy", "Photos 2", "Photos (1)", "Photos backup", "Backup/Photos"). When not, the folders may only happen to
+    /// match (two projects with the same assets), so the app asks the person to review the group before anything is
+    /// ticked.
+    public func looksLikeCopies(keeping keptPath: String) -> Bool {
+        let others = folders.filter { $0.canBeTrashed && $0.path != keptPath }
+        return !others.isEmpty && others.allSatisfy { Self.isNamedLikeCopy($0.path, of: keptPath) }
     }
 
     /// True for "Photos copy", "Photos copy 2", "Photos (1)", "Photos 2", "Photos-old" or "Photos backup", and for a
-    /// folder with the same name inside a folder named like a backup ("Backup/Photos", "Old Mac/Photos"). Two
-    /// folders that only share a name ("Resources" in two projects) do not count: both may be needed.
-    public static func isNamedLikeCopy(_ path: String, of original: String) -> Bool {
+    /// folder with the same name inside a folder named like a backup ("Backup/Photos", "Old Mac/Photos"). Only the
+    /// folders below the part the two paths share count, so "Archive/ProjA/Resources" and "Archive/ProjB/Resources"
+    /// are not copies: they only share a name, and both may be needed.
+    public static func isNamedLikeCopy(_ path: String, of originalPath: String) -> Bool {
         let name = (path as NSString).lastPathComponent
         if KeepRule.looksLikeCopy(name) { return true }
-        let lower = name.lowercased(), base = original.lowercased()
+        let lower = name.lowercased(), base = (originalPath as NSString).lastPathComponent.lowercased()
         if lower == base {
-            let parents = (path as NSString).deletingLastPathComponent.lowercased()
-            return parents.range(of: #"(^|/|[ _-])(backups?|old|archives?|archived|copy|copies|bak)([ _-]|/|$)"#,
-                                 options: .regularExpression) != nil
+            let parents = Array((path as NSString).deletingLastPathComponent.split(separator: "/"))
+            let originalParents = Array((originalPath as NSString).deletingLastPathComponent.split(separator: "/"))
+            var shared = 0
+            while shared < min(parents.count, originalParents.count),
+                  parents[shared].lowercased() == originalParents[shared].lowercased() { shared += 1 }
+            return parents.dropFirst(shared).contains { component in
+                component.lowercased().range(of: #"(^|[ _-])(backups?|old|archives?|archived|copy|copies|bak)([ _-]|$)"#,
+                                             options: .regularExpression) != nil
+            }
         }
         guard lower.hasPrefix(base) else { return false }
         let rest = String(lower.dropFirst(base.count))
@@ -155,13 +216,15 @@ public struct DuplicateFolderFinder: Sendable {
     /// Called with every file whose contents are read. For tests.
     var onRead: (@Sendable (String) -> Void)?
 
-    /// Finder's own files, which differ between copies without meaning anything.
+    /// Finder's own view settings, which differ between copies without meaning anything. AppleDouble (`._`) files
+    /// hold real data (resource forks, extended attributes) and are compared like any other file.
     static func isFinderMetadata(_ name: String) -> Bool {
-        name == ".DS_Store" || name.hasPrefix("._") || name == "Icon\r" || name == ".localized"
+        name == ".DS_Store" || name == "Icon\r" || name == ".localized"
     }
 
-    /// Folders that are not part of a folder's contents: system stores and the Trash.
-    static let ignoredFolderNames: Set<String> = [
+    /// System stores and Trash folders. A folder that holds one (such as the top of a disk) is never compared: its
+    /// copy would not hold the same store, and moving it would take the store along.
+    static let refusedFolderNames: Set<String> = [
         ".Trash", ".Trashes", ".Spotlight-V100", ".fseventsd", ".DocumentRevisions-V100", ".MobileBackups",
         ".TemporaryItems",
     ]
@@ -267,7 +330,7 @@ public struct DuplicateFolderFinder: Sendable {
                 order.append(node)
                 for child in tree.children(node) where tree.kind(child).isContainer {
                     let name = tree.name(child)
-                    if tree.flags(child).contains(.removed) || DuplicateFolderFinder.ignoredFolderNames.contains(name) { continue }
+                    if tree.flags(child).contains(.removed) || DuplicateFolderFinder.refusedFolderNames.contains(name) { continue }
                     depth[Int(child)] = depth[Int(node)] + 1
                     hidden[Int(child)] = hidden[Int(node)] || tree.kind(child) == .package
                         || DuplicateFolderFinder.toolFolderNames.contains(name) || DuplicateFolderFinder.isProtectedLibrary(name)
@@ -288,7 +351,7 @@ public struct DuplicateFolderFinder: Sendable {
                     var hasher = Hasher()
                     switch tree.kind(child) {
                     case .directory, .package:
-                        if DuplicateFolderFinder.ignoredFolderNames.contains(name) { continue }
+                        if DuplicateFolderFinder.refusedFolderNames.contains(name) { ok = false; continue }
                         if !comparable[Int(child)] { ok = false; continue }
                         hasher.combine(0)
                         hasher.combine(name)
@@ -438,6 +501,7 @@ public struct DuplicateFolderFinder: Sendable {
         let protection: String?
         let items: [Item]
         let files: [FileState]
+        let snapshot: FolderSnapshot
         var tokens: [String] = []
     }
 
@@ -476,6 +540,8 @@ public struct DuplicateFolderFinder: Sendable {
             let first = group[0]
             let length = first.files.reduce(Int64(0)) { $0 + $1.length }
             let fileCount = first.items.filter { $0.kind != .folder }.count
+            // A link that leads into another copy would break when that copy goes, so such folders are not copies.
+            if Self.linksLeadIntoOtherCopies(group.map { ($0.path, $0.items) }) { continue }
             // Part of a group whose other folders differed may still be the same subfolder of matching folders.
             if let implied = impliedGroup(group.map(\.node), tree: tree, confirmed: state.confirmed) {
                 for member in group { state.confirmed[member.node] = implied }
@@ -504,6 +570,7 @@ public struct DuplicateFolderFinder: Sendable {
 
         var items: [Item] = []
         var files: [(Item, FileState)] = []
+        var stamps: [String: FileStamp] = [:]
         var stack: [(ScanTree.Index, String)] = [(node, "")]
         while let (folder, prefix) = stack.popLast() {
             for child in tree.children(folder) {
@@ -514,17 +581,20 @@ public struct DuplicateFolderFinder: Sendable {
                 let childPath = path + "/" + relative
                 switch tree.kind(child) {
                 case .directory, .package:
-                    if Self.ignoredFolderNames.contains(name) { continue }
+                    if Self.refusedFolderNames.contains(name) { return nil }
                     items.append(Item(relative: relative, kind: .folder, length: 0, target: ""))
                     stack.append((child, relative + "/"))
                 case .file:
                     if Self.isFinderMetadata(name) { continue }
-                    // Look again: the file may have changed or gone to the cloud since the scan.
-                    guard let now = DirectoryReader.entry(atPath: childPath), now.kind == .file,
+                    // Look again: the file may have changed or gone to the cloud since the scan. The stamp is taken
+                    // before the file is read, so a change while it is read shows at the check before a clean.
+                    guard let stamp = FileStamp.read(childPath), let now = DirectoryReader.entry(atPath: childPath),
+                          now.kind == .file, now.inode == stamp.inode, now.length == stamp.length,
                           !CloudPlaceholder.isDataless(flags: now.fileFlags, allocated: now.allocated, length: now.length,
                                                        isDirectory: false, inCloudFolder: false) else { return nil }
                     let item = Item(relative: relative, kind: .file, length: now.length, target: "")
                     items.append(item)
+                    stamps[relative] = stamp
                     files.append((item, FileState(path: childPath, length: now.length, allocated: now.allocated,
                                                   identity: FileIdentity(device: now.device, inode: now.inode),
                                                   linkCount: now.linkCount, node: child)))
@@ -540,7 +610,8 @@ public struct DuplicateFolderFinder: Sendable {
         items.sort { $0.relative < $1.relative }
         files.sort { $0.0.relative < $1.0.relative }
         return Member(node: node, path: path, identity: FileIdentity(device: entry.device, inode: entry.inode),
-                      protection: verdict.message, items: items, files: files.map(\.1))
+                      protection: verdict.message, items: items, files: files.map(\.1),
+                      snapshot: FolderSnapshot(items: items, stamps: stamps))
     }
 
     /// Splits a group of folders with the same items by the contents of their files. Files that are the same file on
@@ -637,19 +708,47 @@ public struct DuplicateFolderFinder: Sendable {
             }
         }
         return DuplicateFolder(path: member.path, fileCount: fileCount, length: length, bytes: bytes, sharedBytes: shared,
-                               modified: tree.modifiedDate(member.node), protection: member.protection)
+                               modified: tree.modifiedDate(member.node), protection: member.protection,
+                               snapshot: member.snapshot)
+    }
+
+    /// True when a symbolic link in one folder of the group, absolute or relative, leads into another folder of
+    /// the group (or to it).
+    static func linksLeadIntoOtherCopies(_ folders: [(path: String, items: [Item])]) -> Bool {
+        let roots = folders.map { folder -> [String] in
+            [folder.path, SafetyPolicy.realPath(folder.path)].compactMap { $0 }
+        }
+        for (index, folder) in folders.enumerated() {
+            for item in folder.items where item.kind == .link {
+                let base = ((folder.path + "/" + item.relative) as NSString).deletingLastPathComponent
+                let joined = item.target.hasPrefix("/") ? item.target : base + "/" + item.target
+                let targets = [(joined as NSString).standardizingPath, SafetyPolicy.realPath(joined)].compactMap { $0 }
+                for (other, paths) in roots.enumerated() where other != index {
+                    if targets.contains(where: { target in paths.contains { target == $0 || target.hasPrefix($0 + "/") } }) {
+                        return true
+                    }
+                }
+            }
+        }
+        return false
     }
 
     // MARK: Checking before a clean
 
-    /// True when `copy` still holds the same items with the same lengths as `original`, read from disk now. Checked
-    /// just before a copy goes to the Trash, so a folder that changed since the search is left alone.
-    public static func stillMatches(_ copy: String, _ original: String) -> Bool {
-        guard copy != original, !copy.hasPrefix(original + "/"), !original.hasPrefix(copy + "/"),
-              let copyEntry = DirectoryReader.entry(atPath: copy), let originalEntry = DirectoryReader.entry(atPath: original),
+    /// True when `copy` and `original` are still what the search compared, read from disk now: the same items, and
+    /// no file in either was written, replaced or resized since (each file's identity, length, modification and
+    /// change times are the same). Checked just before a copy goes to the Trash, so a folder that changed since the
+    /// search is left alone. Folders without a snapshot from the search never match.
+    public static func stillMatches(_ copy: DuplicateFolder, _ original: DuplicateFolder) -> Bool {
+        let a = copy.path, b = original.path
+        guard a != b, !a.hasPrefix(b + "/"), !b.hasPrefix(a + "/"),
+              let copyEntry = DirectoryReader.entry(atPath: a), let originalEntry = DirectoryReader.entry(atPath: b),
               copyEntry.device != originalEntry.device || copyEntry.inode != originalEntry.inode,
-              let a = listing(copy), let b = listing(original) else { return false }
-        return !a.isEmpty && a == b
+              let copySnapshot = copy.snapshot, let originalSnapshot = original.snapshot,
+              !copySnapshot.items.isEmpty, copySnapshot.items == originalSnapshot.items,
+              copySnapshot.isCurrent(at: a), originalSnapshot.isCurrent(at: b) else { return false }
+        // A link added inside since could lead into the kept copy.
+        return !linksLeadIntoOtherCopies([(a, copySnapshot.items), (b, originalSnapshot.items)])
     }
 
     /// Every item inside `folder`, read from disk. Nil when something cannot be read or is only in the cloud.
@@ -667,7 +766,7 @@ public struct DuplicateFolderFinder: Sendable {
                                                isDirectory: entry.kind == .directory, inCloudFolder: inCloud) { return nil }
                 switch entry.kind {
                 case .directory, .package:
-                    if ignoredFolderNames.contains(entry.name) { continue }
+                    if refusedFolderNames.contains(entry.name) { return nil }
                     out.append(Item(relative: relative, kind: .folder, length: 0, target: ""))
                     stack.append(relative + "/")
                 case .file:
@@ -710,7 +809,7 @@ private final class FolderProgressThrottle: @unchecked Sendable {
 ///
 /// Groups can nest (a folder that matches another may hold a subfolder that also matches a third folder). A clean
 /// therefore leaves out every group whose kept copy is inside a folder going to the Trash, so no content is ever
-/// left without a copy.
+/// left without a copy, and every folder inside a kept copy, so a kept folder never loses a subfolder.
 public struct DuplicateFolderSelection: Sendable, Equatable {
     public private(set) var kept: [String: String] = [:]
     public private(set) var ticked: Set<String> = []
@@ -732,7 +831,8 @@ public struct DuplicateFolderSelection: Sendable, Equatable {
             ?? group.folders.first { f in !ticked.contains { Self.isSameOrInside(f.path, $0) } }
             ?? group.suggestedKeep
         kept[group.id] = keep.path
-        guard group.looksLikeCopies, !ticked.contains(where: { Self.isSameOrInside(keep.path, $0) }) else { return }
+        guard group.looksLikeCopies(keeping: keep.path),
+              !ticked.contains(where: { Self.isSameOrInside(keep.path, $0) }) else { return }
         for folder in group.folders where folder.path != keep.path && folder.canBeTrashed
             && !ticked.contains(where: { Self.isSameOrInside(folder.path, $0) })
             && !keptSoFar.contains(where: { Self.isSameOrInside($0, folder.path) }) {
@@ -809,7 +909,7 @@ public struct DuplicateFolderSelection: Sendable, Equatable {
     }
 
     /// What a clean may move to the Trash: the ticked copies of groups whose kept copy is still there and is not
-    /// inside (or the same as) a folder that goes to the Trash.
+    /// inside (or the same as) a folder that goes to the Trash, leaving out any copy inside another group's kept copy.
     public func removableFolders(in groups: [DuplicateFolderGroup],
                                  fileExists: (String) -> Bool = FileNameBytes.exists) -> [DuplicateFolder] {
         var active = groups.filter { fileExists(keptPath(in: $0)) && !selectedFolders(in: $0).isEmpty }
@@ -822,18 +922,25 @@ public struct DuplicateFolderSelection: Sendable, Equatable {
             if safe.count == active.count { break }
             active = safe
         }
-        return Self.outermost(active.flatMap { selectedFolders(in: $0) })
+        // A kept copy never loses a subfolder in the same clean, even when that subfolder is a copy in another group.
+        let keptCopies = active.map { keptPath(in: $0) }
+        let trash = active.flatMap { selectedFolders(in: $0) }.filter { folder in
+            !keptCopies.contains { Self.isSameOrInside(folder.path, $0) }
+        }
+        return Self.outermost(trash)
     }
 
     /// The pairs of copy and kept original that a clean may move, for the last check on disk.
     public func removablePairs(in groups: [DuplicateFolderGroup],
-                               fileExists: (String) -> Bool = FileNameBytes.exists) -> [(copy: DuplicateFolder, original: String)] {
+                               fileExists: (String) -> Bool = FileNameBytes.exists) -> [(copy: DuplicateFolder, original: DuplicateFolder)] {
         let removable = Set(removableFolders(in: groups, fileExists: fileExists).map(\.path))
-        var out: [(DuplicateFolder, String)] = []
+        var out: [(DuplicateFolder, DuplicateFolder)] = []
         var seen = Set<String>()
         for group in groups {
             for folder in selectedFolders(in: group) where removable.contains(folder.path) && seen.insert(folder.path).inserted {
-                out.append((folder, keptPath(in: group)))
+                let keep = keptPath(in: group)
+                guard let original = group.folders.first(where: { $0.path == keep }) else { continue }
+                out.append((folder, original))
             }
         }
         return out

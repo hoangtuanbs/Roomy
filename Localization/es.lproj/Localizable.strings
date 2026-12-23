@@ -1760,10 +1760,10 @@
 "This frees about %@. One copy of every folder is kept, and you can use Put Back in Finder to restore anything." = "Esto libera unos %@. Se conserva una copia de cada carpeta, y puedes usar Devolver en el Finder para restaurar lo que sea.";
 "Same as %@, which is kept" = "Igual que %@, que se conserva";
 "It shares most of its space with its copy, so moving it frees little." = "Comparte la mayor parte de su espacio con su copia, así que moverla libera poco.";
-"%lld ticked %@ left out, because the copy kept of their group would go to the Trash too." = "Se dejan fuera %lld %@ marcadas, porque la copia que se conserva de su grupo también iría a la Papelera.";
+"%lld ticked %@ left out, because moving them would take away a copy that is kept." = "Se dejan fuera %lld %@ marcadas, porque moverlas quitaría una copia que se conserva.";
 "folder is" = "carpeta";
 "folders are" = "carpetas";
-"Each folder is checked again just before it moves. A folder that changed since the search is left alone." = "Cada carpeta se vuelve a comprobar justo antes de moverla. Una carpeta que haya cambiado desde la búsqueda no se toca.";
+"Just before it moves, each folder and the copy kept are checked again: if a file was added, removed, written or resized since the search, the folder is left alone." = "Justo antes de moverla, se vuelven a comprobar cada carpeta y la copia que se conserva: si desde la búsqueda se añadió, eliminó, escribió o cambió de tamaño algún archivo, la carpeta no se toca.";
 "Moved %lld %@ to the Trash and kept one copy of each. Empty the Trash to get the space back for good, or use Put Back in Finder to restore anything." = "Se movieron %lld %@ a la Papelera y se conservó una copia de cada una. Vacía la Papelera para recuperar el espacio de forma definitiva, o usa Devolver en el Finder para restaurar lo que sea.";
 "Folders whose contents match another folder." = "Carpetas cuyo contenido coincide con el de otra carpeta.";
 "Matching folders in %@." = "Carpetas que coinciden en %@.";

@@ -1760,10 +1760,10 @@
 "This frees about %@. One copy of every folder is kept, and you can use Put Back in Finder to restore anything." = "Damit werden etwa %@ frei. Von jedem Ordner bleibt eine Kopie erhalten; mit „Zurücklegen“ im Finder kannst du alles wiederherstellen.";
 "Same as %@, which is kept" = "Gleich wie %@, der behalten wird";
 "It shares most of its space with its copy, so moving it frees little." = "Er teilt den Großteil seines Speichers mit seiner Kopie, daher wird kaum etwas frei.";
-"%lld ticked %@ left out, because the copy kept of their group would go to the Trash too." = "%lld ausgewählte %@ ausgelassen, weil sonst die behaltene Kopie ihrer Gruppe mit in den Papierkorb käme.";
+"%lld ticked %@ left out, because moving them would take away a copy that is kept." = "%lld ausgewählte %@ ausgelassen, weil sonst eine behaltene Kopie verloren ginge.";
 "folder is" = "Ordner wird";
 "folders are" = "Ordner werden";
-"Each folder is checked again just before it moves. A folder that changed since the search is left alone." = "Jeder Ordner wird kurz vor dem Verschieben noch einmal geprüft. Ein Ordner, der sich seit der Suche geändert hat, bleibt unberührt.";
+"Just before it moves, each folder and the copy kept are checked again: if a file was added, removed, written or resized since the search, the folder is left alone." = "Kurz vor dem Verschieben werden jeder Ordner und die behaltene Kopie noch einmal geprüft: Wurde seit der Suche eine Datei hinzugefügt, entfernt, geschrieben oder in der Größe geändert, bleibt der Ordner unberührt.";
 "Moved %lld %@ to the Trash and kept one copy of each. Empty the Trash to get the space back for good, or use Put Back in Finder to restore anything." = "%lld %@ in den Papierkorb gelegt und von jedem eine Kopie behalten. Leere den Papierkorb, um den Speicher endgültig freizugeben, oder stelle mit „Zurücklegen“ im Finder alles wieder her.";
 "Folders whose contents match another folder." = "Ordner, deren Inhalt einem anderen Ordner gleicht.";
 "Matching folders in %@." = "Übereinstimmende Ordner in %@.";

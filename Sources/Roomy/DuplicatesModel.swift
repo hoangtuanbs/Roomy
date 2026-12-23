@@ -25,7 +25,7 @@ final class DuplicatesModel {
     /// Which kind of duplicates the window shows. Each side searches when it is first shown for a scan.
     var mode: Mode = .files {
         didSet {
-            guard mode != oldValue else { return }
+            guard mode != oldValue, !switchingQuietly else { return }
             switch mode {
             case .files: if filesStale { scanFiles() }
             case .folders: folders.searchIfNeeded(tree: source.tree, folder: source.folder)
@@ -54,6 +54,17 @@ final class DuplicatesModel {
     @ObservationIgnored private var source: (tree: ScanTree?, folder: String?) = (nil, nil)
     /// True when the files side has not searched the current place yet.
     @ObservationIgnored private var filesStale = false
+    @ObservationIgnored private var switchingQuietly = false
+
+    /// Stops any search and shows the files side without starting a search there. The next scan searches again.
+    func stopAndShowFiles() {
+        cancelScan()
+        folders.showReview = false
+        switchingQuietly = true
+        mode = .files
+        switchingQuietly = false
+        filesStale = true
+    }
 
     init() {
         folders.onRemoved = { [weak self] paths in

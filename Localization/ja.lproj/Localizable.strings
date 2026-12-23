@@ -1760,10 +1760,10 @@
 "This frees about %@. One copy of every folder is kept, and you can use Put Back in Finder to restore anything." = "約 %@ が解放されます。各フォルダのコピーは 1 つ残り、Finder で元に戻す操作で復元できます。";
 "Same as %@, which is kept" = "%@ と同じ内容（こちらを残します）";
 "It shares most of its space with its copy, so moving it frees little." = "容量の大部分をコピーと共有しているため、移動してもほとんど解放されません。";
-"%lld ticked %@ left out, because the copy kept of their group would go to the Trash too." = "チェックした %lld 個の%@は除外されます。グループで残すコピーも一緒にゴミ箱に入ってしまうためです。";
+"%lld ticked %@ left out, because moving them would take away a copy that is kept." = "チェックした %lld 個の%@は除外されます。移動すると残すコピーの一部が失われるためです。";
 "folder is" = "フォルダ";
 "folders are" = "フォルダ";
-"Each folder is checked again just before it moves. A folder that changed since the search is left alone." = "各フォルダは移動する直前にもう一度確認されます。検索後に変更されたフォルダはそのまま残します。";
+"Just before it moves, each folder and the copy kept are checked again: if a file was added, removed, written or resized since the search, the folder is left alone." = "移動の直前に、各フォルダと残すコピーをもう一度確認します。検索後にファイルが追加、削除、書き込み、またはサイズ変更されていた場合、そのフォルダはそのまま残します。";
 "Moved %lld %@ to the Trash and kept one copy of each. Empty the Trash to get the space back for good, or use Put Back in Finder to restore anything." = "%lld 個の%@をゴミ箱に移動し、それぞれのコピーを 1 つずつ残しました。空き容量はゴミ箱を空にすると増えます。「元に戻す」で何でも復元できます。";
 "Folders whose contents match another folder." = "ほかのフォルダと内容が一致するフォルダ。";
 "Matching folders in %@." = "%@ 内の一致するフォルダ。";

@@ -87,24 +87,30 @@ A macOS app that shows what is using space on your disk and helps you free it up
   Trash** moves the rest to the Trash, never every copy.
   The **Files | Folders** switch at the top finds **duplicate folders** too: whole folders that hold the same files
   (the same relative paths, byte for byte) as another folder, such as a project folder copied twice, a photo folder
-  copied to a backup folder, or "Trip copy 2". Finder's `.DS_Store`, `._` and `Icon` files are ignored. The scan
+  copied to a backup folder, or "Trip copy 2". Finder's `.DS_Store`, `Icon` and `.localized` files are ignored;
+  AppleDouble `._` files hold real data and are compared like any other file. The scan
   itself picks the folders with the same names and file counts inside, so nothing is read for the rest; only their
   files are compared by length, then by their first and last 64 KB, then in full (SHA-256), and hard links are never
   read twice. Only the topmost matching folders are shown: when two folders match, their matching subfolders are not
   listed again, though a subfolder that also matches some third folder is. Folders of less than 1 MB, empty folders,
   packages, Photos, Music and other libraries, folders that tools manage on their own (`.git`, `node_modules`,
-  `DerivedData` and the like, which each project needs) and anything the safety rules block are left out. A folder
-  that holds a cloud-only item is never opened or read, so nothing downloads. Groups slide in while the search runs,
+  `DerivedData` and the like, which each project needs) and anything the safety rules block are left out, and so is
+  a folder that holds a Trash or a system store (`.Trashes`, `.Spotlight-V100`, `.DocumentRevisions-V100` and the
+  like). Folders whose symbolic links lead into one of the other copies are not offered, since moving that copy would
+  break them. A folder that holds a cloud-only item is never opened or read, so nothing downloads. Groups slide in while the search runs,
   with a progress ring, largest folders first. Each group shows its folders with their file count, size and date; the
   oldest folder with the plainest path is kept, and the copies start ticked when their names say they are copies
-  ("Trip copy", "Trip 2", "Backup/Trip"). Folders that only happen to hold the same files ("Resources" in two
-  projects) get a **Review first** badge and start unticked. A folder in a place the rules advise against (such as
+  ("Trip copy", "Trip 2", "Backup/Trip"; only the folders below the part the paths share count, so
+  "Archive/ProjA/Resources" and "Archive/ProjB/Resources" are not copies). Folders that only happen to hold the same
+  files ("Resources" in two projects) get a **Review first** badge and start unticked. A folder in a place the rules advise against (such as
   `~/Library`) can be kept but never ticked. A copy made of APFS clones or hard links shares its space with the
   original, so it is counted only by the space it really frees and says so ("Frees only 2 MB: it shares 1.4 GB with
-  its copies"). **Review and Move to Trash…** lists each folder with the copy that stays and what it frees; just
-  before moving, each folder is read again and left alone if it or its kept copy changed since the search. When
-  groups nest, a group whose kept copy is inside a folder going to the Trash is left out, so no content is ever left
-  without a copy. Folders only go to the Trash, the cleaned groups fold away, and the clean shows in Space Freed
+  its copies"). **Review and Move to Trash…** lists each folder with the copy that stays and what it frees. The search
+  notes each file's identity, length and modification and change times before reading it; just before moving, the
+  folder and its kept copy are listed again and each file's details compared, and the folder is left alone if any
+  file was added, removed, written or resized since (files are not read again). When groups nest, a group whose kept
+  copy is inside a folder going to the Trash is left out, and so is a copy inside another group's kept folder, so no
+  content is left without a copy and a kept folder never loses a subfolder. Folders only go to the Trash, the cleaned groups fold away, and the clean shows in Space Freed
   under Duplicates.
 - **Uninstaller** (below Duplicates in the sidebar, the toolbar, or ⇧⌘U) has four tabs: Apps, Login Items,
   Installers and Updates. **Apps** lists the apps in `/Applications` and
