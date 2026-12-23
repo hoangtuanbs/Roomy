@@ -60,7 +60,11 @@ jobs:
           BUILD_NUMBER: ${{ github.event.workflow_run.run_number || github.run_number }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == "workflow_run" ]]; then
-            echo "::notice::The Build run's app is not in GitHub's artifact storage, so it is built again from $SHA"
+            # Not the app the Build run tested: the same commit, but packages resolve again here (there is no
+            # Package.resolved), so say so where it is seen.
+            msg="The Build run's app is not in GitHub's artifact storage, so it was built again from $SHA. This app was not run through the Build checks."
+            echo "::warning::$msg"
+            echo "$msg" >> "$GITHUB_STEP_SUMMARY"
           fi
           swift --version
           ./scripts/build-app.sh
