@@ -358,7 +358,8 @@ private struct UsageChartCard: View {
                 RuleMark(y: .value("Capacity", Double(total)))
                     .foregroundStyle(.secondary)
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [5, 4]))
-                    .annotation(position: .top, alignment: .leading) {
+                    // Below the line, on the right: above it the label ran into the card's "Used space" title.
+                    .annotation(position: .bottom, alignment: .trailing, spacing: 3) {
                         Text("Capacity")
                             .font(.caption2)
                             .foregroundStyle(.secondary)

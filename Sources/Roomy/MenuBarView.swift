@@ -197,6 +197,8 @@ struct MenuBarUsageRow: View {
             MainWindow.bringForward()
         } label: {
             HStack(spacing: 9) {
+                IconTile(symbol: "chart.xyaxis.line", gradient: .usageHistory, size: 22)
+                    .symbolEffect(.bounce, value: hovered)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Usage History")
                         .font(.system(size: 12, weight: .medium))

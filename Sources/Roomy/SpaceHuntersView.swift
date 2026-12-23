@@ -348,31 +348,53 @@ private struct HuntSummary: View {
 
     var body: some View {
         let hunters = model.spaceHunters
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 116), spacing: 10)], spacing: 10) {
-            ForEach(Array(SpaceHuntersModel.Hunter.allCases.enumerated()), id: \.element) { index, hunter in
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        IconTile(symbol: hunter.symbol, gradient: .tile(hunter.color), size: 18)
-                        Text(hunter.shortTitle).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                    if hunters.needsAccess(hunter) {
-                        Text("Needs access").font(.title3.weight(.semibold)).foregroundStyle(.orange)
-                    } else {
-                        CountingBytes(appeared ? hunters.foundBytes(hunter) : 0)
-                            .font(.title3.weight(.semibold))
+        let all = Array(SpaceHuntersModel.Hunter.allCases.enumerated())
+        // Balanced rows that each fill the width (seven tiles as four and three), so no row ends in an empty gap.
+        let rowCount = max(1, Int((Double(all.count) / 4).rounded(.up)))
+        let perRow = Int((Double(all.count) / Double(rowCount)).rounded(.up))
+        let rows = stride(from: 0, to: all.count, by: perRow).map { Array(all[$0..<min($0 + perRow, all.count)]) }
+        VStack(spacing: 10) {
+            ForEach(rows.indices, id: \.self) { row in
+                HStack(spacing: 10) {
+                    ForEach(rows[row], id: \.element) { index, hunter in
+                        tile(hunter, index: index, hunters: hunters)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .card(radius: 10, hoverable: false)
-                .entrance(index: index, offset: 10)
             }
         }
         .onAppear {
             guard !appeared else { return }
             withAnimation(Motion.smooth.delay(0.15).unless(reduceMotion)) { appeared = true }
         }
+    }
+
+    /// One hunter's total. A hunter that found nothing is dimmed, so the eye goes to the ones that did.
+    private func tile(_ hunter: SpaceHuntersModel.Hunter, index: Int, hunters: SpaceHuntersModel) -> some View {
+        let found = hunters.foundBytes(hunter)
+        let needsAccess = hunters.needsAccess(hunter)
+        let empty = !needsAccess && found == 0 && !hunters.isBusy
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                IconTile(symbol: hunter.symbol, gradient: .tile(hunter.color), size: 18)
+                    .saturation(empty ? 0.2 : 1)
+                Text(hunter.shortTitle).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            if needsAccess {
+                Text("Needs access").font(.title3.weight(.semibold)).foregroundStyle(.orange)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            } else {
+                CountingBytes(appeared ? found : 0)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(empty ? .tertiary : .primary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .card(radius: 10, hoverable: false)
+        .animation(Motion.smooth.unless(reduceMotion), value: empty)
+        .entrance(index: index, offset: 10)
     }
 }

@@ -552,9 +552,10 @@ private struct UsageSection: View {
     }
 }
 
-/// A bar that fills with a spring when it first shows. Green under 80% of the limit, orange near it, red over it.
-/// A dashed marker sits at the limit. The bar is drawn to 125% of the limit, so the marker is inside it even when the
-/// folder is over.
+/// A bar that fills with a spring when it first shows. Green under 80% of the limit, orange near it. Over the limit,
+/// the part up to the limit stays orange and the overflow past the dashed marker is red with moving stripes, so it is
+/// plain how much has to go. The bar is drawn to 125% of the limit, so the marker is inside it even when the folder
+/// is over.
 struct UsageBar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let used: Int64
@@ -562,32 +563,66 @@ struct UsageBar: View {
     @State private var shown = false
 
     private var ratio: Double { limit > 0 ? Double(used) / Double(limit) : 0 }
-    private var color: Color { ratio > 1 ? .red : (ratio >= 0.8 ? .orange : .green) }
+    private var color: Color { ratio >= 0.8 ? .orange : .green }
 
     var body: some View {
         GeometryReader { geometry in
             let scale = max(Double(limit) * 1.25, Double(used), 1)
             let width = geometry.size.width
+            let height = geometry.size.height
             let fill = shown ? width * min(1, Double(used) / scale) : 0
             let marker = width * Double(limit) / scale
+            let inside = min(fill, marker)
+            let overflow = max(0, fill - marker)
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.primary.opacity(0.08))
-                Capsule()
+                Rectangle()
                     .fill(color.gradient)
-                    .frame(width: max(0, fill))
+                    .frame(width: max(0, inside))
+                Rectangle()
+                    .fill(Color.red.gradient)
+                    .overlay(OverflowStripes(animated: !reduceMotion).opacity(0.28))
+                    .frame(width: overflow)
+                    .offset(x: marker)
                 Path { path in
-                    path.move(to: CGPoint(x: marker, y: -3))
-                    path.addLine(to: CGPoint(x: marker, y: geometry.size.height + 3))
+                    path.move(to: CGPoint(x: marker, y: 0))
+                    path.addLine(to: CGPoint(x: marker, y: height))
                 }
                 .stroke(Color.primary.opacity(0.75), style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
             }
+            .clipShape(Capsule())
+            .shadow(color: overflow > 0 ? Color.red.opacity(0.35) : .clear, radius: 6)
         }
         .frame(height: 12)
         .animation(Motion.spring.unless(reduceMotion), value: shown)
         .animation(Motion.spring.unless(reduceMotion), value: used)
+        .animation(Motion.spring.unless(reduceMotion), value: limit)
         .onAppear { shown = true }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(format: String(localized: "%lld percent of the limit used"), Int(min(ratio, 9.99) * 100)))
+    }
+}
+
+/// Diagonal white stripes that slowly slide, drawn over the part of a bar past its limit.
+private struct OverflowStripes: View {
+    let animated: Bool
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !animated)) { context in
+            let phase = animated ? context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) : 0
+            Canvas { canvas, size in
+                let gap: CGFloat = 8
+                var x = -size.height - gap + CGFloat(phase) * gap
+                var path = Path()
+                while x < size.width + size.height {
+                    path.move(to: CGPoint(x: x, y: size.height))
+                    path.addLine(to: CGPoint(x: x + size.height, y: 0))
+                    x += gap
+                }
+                canvas.stroke(path, with: .color(.white), lineWidth: 3)
+            }
+        }
+        .allowsHitTesting(false)
     }
 }
 

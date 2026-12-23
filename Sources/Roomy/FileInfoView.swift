@@ -80,7 +80,7 @@ private struct FileInfoDetails: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.l) {
-                    FileInfoPreview(path: path)
+                    FileInfoPreview(path: path, tint: category.color)
                         .entrance(staggered, index: 0, scale: 0.96)
                     titleBlock(tree, category: category)
                         .entrance(staggered, index: 1)
@@ -274,9 +274,11 @@ private struct FileInfoDetails: View {
     }
 }
 
-/// The preview card: a Quick Look thumbnail that fades in over the Finder icon, which shows while it is made.
+/// The preview card: a Quick Look thumbnail that fades in over the Finder icon, which shows while it is made. Behind
+/// the icon of a file with no thumbnail, a soft glow in the colour of its kind, so the card is not an empty grey box.
 private struct FileInfoPreview: View {
     let path: String
+    let tint: Color
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var icon: NSImage?
@@ -286,6 +288,9 @@ private struct FileInfoPreview: View {
         ZStack {
             RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                 .fill(Palette.card)
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .fill(RadialGradient(colors: [tint.opacity(thumbnail == nil ? 0.30 : 0.10), tint.opacity(0)],
+                                     center: .center, startRadius: 4, endRadius: 150))
             RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                 .strokeBorder(Palette.border, lineWidth: 1)
             if let thumbnail {
@@ -299,6 +304,7 @@ private struct FileInfoPreview: View {
                     .resizable()
                     .aspectRatio(contentMode: .fit)
                     .frame(width: 96, height: 96)
+                    .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
                     .transition(.opacity)
             }
         }
