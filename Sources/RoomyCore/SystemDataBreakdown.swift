@@ -494,13 +494,15 @@ public struct SystemDataBreakdown: Sendable, Equatable {
 }
 
 extension SystemDataBreakdown {
-    /// How much a scan found at `path`: the folder's size when the scan holds it (`/private/…` also looked up without
-    /// `/private`, as paths are standardized), or the whole scan when it was of a folder inside `path`.
+    /// How much a scan found at `path`: the folder's size when the scan holds it, or the whole scan when it was of a
+    /// folder inside `path`. `/private/…` is also looked up without `/private` (paths are standardized), and every
+    /// path also under `/System/Volumes/Data`, for a scan of the startup disk's data volume.
     public static func scanLookup(_ tree: ScanTree) -> (String) -> Int64 {
         let root = tree.rootPath
         return { path in
             var candidates = [path]
             if path.hasPrefix("/private/") { candidates.append(String(path.dropFirst("/private".count))) }
+            candidates += candidates.map { "/System/Volumes/Data" + $0 }
             for candidate in candidates {
                 if let index = tree.index(ofPath: candidate) { return tree.size(index) }
                 if isInside(root, candidate) && root != candidate { return tree.size(ScanTree.root) }

@@ -315,6 +315,36 @@ final class SystemDataBreakdownTests: XCTestCase {
         XCTAssertEqual(read.action, .spaceHunters)
     }
 
+    // MARK: Looking up what the scan found
+
+    func testScanLookupFindsFoldersInAScan() {
+        // A scan of the data volume: /System/Volumes/Data/Users/test/Library/Caches (300) and …/private/var/vm (200).
+        let tree = ScanTree(rootPath: "/System/Volumes/Data", size: 0, modified: 0)
+        let users = tree.append(name: "Users", parent: ScanTree.root, kind: .directory, size: 0, modified: 0, flags: [])
+        let test = tree.append(name: "test", parent: users, kind: .directory, size: 0, modified: 0, flags: [])
+        let library = tree.append(name: "Library", parent: test, kind: .directory, size: 0, modified: 0, flags: [])
+        let caches = tree.append(name: "Caches", parent: library, kind: .directory, size: 0, modified: 0, flags: [])
+        tree.append(name: "a", parent: caches, kind: .file, size: 300, modified: 0, flags: [])
+        let priv = tree.append(name: "private", parent: ScanTree.root, kind: .directory, size: 0, modified: 0, flags: [])
+        let varFolder = tree.append(name: "var", parent: priv, kind: .directory, size: 0, modified: 0, flags: [])
+        let vm = tree.append(name: "vm", parent: varFolder, kind: .directory, size: 0, modified: 0, flags: [])
+        tree.append(name: "swapfile0", parent: vm, kind: .file, size: 200, modified: 0, flags: [])
+        tree.finalize()
+        let lookup = SystemDataBreakdown.scanLookup(tree)
+        XCTAssertEqual(lookup("\(home)/Library/Caches"), 300)
+        XCTAssertEqual(lookup("/private/var/vm"), 200)
+        XCTAssertEqual(lookup("/Library/Logs"), 0, "not in the scan")
+    }
+
+    func testScanOfAFolderInsideAPieceCountsAsFoundInside() {
+        let tree = ScanTree(rootPath: "\(home)/Library/Caches/app", size: 0, modified: 0)
+        tree.append(name: "blob", parent: ScanTree.root, kind: .file, size: 700, modified: 0, flags: [])
+        tree.finalize()
+        let lookup = SystemDataBreakdown.scanLookup(tree)
+        XCTAssertEqual(lookup("\(home)/Library/Caches"), 700)
+        XCTAssertEqual(lookup("\(home)/Library/Logs"), 0)
+    }
+
     // MARK: The real reader on a temporary folder
 
     func testDiskReaderReadsATemporaryFolder() throws {
