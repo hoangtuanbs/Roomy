@@ -43,6 +43,10 @@ final class ShrinkVideosModel {
     private(set) var currentFraction: Double = 0
     private(set) var doneCount = 0
     private var task: Task<Void, Never>?
+    /// The end-of-pass sweep while it runs.
+    @ObservationIgnored private var sweepTask: Task<ShrinkJournal.SweepReport, Never>?
+    /// Set while the app is quitting, so the quit is asked once and replied once.
+    @ObservationIgnored let quitGate = ShrinkQuitGate()
     /// Called on the main thread after each video that was shrunk, so the scan and Space Hunters show its new size.
     var onShrunk: ((ShrinkResult) -> Void)?
 
@@ -69,11 +73,20 @@ final class ShrinkVideosModel {
 
     /// Stops the work and calls `done` on the main thread once the current video is cleaned up.
     /// The reply comes on a later turn of the main run loop, never before the caller has returned.
-    func stop(then done: @escaping @MainActor () -> Void) {
+    /// When quitting, the end-of-pass sweep is skipped, or waited for at most 2 seconds if it already runs (what it
+    /// has not finished waits for the next launch).
+    func stop(quitting: Bool = false, then done: @escaping @MainActor () -> Void) {
         let task = self.task
         task?.cancel()
         Task { @MainActor in
             _ = await task?.value
+            if let sweep = self.sweepTask {
+                if quitting {
+                    _ = await ShrinkQuitGate.wait(for: sweep, atMost: 2)
+                } else {
+                    _ = await sweep.value
+                }
+            }
             DispatchQueue.main.async { done() }
         }
     }
@@ -154,7 +167,7 @@ final class ShrinkVideosModel {
         phase = .working
         let quality = self.quality
         let service = makeService()
-        task = Task { [weak self] in
+        let loop = Task { [weak self] in
             for path in paths {
                 if Task.isCancelled { break }
                 self?.setState(.working(0), for: path)
@@ -167,12 +180,23 @@ final class ShrinkVideosModel {
                 self.currentFraction = 0
                 if result.succeeded || result.newBytes > 0 { self.onShrunk?(result) }
             }
+        }
+        task = loop
+        Task { [weak self] in
+            _ = await loop.value
+            guard let self else { return }
             // Finish what this pass could not: an original whose rename back failed, a work folder not emptied.
-            let journal = Self.journal
-            await Task.detached(priority: .utility) {
-                journal.sweep(trasher: SystemTrasher(), includingOwn: true)
-            }.value
-            self?.finish()
+            // Not when quitting, and it stops between entries once a quit begins.
+            if !self.quitGate.isQuitting {
+                let journal = Self.journal, gate = self.quitGate
+                let sweep = Task.detached(priority: .utility) {
+                    journal.sweep(trasher: SystemTrasher(), includingOwn: true, shouldStop: { gate.isQuitting })
+                }
+                self.sweepTask = sweep
+                _ = await sweep.value
+                self.sweepTask = nil
+            }
+            self.finish()
         }
     }
 

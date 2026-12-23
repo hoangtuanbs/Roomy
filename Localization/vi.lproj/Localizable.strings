@@ -1919,3 +1919,6 @@
 "This disk cannot rename files safely (it may be formatted as exFAT or FAT, or be a network drive)." = "Ổ đĩa này không thể đổi tên tệp một cách an toàn (có thể được định dạng exFAT hoặc FAT, hoặc là ổ mạng).";
 "This disk has no private folder for the smaller copy." = "Ổ đĩa này không có thư mục riêng cho bản sao nhỏ hơn.";
 "Original kept" = "Đã giữ bản gốc";
+"The new file could not be saved to the disk: %@ The original was not changed." = "Không lưu được tệp mới vào ổ đĩa: %@ Bản gốc không bị thay đổi.";
+"The new file could not take the original's place: %@ The original is no longer at “%@”; another app may have moved it." = "Tệp mới không thể thay vào chỗ của bản gốc: %@ Bản gốc không còn ở “%@”; có thể một ứng dụng khác đã di chuyển nó.";
+"The video was shrunk, but moving the original to the Trash reported a problem: %@ It is no longer beside the video; look for “%@” in the Trash." = "Video đã được thu nhỏ, nhưng việc chuyển bản gốc vào Thùng rác gặp sự cố: %@ Bản gốc không còn bên cạnh video; hãy tìm “%@” trong Thùng rác.";

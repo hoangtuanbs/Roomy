@@ -40,6 +40,60 @@ public struct ProcessIdentity: Codable, Sendable, Equatable {
     }
 }
 
+/// Which volume a folder is on, told apart by its UUID (a device number changes when a disk is plugged in again), and
+/// where that volume is mounted now.
+public enum ShrinkVolume {
+    public struct Info: Sendable, Equatable {
+        public var uuid: String
+        /// Where the volume was mounted when it was looked at.
+        public var root: String
+    }
+
+    /// The volume holding this folder, following links all the way (a linked folder counts as where it points).
+    public static func info(ofFolder folder: String) -> Info? {
+        #if canImport(Darwin)
+        guard let real = FileNameBytes.withPath(folder, { realpath($0, nil) }) else { return nil }
+        let resolved = String(cString: real)
+        free(real)
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: resolved, isDirectory: &isDirectory), isDirectory.boolValue,
+              let values = try? URL(fileURLWithPath: resolved, isDirectory: true)
+                  .resourceValues(forKeys: [.volumeUUIDStringKey, .volumeURLKey]),
+              let uuid = values.volumeUUIDString, let root = values.volume?.path
+        else { return nil }
+        return Info(uuid: uuid, root: root)
+        #else
+        return nil
+        #endif
+    }
+
+    /// Where the volume with this UUID is mounted now; nil when no mounted volume has it.
+    public static func mountPoint(uuid: String) -> String? {
+        let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: [.volumeUUIDStringKey],
+                                                         options: []) ?? []
+        for url in urls where (try? url.resourceValues(forKeys: [.volumeUUIDStringKey]))?.volumeUUIDString == uuid {
+            return url.path
+        }
+        return nil
+    }
+
+    /// A path noted under `root`, moved to where the volume is mounted now; nil when it is not mounted.
+    static func current(_ path: String, on volume: Info, mountPoint: (String) -> String? = mountPoint(uuid:)) -> String? {
+        guard let now = mountPoint(volume.uuid) else { return nil }
+        if now == volume.root { return path }
+        let root = volume.root.hasSuffix("/") ? volume.root : volume.root + "/"
+        guard path.hasPrefix(root) else { return path }
+        return DiskScanner.join(now, String(path.dropFirst(root.count)))
+    }
+
+    /// True when the file is on that volume and has that inode. A folder is checked by its parent's volume.
+    static func holds(_ path: String, inode: UInt64?, on uuid: String) -> Bool {
+        guard let inode, let id = FileIdentity(path: path), id.inode == inode,
+              info(ofFolder: (path as NSString).deletingLastPathComponent)?.uuid == uuid else { return false }
+        return true
+    }
+}
+
 /// Notes each shrink while it runs, written (and flushed to disk) before each step, so that what a crash, a forced
 /// quit or an unplugged disk leaves behind can be finished later: encoded leftovers are removed from the work folder,
 /// and a "Name (original).mov" whose new file is in place goes to the Trash. With the order the service follows, the
@@ -48,28 +102,36 @@ public struct ShrinkJournal: Sendable {
     public struct Entry: Codable, Sendable, Equatable {
         public var process: ProcessIdentity
         public var video: String
-        /// The video's device, to tell whether its disk is mounted.
-        public var device: UInt64
+        /// The video's volume UUID and where it was mounted, to find it again (even mounted elsewhere) or wait for it.
+        public var volume: String
+        public var volumeRoot: String
+        /// The original's inode on that volume.
         public var originalInode: UInt64
-        /// The `RoomyShrink-…` folder inside the item replacement folder.
+        /// The `RoomyShrink-…` folder inside the item replacement folder, and its volume.
         public var workFolder: String
-        /// The encoded file's device and inode, once it exists: the only file this feature ever deletes.
-        public var encodedDevice: UInt64?
+        public var workVolume: String
+        public var workVolumeRoot: String
+        /// The encoded file's inode on the work folder's volume, once it exists: the only file this feature deletes.
         public var encodedInode: UInt64?
         /// "Name (original).mov", noted before the original is renamed to it.
         public var aside: String?
 
-        public init(process: ProcessIdentity, video: String, device: UInt64, originalInode: UInt64, workFolder: String,
-                    encodedDevice: UInt64? = nil, encodedInode: UInt64? = nil, aside: String? = nil) {
+        public init(process: ProcessIdentity, video: String, volume: ShrinkVolume.Info, originalInode: UInt64,
+                    workFolder: String, workVolume: ShrinkVolume.Info, encodedInode: UInt64? = nil, aside: String? = nil) {
             self.process = process
             self.video = video
-            self.device = device
+            self.volume = volume.uuid
+            self.volumeRoot = volume.root
             self.originalInode = originalInode
             self.workFolder = workFolder
-            self.encodedDevice = encodedDevice
+            self.workVolume = workVolume.uuid
+            self.workVolumeRoot = workVolume.root
             self.encodedInode = encodedInode
             self.aside = aside
         }
+
+        var videoVolume: ShrinkVolume.Info { .init(uuid: volume, root: volumeRoot) }
+        var workFolderVolume: ShrinkVolume.Info { .init(uuid: workVolume, root: workVolumeRoot) }
     }
 
     public let directory: String
@@ -94,7 +156,7 @@ public struct ShrinkJournal: Sendable {
         let handle = try FileHandle(forWritingTo: URL(fileURLWithPath: temp))
         do {
             try handle.write(contentsOf: data)
-            try handle.synchronize()
+            try Self.flush(handle.fileDescriptor)
             try handle.close()
         } catch {
             try? handle.close()
@@ -110,6 +172,14 @@ public struct ShrinkJournal: Sendable {
         if fd >= 0 { _ = fsync(fd); close(fd) }
         #else
         _ = try fm.replaceItemAt(URL(fileURLWithPath: directory + "/" + id + ".json"), withItemAt: URL(fileURLWithPath: temp))
+        #endif
+    }
+
+    /// Asks the disk itself to store the file (`F_FULLFSYNC`), falling back to `fsync` where that is not supported.
+    static func flush(_ fd: Int32) throws {
+        #if canImport(Darwin)
+        if fcntl(fd, F_FULLFSYNC) == 0 { return }
+        if fsync(fd) != 0 { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         #endif
     }
 
@@ -139,14 +209,17 @@ public struct ShrinkJournal: Sendable {
     /// are only left behind when something could not be finished). Entries whose disk is not mounted are kept, and so
     /// is any entry whose cleanup is not confirmed.
     @discardableResult
-    public func sweep(trasher: Trasher, includingOwn: Bool = false,
-                      isRunning: (ProcessIdentity) -> Bool = { $0.isRunning }) -> SweepReport {
+    public func sweep(trasher: Trasher, includingOwn: Bool = false, shouldStop: () -> Bool = { false },
+                      isRunning: (ProcessIdentity) -> Bool = { $0.isRunning },
+                      mountPoint: (String) -> String? = ShrinkVolume.mountPoint(uuid:)) -> SweepReport {
         var report = SweepReport()
         let me = ProcessIdentity.current
         for (id, entry) in entries() {
+            // Quitting: what is left waits for the next launch.
+            if shouldStop() { report.kept.append(id); continue }
             let own = entry.process.pid == me.pid && (entry.process.started == me.started || entry.process.started == 0)
             if own ? !includingOwn : isRunning(entry.process) { continue }
-            if Self.finish(entry, trasher: trasher, report: &report) {
+            if Self.finish(entry, trasher: trasher, report: &report, mountPoint: mountPoint) {
                 remove(id: id)
             } else {
                 report.kept.append(id)
@@ -155,67 +228,78 @@ public struct ShrinkJournal: Sendable {
         return report
     }
 
-    /// Finishes one entry. True when nothing is left to do.
-    static func finish(_ entry: Entry, trasher: Trasher, report: inout SweepReport) -> Bool {
-        // The video's disk must be the one noted; otherwise it is not mounted (or a different one is), so wait.
-        let folder = (entry.video as NSString).deletingLastPathComponent
-        guard let disk = FileIdentity(path: folder), disk.device == entry.device else { return false }
+    /// Finishes one entry. True when nothing is left to do. The video's side and the work folder are each finished
+    /// whenever their own volume is mounted (wherever it is mounted now); a missing volume keeps the entry.
+    static func finish(_ entry: Entry, trasher: Trasher, report: inout SweepReport,
+                       mountPoint: (String) -> String? = ShrinkVolume.mountPoint(uuid:)) -> Bool {
         var done = true
-        if let aside = entry.aside {
-            let atPath = FileIdentity(path: entry.video)
-            let original = FileIdentity(path: aside)
-            let originalAside = original.map { $0.device == entry.device && $0.inode == entry.originalInode } ?? false
-            let newInPlace = atPath.map { $0.device == entry.encodedDevice && $0.inode == entry.encodedInode } ?? false
-            if atPath == nil && originalAside {
-                // Stopped between renaming the original and putting the new file in place: rename it back.
-                if (try? ShrinkVideosService.renameFile(aside, entry.video)) != nil {
-                    report.restored.append(entry.video)
-                } else {
-                    done = false
+        if let noted = entry.aside {
+            if let video = ShrinkVolume.current(entry.video, on: entry.videoVolume, mountPoint: mountPoint),
+               let aside = ShrinkVolume.current(noted, on: entry.videoVolume, mountPoint: mountPoint),
+               ShrinkVolume.info(ofFolder: (video as NSString).deletingLastPathComponent)?.uuid == entry.volume {
+                let originalAside = ShrinkVolume.holds(aside, inode: entry.originalInode, on: entry.volume)
+                let newInPlace = ShrinkVolume.holds(video, inode: entry.encodedInode, on: entry.volume)
+                if FileIdentity(path: video) == nil && originalAside {
+                    // Stopped between renaming the original and putting the new file in place: rename it back.
+                    if (try? ShrinkVideosService.renameFile(aside, video)) != nil {
+                        report.restored.append(video)
+                    } else {
+                        done = false
+                    }
+                } else if newInPlace && originalAside {
+                    // Stopped before the original went to the Trash.
+                    if (try? trasher.moveToTrash(path: aside)) != nil {
+                        report.trashed.append(aside)
+                    } else {
+                        done = false
+                    }
                 }
-            } else if newInPlace && originalAside {
-                // Stopped before the original went to the Trash.
-                if (try? trasher.moveToTrash(path: aside)) != nil {
-                    report.trashed.append(aside)
-                } else {
-                    done = false
-                }
+            } else if ShrinkVolume.current(entry.video, on: entry.videoVolume, mountPoint: mountPoint) == nil {
+                // The video's disk is not mounted: wait for it.
+                done = false
             }
+            // A mounted disk whose folder is gone: nothing of the person's is left to finish there.
         }
-        if !cleanWorkFolder(of: entry, trasher: trasher, report: &report) { done = false }
+        if !cleanWorkFolder(of: entry, trasher: trasher, report: &report, mountPoint: mountPoint) { done = false }
         return done
     }
 
     /// Empties the entry's work folder: the recorded encoded file is deleted, anything else goes to the Trash, and
-    /// the empty folders are removed. True when the folder is gone.
+    /// the empty folders are removed. True only when the work folder is confirmed gone on its own volume: the volume
+    /// is mounted and the nearest folder above it that exists is on that volume.
     @discardableResult
     static func cleanWorkFolder(of entry: Entry, trasher: Trasher) -> Bool {
         var report = SweepReport()
         return cleanWorkFolder(of: entry, trasher: trasher, report: &report)
     }
 
-    static func cleanWorkFolder(of entry: Entry, trasher: Trasher, report: inout SweepReport) -> Bool {
+    static func cleanWorkFolder(of entry: Entry, trasher: Trasher, report: inout SweepReport,
+                                mountPoint: (String) -> String? = ShrinkVolume.mountPoint(uuid:)) -> Bool {
         let fm = FileManager.default
-        let folder = entry.workFolder
-        guard (folder as NSString).lastPathComponent.hasPrefix(ShrinkVideosService.temporaryPrefix) else { return true }
-        guard FileIdentity(path: folder) != nil else {
-            removeEmptyFolder((folder as NSString).deletingLastPathComponent)
+        guard (entry.workFolder as NSString).lastPathComponent.hasPrefix(ShrinkVideosService.temporaryPrefix) else {
             return true
         }
-        for name in (try? fm.contentsOfDirectory(atPath: folder)) ?? [] {
-            let item = DiskScanner.join(folder, name)
-            let id = FileIdentity(path: item)
-            let isEncoded = id != nil && entry.encodedInode != nil && id?.device == entry.encodedDevice
-                && id?.inode == entry.encodedInode && DirectoryReader.entry(atPath: item)?.kind == .file
-            if isEncoded, (try? fm.removeItem(atPath: item)) != nil {
-                report.deleted.append(item)
-            } else if (try? trasher.moveToTrash(path: item)) != nil {
-                report.trashed.append(item)
+        guard let folder = ShrinkVolume.current(entry.workFolder, on: entry.workFolderVolume, mountPoint: mountPoint)
+        else { return false }
+        if ShrinkVolume.info(ofFolder: folder)?.uuid == entry.workVolume {
+            for name in (try? fm.contentsOfDirectory(atPath: folder)) ?? [] {
+                let item = DiskScanner.join(folder, name)
+                let isEncoded = DirectoryReader.entry(atPath: item)?.kind == .file
+                    && ShrinkVolume.holds(item, inode: entry.encodedInode, on: entry.workVolume)
+                if isEncoded, (try? fm.removeItem(atPath: item)) != nil {
+                    report.deleted.append(item)
+                } else if (try? trasher.moveToTrash(path: item)) != nil {
+                    report.trashed.append(item)
+                }
             }
+            removeEmptyFolder(folder)
         }
-        removeEmptyFolder(folder)
+        if FileIdentity(path: folder) != nil { return false }
         removeEmptyFolder((folder as NSString).deletingLastPathComponent)
-        return FileIdentity(path: folder) == nil
+        // Gone, but only confirmed if what is above it is on the noted volume (not an empty mount point).
+        var above = (folder as NSString).deletingLastPathComponent
+        while FileIdentity(path: above) == nil, above != "/" { above = (above as NSString).deletingLastPathComponent }
+        return ShrinkVolume.info(ofFolder: above)?.uuid == entry.workVolume
     }
 
     /// Removes a folder only when it is empty (`rmdir`), so nothing in it can be lost.
@@ -299,4 +383,62 @@ extension DirectoryReader {
         return nil
         #endif
     }
+}
+
+/// Quitting while videos are being shrunk: asked once, answered once. A second request while one is pending neither
+/// asks again nor replies twice, and the end-of-pass sweep sees that a quit is under way.
+public final class ShrinkQuitGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var pending = false
+    private var replied = false
+
+    public init() {}
+
+    /// True for the request that should go ahead (ask, then stop); false while another one is pending.
+    public func begin() -> Bool {
+        lock.withLock {
+            if pending { return false }
+            pending = true
+            replied = false
+            return true
+        }
+    }
+
+    /// The person chose to keep shrinking (or there was nothing to stop).
+    public func cancel() {
+        lock.withLock { pending = false }
+    }
+
+    public var isQuitting: Bool { lock.withLock { pending } }
+
+    /// Runs `reply` the first time only.
+    public func reply(_ reply: () -> Void) {
+        let first = lock.withLock { () -> Bool in
+            if replied { return false }
+            replied = true
+            return true
+        }
+        if first { reply() }
+    }
+
+    /// Waits for the task, or at most `seconds`; true when it finished in time. The task keeps running either way.
+    public static func wait<T: Sendable>(for task: Task<T, Never>, atMost seconds: Double) async -> Bool {
+        let once = OnceBox()
+        return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            Task {
+                _ = await task.value
+                if once.claim() { continuation.resume(returning: true) }
+            }
+            Task {
+                try? await Task.sleep(for: .seconds(seconds))
+                if once.claim() { continuation.resume(returning: false) }
+            }
+        }
+    }
+}
+
+private final class OnceBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var claimed = false
+    func claim() -> Bool { lock.withLock { if claimed { return false }; claimed = true; return true } }
 }

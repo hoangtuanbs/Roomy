@@ -220,36 +220,48 @@ A macOS app that shows what is using space on your disk and helps you free it up
   or `AVAssetExportPresetHEVC1920x1080`, keeping the original's metadata), off the main thread, with a ring per video
   and a bar for the whole pass; **Stop** cancels the current video and skips the rest. It needs as much free space as
   the original takes. Before anything is encoded, macOS's private item replacement folder for the video must be on
-  the same disk (the same device), the video's folder writable, and the disk able to rename without replacing a file
-  (`RENAME_EXCL`); otherwise the video fails at once with the reason (exFAT, FAT and network drives may not qualify).
-  The new file is written to a `RoomyShrink-…` folder inside that private folder and checked against the original:
-  the same number of video, audio and other tracks, the same number of audio channels, the same length overall and
-  per track (within 0.5 seconds), the same rotation (0, 90, 180 or 270 degrees, so an upside-down or square video
-  shows too), the picture turned the same way with the expected size (within 4 pixels), HEVC, and at least 10%
-  smaller, or it is removed and the original kept ("Already compact"). It then gets the original's extended
-  attributes, Finder tags and access list (`copyfile`), its creation and modification dates and, last, its
-  permissions. The original is never moved into a hidden folder:
+  the same volume (the same volume UUID), the video's folder writable, and the volume able to rename without
+  replacing a file (`RENAME_EXCL`); otherwise the video fails at once with the reason (exFAT, FAT and network drives
+  may not qualify, and a volume without a UUID cannot be used). The new file is written to a `RoomyShrink-…` folder
+  inside that private folder and checked against the original: the same number of video, audio and other tracks, the
+  same number of audio channels, the same length overall and per track (within 0.5 seconds), the same rotation (0,
+  90, 180 or 270 degrees, so an upside-down or square video shows too), the picture turned the same way with the
+  expected size (within 4 pixels), and HEVC. A file that fails the check is removed and the row says "The new file did
+  not pass its check"; a file that passes but is not at least 10% smaller is removed and the row says "Already
+  compact". In both cases the original is not changed. A kept file then gets the original's extended attributes,
+  Finder tags and access list (`copyfile`), its creation and modification dates and, last, its permissions, and is
+  flushed to the disk itself (`F_FULLFSYNC`) and checked to be the same file (inode and size). The original is never
+  moved into a hidden folder:
   1. If the original changed in any way meanwhile (inode, size, or modification and status change times to the
      nanosecond), the new file is removed and nothing else happens.
   2. The original is renamed beside itself to "Name (original).mov" (or "Name (original 2).mov" and so on, a free
      name; `renamex_np` with `RENAME_EXCL`), so it stays visible.
   3. The new file is renamed from the private folder to the video's path, also with `RENAME_EXCL`. If that fails, the
-     original is renamed back and the new file removed; if even that fails, the original stays visible as "Name
-     (original).mov" and the message says so.
+     original is renamed back and the new file removed. If even that fails, the message says where the original
+     really is: beside the video as "Name (original).mov" (the journal note is kept, so the sweep renames it back
+     later), or no longer there if another app moved it.
   4. "Name (original).mov" goes to the Trash, so Put Back returns it beside the video. If the Trash refuses it, it
-     stays beside the video, the row says "Original kept" with the reason, and nothing is counted as freed.
+     stays beside the video, the row says "Original kept" with the reason, and nothing is counted as freed (if the
+     Trash reports an error after all but the file is gone, the message says to look for it in the Trash).
 
-  Only the new file is ever deleted, and only when its recorded device and inode match; anything else found in the
-  private folder goes to the Trash. A journal in `~/Library/Application Support/Roomy/ShrinkInProgress` notes each
-  step before it happens (each note is flushed to disk; if a note cannot be written before the original is renamed,
-  the video stops with nothing changed). After a crash or forced quit, the next launch, and the end of every pass,
-  finish what is left: the new file is removed from the private folder, an original renamed beside an empty path is
-  renamed back, and an original whose new file is at the video's path (same inode as noted) goes to the Trash.
-  A note stays until its cleanup is confirmed, notes for a disk that is not mounted wait for it, and notes of a
-  RoomyDisk still running (the same process id and start time) are left alone. Quitting while it works asks first,
-  then stops and waits until the current video is cleaned up. The space is freed when you empty the Trash, and each
-  video shows "Frees … when you empty the Trash"; every shrink is listed in Space Freed. Return never starts the work.
-  Finished rows show the space counting up with a check; with Reduce Motion it just appears.
+  Only the new file is ever deleted, and only when it is on the noted volume with the noted inode; anything else
+  found in its `RoomyShrink-…` folder goes to the Trash, and only that folder (and the private folder above it, if
+  empty) is removed, with `rmdir`. A journal in `~/Library/Application Support/Roomy/ShrinkInProgress` notes each step
+  before it happens; each note is flushed to the disk itself (`F_FULLFSYNC`) with its folder synced, and if a note
+  cannot be written before the original is renamed, the video stops with nothing changed. After a crash or forced
+  quit, the next launch, and the end of every pass, finish what is left: the new file is removed from the
+  `RoomyShrink-…` folder, an original renamed beside an empty path is renamed back, and an original whose new file is
+  at the video's path (the same volume and inode as noted) goes to the Trash. Volumes are recognised by their UUID,
+  wherever they are mounted now, and folders are followed through links. The video's side and the work folder are
+  each finished whenever their own volume is mounted, even if the video's folder has moved. A note stays until its
+  cleanup is confirmed on the noted volume; notes for a volume that no mounted volume has the UUID of wait for it; and
+  notes of a RoomyDisk still running (the same process id and start time, or the same process id when the start time
+  could not be read) are left alone. Quitting while it works asks once (asking to quit again meanwhile does not ask
+  again), then stops and waits until the current video is cleaned up; the end-of-pass sweep is skipped, or waited for
+  at most 2 seconds if it is already running, and what it leaves waits for the next launch. The space is freed when
+  you empty the Trash, and each video shows "Frees … when you empty the Trash"; every shrink is listed in Space Freed.
+  Return never starts the work. Finished rows show the space counting up with a check; with Reduce Motion it just
+  appears.
 - **Cloud Space** (below Space Hunters in the sidebar, the toolbar, or ⇧⌘L, "Free Up Cloud Space…") frees space
   without deleting anything: it removes the downloaded copies of files kept in **iCloud Drive** (and apps' iCloud
   folders in `~/Library/Mobile Documents`) and in **Dropbox, OneDrive, Google Drive and Box** (`~/Library/CloudStorage`).

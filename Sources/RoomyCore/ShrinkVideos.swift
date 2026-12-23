@@ -338,6 +338,8 @@ public struct ShrinkVideosService: Sendable {
     var rename: @Sendable (String, String) throws -> Void = { try ShrinkVideosService.renameFile($0, $1) }
     /// Copies metadata, dates and permissions from the original to the new file. Tests make it fail.
     var copyAttributes: @Sendable (String, String) throws -> Void = { try ShrinkVideosService.copyMetadata(from: $0, to: $1) }
+    /// Stores the checked file on the disk itself. Tests make it fail.
+    var flushToDisk: @Sendable (String) throws -> Void = { try ShrinkVideosService.flushFile($0) }
     /// Called right before the original is renamed; tests change the original here.
     var beforeRename: @Sendable (String) -> Void = { _ in }
     /// Tests stop the run after this step, leaving everything as a crash would.
@@ -439,14 +441,26 @@ public struct ShrinkVideosService: Sendable {
         return nil
     }
 
-    /// Why the new file cannot be made next to this video, or nil when it can: the work folder must be on the
-    /// video's disk, the video's folder writable, and the disk able to rename without replacing.
-    func placeProblem(video path: String, workFolder: String) -> String? {
+    /// Where the new file can be made next to this video, or why it cannot: the work folder must be on the video's
+    /// volume (the same volume UUID), the video's folder writable, and the volume able to rename without replacing.
+    func place(video path: String, workFolder: String) -> Result<ShrinkVolume.Info, PlaceProblem> {
         let folder = (path as NSString).deletingLastPathComponent
-        guard let video = FileIdentity(path: path), let work = FileIdentity(path: workFolder) else {
-            return String(localized: "The disk could not be read.")
+        guard let video = ShrinkVolume.info(ofFolder: folder), let work = ShrinkVolume.info(ofFolder: workFolder) else {
+            return .failure(PlaceProblem(String(localized: "The disk could not be read.")))
         }
-        if video.device != work.device { return String(localized: "This disk has no private folder for the smaller copy.") }
+        if video.uuid != work.uuid {
+            return .failure(PlaceProblem(String(localized: "This disk has no private folder for the smaller copy.")))
+        }
+        if let problem = placeProblem(folder: folder) { return .failure(PlaceProblem(problem)) }
+        return .success(video)
+    }
+
+    struct PlaceProblem: Error {
+        let message: String
+        init(_ message: String) { self.message = message }
+    }
+
+    private func placeProblem(folder: String) -> String? {
         if FileNameBytes.withPath(folder, { access($0, W_OK) }) != 0 {
             return String(localized: "The video's folder cannot be changed.")
         }
@@ -505,15 +519,18 @@ public struct ShrinkVideosService: Sendable {
         } catch {
             return failed(String(format: String(localized: "There is no place on this disk for the smaller copy: %@ The original was not changed."), error.localizedDescription))
         }
-        if let problem = placeProblem(video: path, workFolder: replacement) {
+        let volume: ShrinkVolume.Info
+        switch place(video: path, workFolder: replacement) {
+        case .success(let info): volume = info
+        case .failure(let problem):
             ShrinkJournal.removeEmptyFolder(replacement)
-            return failed(problem)
+            return failed(problem.message)
         }
         let workFolder = DiskScanner.join(replacement, Self.temporaryPrefix + UUID().uuidString)
         let encoded = DiskScanner.join(workFolder, "encoded." + (path as NSString).pathExtension)
         let entryID = UUID().uuidString
-        var entry = ShrinkJournal.Entry(process: .current, video: path, device: identity.device,
-                                        originalInode: identity.inode, workFolder: workFolder)
+        var entry = ShrinkJournal.Entry(process: .current, video: path, volume: volume, originalInode: identity.inode,
+                                        workFolder: workFolder, workVolume: volume)
         var entryWritten = false
         do {
             try journal?.write(entry, id: entryID)
@@ -546,7 +563,6 @@ public struct ShrinkVideosService: Sendable {
         }
         if let made = FileIdentity(path: encoded) {
             entry.encodedInode = made.inode
-            entry.encodedDevice = made.device
             if (try? journal?.write(entry, id: entryID)) == nil, journal != nil {
                 return give(.failed(noJournal))
             }
@@ -572,6 +588,14 @@ public struct ShrinkVideosService: Sendable {
             try copyAttributes(path, encoded)
         } catch {
             return give(.failed(String(format: String(localized: "The dates and tags could not be copied: %@ The original was not changed."), error.localizedDescription)))
+        }
+        // On the disk itself before the original is touched, and still the file that was checked.
+        do {
+            try flushToDisk(encoded)
+            guard let flushed = FileIdentity(path: encoded), flushed.inode == entry.encodedInode,
+                  flushed.size == Int64(made.length) else { throw POSIXError(.EIO) }
+        } catch {
+            return give(.failed(String(format: String(localized: "The new file could not be saved to the disk: %@ The original was not changed."), error.localizedDescription)))
         }
         if crashAfter == .verified { return result(.cancelled) }
         if Task.isCancelled { return give(.cancelled) }
@@ -602,12 +626,17 @@ public struct ShrinkVideosService: Sendable {
             try rename(encoded, path)
         } catch {
             let reason = error.localizedDescription
-            if (try? rename(aside, path)) != nil {
+            _ = try? rename(aside, path)
+            // Say where the original really is.
+            if FileIdentity(path: path)?.inode == identity.inode {
                 return give(.failed(String(format: String(localized: "The new file could not take the original's place: %@ The original was not changed."), reason)))
             }
-            // The entry stays, so the sweep renames the original back once it can.
-            ShrinkJournal.cleanWorkFolder(of: entry, trasher: trasher)
-            return result(.failed(String(format: String(localized: "The new file could not take the original's place: %@ The original is kept beside it as “%@”."), reason, (aside as NSString).lastPathComponent)))
+            if FileIdentity(path: aside)?.inode == identity.inode {
+                // The entry stays, so the sweep renames the original back once it can.
+                ShrinkJournal.cleanWorkFolder(of: entry, trasher: trasher)
+                return result(.failed(String(format: String(localized: "The new file could not take the original's place: %@ The original is kept beside it as “%@”."), reason, (aside as NSString).lastPathComponent)))
+            }
+            return give(.failed(String(format: String(localized: "The new file could not take the original's place: %@ The original is no longer at “%@”; another app may have moved it."), reason, (aside as NSString).lastPathComponent)))
         }
         if crashAfter == .newInPlace { return result(.cancelled) }
 
@@ -617,7 +646,10 @@ public struct ShrinkVideosService: Sendable {
             trashed = try trasher.moveToTrash(path: aside)
         } catch {
             cleanUp()
-            return ShrinkResult(path: path, originalBytes: bytes, newBytes: newBytes, outcome: .shrunkOriginalKept(String(format: String(localized: "The video was shrunk, but the original could not be moved to the Trash: %@ It is kept beside it as “%@”."), error.localizedDescription, (aside as NSString).lastPathComponent)))
+            let message = FileIdentity(path: aside)?.inode == identity.inode
+                ? String(format: String(localized: "The video was shrunk, but the original could not be moved to the Trash: %@ It is kept beside it as “%@”."), error.localizedDescription, (aside as NSString).lastPathComponent)
+                : String(format: String(localized: "The video was shrunk, but moving the original to the Trash reported a problem: %@ It is no longer beside the video; look for “%@” in the Trash."), error.localizedDescription, (aside as NSString).lastPathComponent)
+            return ShrinkResult(path: path, originalBytes: bytes, newBytes: newBytes, outcome: .shrunkOriginalKept(message))
         }
         if crashAfter == .originalTrashed { return result(.cancelled) }
         cleanUp()
@@ -648,6 +680,16 @@ public struct ShrinkVideosService: Sendable {
         let url = try FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask,
                                               appropriateFor: FileNameBytes.fileURL(path), create: true)
         return FileNameBytes.path(of: url)
+    }
+
+    /// Asks the disk to store the file's data and attributes (`F_FULLFSYNC`, or `fsync` where that is not supported).
+    static func flushFile(_ path: String) throws {
+        #if canImport(Darwin)
+        let fd = FileNameBytes.withPath(path) { open($0, O_RDONLY) }
+        guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        defer { close(fd) }
+        try ShrinkJournal.flush(fd)
+        #endif
     }
 
     /// Renames a file without ever replacing one that is already there.

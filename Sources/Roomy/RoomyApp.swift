@@ -143,16 +143,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// so no unfinished file is left and an original is never left half replaced.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         MainActor.assumeIsolated {
-            guard let shrink = MainWindow.model?.shrinkVideos, shrink.isWorking else { return .terminateNow }
+            guard let shrink = MainWindow.model?.shrinkVideos else { return .terminateNow }
+            // A quit already under way answers once, when it is done; asking again would reply twice.
+            guard shrink.quitGate.begin() else { return .terminateLater }
+            guard shrink.isWorking else {
+                shrink.quitGate.cancel()
+                return .terminateNow
+            }
             let alert = NSAlert()
             alert.messageText = String(localized: "Stop shrinking videos and quit?")
             alert.informativeText = String(localized: "The video being shrunk now is left as it was. Videos already shrunk stay shrunk.")
             alert.addButton(withTitle: String(localized: "Stop and Quit"))
             alert.addButton(withTitle: String(localized: "Keep Shrinking"))
-            guard alert.runModal() == .alertFirstButtonReturn else { return .terminateCancel }
+            guard alert.runModal() == .alertFirstButtonReturn else {
+                shrink.quitGate.cancel()
+                return .terminateCancel
+            }
             // It may have finished while the alert was open.
             guard shrink.isWorking else { return .terminateNow }
-            shrink.stop { NSApp.reply(toApplicationShouldTerminate: true) }
+            let gate = shrink.quitGate
+            shrink.stop(quitting: true) { gate.reply { NSApp.reply(toApplicationShouldTerminate: true) } }
             return .terminateLater
         }
     }

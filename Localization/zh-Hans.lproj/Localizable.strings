@@ -1919,3 +1919,6 @@
 "This disk cannot rename files safely (it may be formatted as exFAT or FAT, or be a network drive)." = "此磁盘无法安全地重命名文件（可能是 exFAT 或 FAT 格式，或是网络驱动器）。";
 "This disk has no private folder for the smaller copy." = "此磁盘没有用于较小副本的私有文件夹。";
 "Original kept" = "已保留原件";
+"The new file could not be saved to the disk: %@ The original was not changed." = "无法将新文件保存到磁盘：%@ 原件未被更改。";
+"The new file could not take the original's place: %@ The original is no longer at “%@”; another app may have moved it." = "新文件无法替换原件的位置：%@ 原件已不在“%@”；可能被其他应用移动了。";
+"The video was shrunk, but moving the original to the Trash reported a problem: %@ It is no longer beside the video; look for “%@” in the Trash." = "视频已缩小，但将原件移到废纸篓时出现问题：%@ 原件已不在视频旁边；请在废纸篓中查找“%@”。";

@@ -1919,3 +1919,6 @@
 "This disk cannot rename files safely (it may be formatted as exFAT or FAT, or be a network drive)." = "Ce disque ne peut pas renommer des fichiers en toute sécurité (il est peut-être formaté en exFAT ou FAT, ou c’est un disque réseau).";
 "This disk has no private folder for the smaller copy." = "Ce disque n’a pas de dossier privé pour la copie plus petite.";
 "Original kept" = "Original conservé";
+"The new file could not be saved to the disk: %@ The original was not changed." = "Le nouveau fichier n’a pas pu être enregistré sur le disque : %@ L’original n’a pas été modifié.";
+"The new file could not take the original's place: %@ The original is no longer at “%@”; another app may have moved it." = "Le nouveau fichier n’a pas pu prendre la place de l’original : %@ L’original n’est plus à « %@ » ; une autre app l’a peut-être déplacé.";
+"The video was shrunk, but moving the original to the Trash reported a problem: %@ It is no longer beside the video; look for “%@” in the Trash." = "La vidéo a été réduite, mais le déplacement de l’original vers la Corbeille a signalé un problème : %@ Il n’est plus à côté de la vidéo ; cherchez « %@ » dans la Corbeille.";

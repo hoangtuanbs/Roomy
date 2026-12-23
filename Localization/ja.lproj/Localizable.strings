@@ -1919,3 +1919,6 @@
 "This disk cannot rename files safely (it may be formatted as exFAT or FAT, or be a network drive)." = "このディスクでは安全に名前を変更できません（exFATまたはFATでフォーマットされているか、ネットワークドライブの可能性があります）。";
 "This disk has no private folder for the smaller copy." = "このディスクには小さいコピー用の非公開フォルダがありません。";
 "Original kept" = "オリジナルを保持";
+"The new file could not be saved to the disk: %@ The original was not changed." = "新しいファイルをディスクに保存できませんでした: %@ オリジナルは変更されていません。";
+"The new file could not take the original's place: %@ The original is no longer at “%@”; another app may have moved it." = "新しいファイルをオリジナルの場所に置けませんでした: %@ オリジナルは“%@”にはもうありません。別のアプリが移動した可能性があります。";
+"The video was shrunk, but moving the original to the Trash reported a problem: %@ It is no longer beside the video; look for “%@” in the Trash." = "ビデオは縮小されましたが、オリジナルをゴミ箱に入れる際に問題が発生しました: %@ オリジナルはもうビデオの隣にはありません。ゴミ箱で“%@”を探してください。";
