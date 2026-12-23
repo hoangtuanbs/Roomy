@@ -2,7 +2,6 @@ import AppKit
 import Observation
 import RoomyCore
 import SwiftUI
-import WidgetKit
 
 enum ContentTab: String, CaseIterable, Identifiable {
     case folders = "Folders"
@@ -309,6 +308,7 @@ final class AppModel {
             autoCheck.start()
             startAutoClean()
             UsageMonitor.shared.start()
+            WidgetRefresher.start()
         }
         if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
             let output = (args[i + 1] as NSString).expandingTildeInPath
@@ -616,8 +616,6 @@ final class AppModel {
     func refreshDiskOverview() {
         guard let tree else { return }
         diskOverview.refresh(scanRoot: tree.rootPath, scanned: tree.size(ScanTree.root))
-        // The desktop widget shows the new free space now instead of at its next 15-minute reading.
-        WidgetCenter.shared.reloadTimelines(ofKind: "FreeSpace")
     }
 
     func cancelScan() {

@@ -64,6 +64,16 @@ public struct FreeSpaceGlance: Sendable, Equatable, Codable, Identifiable {
         }
     }
 
+    /// How far free space must move before the app asks the widget for a fresh reading.
+    public static let refreshStep: Int64 = 500_000_000
+
+    /// True when the widget should read again: the first reading, or free space moved by `refreshStep` or more
+    /// either way since the one the widget last showed.
+    public static func shouldRefresh(lastShown: Int64?, now: Int64) -> Bool {
+        guard let lastShown else { return true }
+        return abs(now - lastShown) >= refreshStep
+    }
+
     /// Sample drives, for the widget gallery and previews.
     public static let samples: [FreeSpaceGlance] = [
         FreeSpaceGlance(path: "/", name: "Macintosh HD", isStartup: true,

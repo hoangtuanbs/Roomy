@@ -39,14 +39,38 @@ struct FreeSpaceProvider: TimelineProvider {
     }
 
     static func read() async -> FreeSpaceEntry {
-        // A shorter deadline than the app's: the widget has only a few seconds to answer.
-        let volumes = await VolumeLister(responseTimeout: 1).list()
+        let volumes = await VolumeLister(source: WidgetVolumeSource()).list()
         var drives = FreeSpaceGlance.pick(from: volumes, limit: driveLimit)
         if drives.isEmpty, let space = DiskSpace.read(forPath: "/", scanned: 0) {
             drives = [FreeSpaceGlance(path: "/", name: String(localized: "Startup disk"), isStartup: true,
                                       totalBytes: space.total, freeBytes: space.availableForImportantUsage)]
         }
         return FreeSpaceEntry(date: .now, drives: drives)
+    }
+}
+
+/// The Mac's drives as the widget reads them. The widget has only a few seconds to answer, so network shares and disk
+/// images, which it does not show, are left out before anything is read, and each drive but the startup disk gets a
+/// second to answer. A drive that does not (a sleeping hard disk) shows the numbers the kernel already knows.
+struct WidgetVolumeSource: VolumeSource {
+    static let deadline: TimeInterval = 1
+    private let system = SystemVolumeSource()
+
+    func mounts() -> [MountRecord] {
+        system.mounts().filter { $0.isLocal && !$0.isDiskImage }
+    }
+
+    func properties(ofVolumeAt path: String) -> VolumeProperties? {
+        if path == "/" { return system.properties(ofVolumeAt: path) }
+        let system = self.system
+        return TimeLimit.run(seconds: Self.deadline, stuck: .shared, volume: path) {
+            Reading(properties: system.properties(ofVolumeAt: path))
+        }?.properties
+    }
+
+    /// Not optional itself, since TimeLimit's nil means the read ran out of time.
+    private struct Reading: Sendable {
+        let properties: VolumeProperties?
     }
 }
 

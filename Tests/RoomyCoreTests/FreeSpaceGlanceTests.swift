@@ -65,4 +65,11 @@ final class FreeSpaceGlanceTests: XCTestCase {
         XCTAssertEqual(FreeSpaceGlance.samples.first?.isStartup, true)
         XCTAssertEqual(Set(FreeSpaceGlance.samples.map(\.level)), [.plenty, .low])
     }
+
+    func testTheWidgetRefreshesOnlyWhenFreeSpaceMovedEnough() {
+        XCTAssertTrue(FreeSpaceGlance.shouldRefresh(lastShown: nil, now: 100 * gb))
+        XCTAssertFalse(FreeSpaceGlance.shouldRefresh(lastShown: 100 * gb, now: 100 * gb + 499_999_999))
+        XCTAssertTrue(FreeSpaceGlance.shouldRefresh(lastShown: 100 * gb, now: 100 * gb + 500_000_000))
+        XCTAssertTrue(FreeSpaceGlance.shouldRefresh(lastShown: 100 * gb, now: 99 * gb))
+    }
 }

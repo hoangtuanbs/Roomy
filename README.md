@@ -230,7 +230,8 @@ A macOS app that shows what is using space on your disk and helps you free it up
 - **Desktop widget**: right-click the desktop, choose **Edit Widgets…** and search for RoomyDisk. **Free space** comes
   in three sizes: a ring with the startup disk's free space (small), the ring plus two more drives (medium), and used,
   free and size with every drive (large). It turns amber when a disk is getting full and red when it is almost full,
-  reads the drives every 15 minutes and right after RoomyDisk frees space, and opens RoomyDisk when clicked. It runs
+  reads the drives every 15 minutes, and within half a minute of a change of 0.5 GB or more while RoomyDisk runs (any
+  clean, an emptied Trash, Auto Clean), and opens RoomyDisk when clicked. It runs
   in the App Sandbox and reads nothing but free space.
 - **Menu bar** (on by default, turn it off in Settings › General): an icon in the menu bar shows the startup disk and any
   external disks with a bar for how full they are, their free space and a health dot, refreshed every minute and when you open it.
