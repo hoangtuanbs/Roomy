@@ -193,6 +193,14 @@ final class SystemDataBreakdownTests: XCTestCase {
         XCTAssertLessThan(tree.listings, 10, "it kept reading after the deadline")
     }
 
+    func testCancelledWalkStops() {
+        let tree = FakeTree()
+        for i in 0..<50 { tree.add("\(home)/Library/Caches/f\(i)/file", 10) }
+        let m = SystemDataMeasurer(reader: tree, home: home, isCancelled: { true }).measureNow(.userCaches)
+        XCTAssertEqual(m.size, .timedOut(0))
+        XCTAssertEqual(tree.listings, 0)
+    }
+
     func testStuckDiskIsLeftBehindByTheHardLimit() async {
         let tree = FakeTree(files: ["/private/var/vm/swapfile0": 1_000])
         tree.listDelay = 3

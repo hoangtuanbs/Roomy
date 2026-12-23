@@ -164,9 +164,14 @@ public struct DiskSystemDataReader: SystemDataFileReader {
     }
 
     public func list(_ path: String) -> SystemDataListing {
-        let fd = FileNameBytes.withPath(path) { open($0, O_RDONLY | O_DIRECTORY | O_CLOEXEC) }
+        // errno is read right after open, before anything else can change it.
+        var code: Int32 = 0
+        let fd = FileNameBytes.withPath(path) { cPath -> Int32 in
+            let result = open(cPath, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+            if result < 0 { code = errno }
+            return result
+        }
         if fd < 0 {
-            let code = errno
             if code == ENOENT || code == ENOTDIR { return .missing }
             return .denied(SystemDataLocations.access(forErrno: code, fullDiskAccess: fullDiskAccess))
         }
@@ -277,13 +282,18 @@ public struct SystemDataMeasurer: Sendable {
     /// How long one piece may take. A piece that runs out shows what it found so far, marked as unfinished.
     public var timeLimit: TimeInterval
     public var now: @Sendable () -> Date
+    /// Asked between folders: true stops the walk. The walk runs on a thread of its own, outside the task that
+    /// waits for it, so task cancellation alone does not reach it.
+    public var isCancelled: @Sendable () -> Bool
 
     public init(reader: SystemDataFileReader, home: String, timeLimit: TimeInterval = 20,
-                now: @escaping @Sendable () -> Date = { Date() }) {
+                now: @escaping @Sendable () -> Date = { Date() },
+                isCancelled: @escaping @Sendable () -> Bool = { false }) {
         self.reader = reader
         self.locations = SystemDataLocations(home: home)
         self.timeLimit = timeLimit
         self.now = now
+        self.isCancelled = isCancelled
     }
 
     /// Measures one piece. The walk stops itself at the time limit; a call stuck inside the file system (which cannot
@@ -318,7 +328,7 @@ public struct SystemDataMeasurer: Sendable {
         var stack = [path]
         var first = true
         while let folder = stack.popLast() {
-            if now() >= deadline || Task.isCancelled { return .timedOut(total) }
+            if now() >= deadline || isCancelled() || Task.isCancelled { return .timedOut(total) }
             switch reader.list(folder) {
             case .missing:
                 break

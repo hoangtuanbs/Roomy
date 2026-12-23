@@ -18,6 +18,8 @@ final class SystemDataModel {
     private(set) var hasFullDiskAccess = true
     private var measurements: [SystemDataKind: SystemDataMeasurement] = [:]
     private var task: Task<Void, Never>?
+    /// Stops the walks of the last measuring, which run on threads of their own.
+    private var stop = StopFlag()
     private var generation = 0
     private var hidden: Int64 = 0
     private var purgeable: Int64 = 0
@@ -36,6 +38,8 @@ final class SystemDataModel {
     /// folders were already found, so they are not counted twice.
     func load(space: DiskSpace, isWholeDisk: Bool, snapshotCount: Int?, tree: ScanTree?, fullDiskAccess: Bool, home: String) {
         task?.cancel()
+        stop.set()
+        stop = StopFlag()
         generation += 1
         let current = generation
         self.isWholeDisk = isWholeDisk
@@ -47,8 +51,9 @@ final class SystemDataModel {
         measurements = [:]
         phase = .measuring
         rebuild()
+        let flag = stop
         let measurer = SystemDataMeasurer(reader: DiskSystemDataReader(fullDiskAccess: fullDiskAccess), home: home,
-                                          timeLimit: timeLimit)
+                                          timeLimit: timeLimit, isCancelled: { flag.isSet })
         task = Task {
             await withTaskGroup(of: SystemDataMeasurement.self) { group in
                 for kind in SystemDataKind.measured {
@@ -70,6 +75,7 @@ final class SystemDataModel {
 
     func cancel() {
         task?.cancel()
+        stop.set()
         generation += 1
         if phase == .measuring { phase = measurements.isEmpty ? .idle : .ready }
     }
@@ -78,4 +84,14 @@ final class SystemDataModel {
         breakdown = SystemDataBreakdown.make(measurements: Array(measurements.values), hidden: hidden,
                                              purgeable: purgeable, snapshotCount: snapshotCount, foundByScan: lookup)
     }
+}
+
+/// A flag the measuring threads read to stop early.
+final class StopFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+
+    var isSet: Bool { lock.withLock { value } }
+
+    func set() { lock.withLock { value = true } }
 }
