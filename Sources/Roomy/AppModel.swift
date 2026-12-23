@@ -1021,6 +1021,13 @@ final class AppModel {
         CSVExporter.save(tree: tree, folder: currentFolder, depth: depth)
     }
 
+    /// Saves the space report of the scan as one HTML file, to send to someone who can help.
+    func exportSpaceReport() {
+        guard let tree else { return }
+        SpaceReportExporter.save(.init(tree: tree, disk: diskOverview.space,
+                                       diskName: diskOverview.volumeName, scannedAt: scannedAt))
+    }
+
     func openSmartClean() {
         showSmartClean = true
         if !smartClean.isBusy { smartClean.scan(tree: state.isScanning ? nil : tree) }

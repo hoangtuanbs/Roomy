@@ -90,7 +90,7 @@ public enum SpaceReport {
             body += "<p class=\"empty\">\(escape(String(localized: "Nothing was found in this folder.")))</p>\n"
         }
 
-        let footer = String(format: String(localized: "Made with RoomyDisk on %@. Everything in this file is in it; nothing was uploaded."),
+        let footer = String(format: String(localized: "Made with RoomyDisk on %@. This file is self-contained and nothing was uploaded."),
                             dateText(input.madeAt))
 
         var html = "<!DOCTYPE html>\n<html lang=\"\(escape(options.language))\">\n<head>\n"

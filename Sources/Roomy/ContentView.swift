@@ -291,6 +291,8 @@ struct HeroHeader: View {
                         Button("Up to 2 Levels Deep") { model.exportCSV(depth: 2) }
                         Button("Up to 3 Levels Deep") { model.exportCSV(depth: 3) }
                         Button("Up to 5 Levels Deep") { model.exportCSV(depth: 5) }
+                        Divider()
+                        Button("Save Space Report…") { model.exportSpaceReport() }
                     } label: {
                         HeaderIcon(symbol: "square.and.arrow.up")
                     }

@@ -31,6 +31,8 @@ struct RoomyApp: App {
                 Button("Export as CSV…") { model.exportCSV(depth: 1) }
                     .keyboardShortcut("e", modifiers: [.command, .shift])
                     .disabled(model.tree == nil)
+                Button("Save Space Report…") { model.exportSpaceReport() }
+                    .disabled(model.tree == nil)
                 Divider()
                 // Like Finder: ⌘⌫ asks to move the selected item to the Trash.
                 Button("Move to Trash") { model.trashSelection() }

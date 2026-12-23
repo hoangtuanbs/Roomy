@@ -112,6 +112,7 @@ final class FlowTest {
         await run("free-purgeable") { try await self.freePurgeableScenario() }
         await run("csv-export") { try await self.csvScenario() }
         await run("find-in-scan") { try await self.findInScanScenario() }
+        await run("space-report") { try await self.spaceReportScenario() }
         await run("notification-route") { try await self.notificationScenario() }
         await run("settings") { try await self.settingsScenario() }
         await run("welcome") { try await self.welcomeScenario() }
@@ -2367,6 +2368,21 @@ final class FlowTest {
 
         find.clear()
         try expect(!find.isActive && find.results(in: tree) == nil, "clearing the search left results behind")
+    }
+
+    /// The space report of the sandbox scan is one self-contained HTML file: it lists the scanned folder's biggest
+    /// items, has no scripts or links, and is written without a save panel.
+    private func spaceReportScenario() async throws {
+        let tree = try self.tree
+        let url = URL(fileURLWithPath: state + "/space-report.html")
+        let source = SpaceReportExporter.Source(tree: tree, disk: model.diskOverview.space,
+                                                diskName: model.diskOverview.volumeName, scannedAt: model.scannedAt)
+        try await SpaceReportExporter.write(source, options: SpaceReportExporter.options(hideUserName: true), to: url)
+        let html = try String(contentsOf: url, encoding: .utf8)
+        try expect(html.hasPrefix("<!DOCTYPE html>"), "the report does not start with the HTML doctype")
+        try expect(html.contains("<table") && html.contains("<svg"), "the report has no tables or charts")
+        try expect(html.contains("Movies"), "the report does not list the Movies folder")
+        try expect(!html.contains("<script") && !html.contains("http"), "the report has a script or a URL")
     }
 
     /// Export as CSV writes a header and a row for each item of the open folder, and with depth 2 the items inside.
