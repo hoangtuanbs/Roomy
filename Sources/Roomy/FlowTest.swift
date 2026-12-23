@@ -83,6 +83,7 @@ final class FlowTest {
         await run("compress-and-clean") { try await self.compressScenario() }
         await run("space-hunters") { try await self.spaceHuntersScenario() }
         await run("duplicates") { try await self.duplicatesScenario() }
+        await run("duplicate-folders") { try await self.duplicateFoldersScenario() }
         await run("uninstaller") { try await self.uninstallerScenario() }
         await run("removed-app-leftovers") { try await self.orphansScenario() }
         await run("login-items") { try await self.loginItemsScenario() }
@@ -1075,6 +1076,48 @@ final class FlowTest {
         try checkTrashed(report.results)
         try expect(copies.filter(exists).count == 1, "\(copies.filter(exists).count) copies are left")
         try expect(try isRemoved(ticked[0]), "the moved copy is still in the scan")
+    }
+
+    /// Duplicates › Folders finds a folder and its copy (with a different .DS_Store), keeps the original, and moves
+    /// the copy to the Trash after the check on disk. A folder that only shares a name is offered for review only.
+    private func duplicateFoldersScenario() async throws {
+        let base = try sandboxed(home + "/Folder Copies")
+        defer { try? FileManager.default.removeItem(atPath: base) }
+        for folder in ["Trip", "Trip copy"] {
+            try write("Folder Copies/\(folder)/day1.raw", bytes: 700_000, fill: 21)
+            try write("Folder Copies/\(folder)/day2/beach.raw", bytes: 500_000, fill: 22)
+        }
+        try write("Folder Copies/Trip/.DS_Store", bytes: 6_148, fill: 23)
+        try write("Folder Copies/Trip copy/.DS_Store", bytes: 8_196, fill: 24)
+        let original = base + "/Trip", copy = base + "/Trip copy"
+
+        let duplicates = model.duplicates
+        let folders = duplicates.folders
+        model.openDuplicates()
+        try await expectSheet("Duplicates")
+        try await waitUntil("the file search", limit: 60) { !duplicates.isBusy }
+        duplicates.mode = .folders
+        duplicates.scan(tree: nil, folder: base)
+        try await waitUntil("the folder search", limit: 60) { folders.phase == .ready }
+        try expect(folders.errorMessage == nil, "Duplicate folders failed: \(folders.errorMessage ?? "")")
+        try expect(folders.groups.count == 1 && Set(folders.groups[0].folders.map(\.path)) == [original, copy],
+                   "groups: \(folders.groups.map { $0.folders.map(\.path) })")
+        let pairs = folders.removablePairs
+        try expect(pairs.map(\.copy.path) == [copy] && pairs.map(\.original) == [original],
+                   "ticked: \(pairs.map(\.copy.path)), kept: \(pairs.map(\.original))")
+        // The clean starts from the review, which closes as it starts.
+        folders.showReview = true
+        try? await Task.sleep(for: .milliseconds(500))
+        folders.clean()
+        try await waitUntil("the clean", limit: 30) { folders.phase == .done }
+        guard let report = folders.report else { throw Failure("no report") }
+        try expect(report.tool == .duplicates, "the clean is noted for \(String(describing: report.tool))")
+        try expect(report.results.map(\.path) == [copy], "moved: \(report.results.map(\.path))")
+        try checkTrashed(report.results)
+        try expect(exists(original + "/day2/beach.raw"), "the kept folder is gone")
+        try expect(folders.groups.isEmpty, "the cleaned group is still listed")
+        try expect(!folders.showReview, "the review is still open")
+        duplicates.mode = .files
     }
 
     /// The Uninstaller lists the fake app, finds its leftovers and moves them with the app.
