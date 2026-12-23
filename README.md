@@ -78,6 +78,23 @@ A macOS app that shows what is using space on your disk and helps you free it up
   files and caches are freed by macOS itself when an app needs room; Storage Settings is a click away). RoomyDisk
   does not fill the disk with a temporary file to force macOS to purge: that only works when the disk is nearly full
   and writes gigabytes to the SSD. Removed snapshots cannot be brought back, so it asks first.
+- **What's in System Data** (click the hidden part of the disk overview and choose **What's in System Data?**, or
+  the button at the top of the card) breaks the hidden and purgeable space, what Storage Settings calls the gray
+  "System Data", into measured pieces: swap files and the sleep image (`/private/var/vm`), local snapshots,
+  purgeable space, iPhone and iPad backups, iOS software and macOS installers (`~/Library/iTunes/* Software Updates`,
+  `/Library/Updates`, `Install macOS*.app`), Apple Intelligence and other on-device assets (`/System/Library/AssetsV2`,
+  `/private/var/MobileAsset`), logs and diagnostic reports (`/private/var/log`, `/Library/Logs`, `~/Library/Logs`),
+  caches (`~/Library/Caches`), developer data (`~/Library/Developer`), Docker's disk image and virtual machines, and
+  Mail. An animated bar shows each piece in its colour, growing in one after another, and a list gives each piece's
+  size (counting up), what it is, and the tool that handles it: **Free Purgeable Space…**, the snapshot list,
+  Space Hunters, Developer Space, Smart Clean or **Show in Finder**, or "Managed by macOS" for what only macOS can
+  change. **Still unexplained** is the rest (the macOS system volume, the recovery system, APFS's own records and
+  files RoomyDisk could not read), and is never negative. A folder the scan already found is shown with "Found by
+  the scan" and not counted again, and no folder is counted by two pieces. Sizes are read off the main thread, each
+  piece within 20 seconds, without admin rights: a folder macOS protects shows **Needs Full Disk Access**, one only an
+  administrator may read shows **Not readable**, a piece that takes too long shows "At least" what it found, and local
+  snapshot sizes, which macOS only tells administrators, show "Size unknown". Never a made-up number. It only reads;
+  nothing is removed from this sheet.
 - **Duplicates** (below Smart Clean in the sidebar, the toolbar, or ⇧⌘D) finds identical files of 1 MB or more in
   the current scan, or in a folder you choose. Files of the same size are compared by their first and last 64 KB, and
   only those that still match are read in full (SHA-256). Hard links, symbolic links, empty files, packages such as

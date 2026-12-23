@@ -82,6 +82,7 @@ final class FlowTest {
         await run("review-and-clean") { try await self.reviewScenario() }
         await run("compress-and-clean") { try await self.compressScenario() }
         await run("space-hunters") { try await self.spaceHuntersScenario() }
+        await run("system-data") { try await self.systemDataScenario() }
         await run("duplicates") { try await self.duplicatesScenario() }
         await run("duplicate-folders") { try await self.duplicateFoldersScenario() }
         await run("uninstaller") { try await self.uninstallerScenario() }
@@ -475,6 +476,7 @@ final class FlowTest {
         model.showSpaceChanges = false
         model.showDeveloperSpace = false
         model.showDiskHealth = false
+        model.diskOverview.showSystemData = false
         model.showHistory = false
         model.showUsageHistory = false
         model.showExplain = false
@@ -936,6 +938,28 @@ final class FlowTest {
         try expect(!hunters.selected.contains(home + "/Downloads/holiday copy.mov"), "an old download was ticked by itself")
         try expect(hunters.foundBytes > 0, "the hunt found nothing")
         hunters.now = { Date() }
+    }
+
+    /// What's in System Data: the sheet opens from the disk overview, every piece is measured within its time limit
+    /// (nothing is removed), the sandbox's iPhone backup is found, and the pieces never add up to more than the bar.
+    private func systemDataScenario() async throws {
+        let disk = model.diskOverview
+        model.refreshDiskOverview()
+        try await waitUntil("the disk overview", limit: 10) { disk.space != nil }
+        disk.openSystemData(tree: model.tree, fullDiskAccess: model.hasFullDiskAccess)
+        try await expectSheet("What's in System Data")
+        let data = disk.systemData
+        try await waitUntil("System Data to be measured", limit: 60) { data.phase == .ready }
+        guard let breakdown = data.breakdown else { throw Failure("there is no breakdown") }
+        let backups = breakdown.pieces.first { $0.kind == .deviceBackups }
+        try expect((backups?.size.knownBytes ?? 0) > 0,
+                   "the sandbox's iPhone backup was not measured: \(String(describing: backups?.size))")
+        try expect(breakdown.explained <= breakdown.total && breakdown.unexplained >= 0,
+                   "explained \(breakdown.explained), unexplained \(breakdown.unexplained) of \(breakdown.total)")
+        let width = breakdown.segments.map(\.fraction).reduce(0, +)
+        try expect(width <= 1.0001, "the bar's segments add up to \(width)")
+        try expect(SystemDataKind.measured.allSatisfy { kind in breakdown.pieces.contains { $0.kind == kind } },
+                   "pieces missing: \(SystemDataKind.measured.filter { kind in !breakdown.pieces.contains { $0.kind == kind } })")
     }
 
     /// Chat attachments, an old screen recording, a Photos library and a GarageBand library. Only the screen recording
