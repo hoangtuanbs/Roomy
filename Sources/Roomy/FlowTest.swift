@@ -928,7 +928,8 @@ final class FlowTest {
     }
 
     /// Shrink Videos on a fixture movie of its own: the sheet reads it, re-encodes it in HEVC, and the smaller file
-    /// keeps the name and modification date while the original goes to the Trash. Space Freed notes the shrink.
+    /// keeps the name and modification date while the original goes to the Trash (as "flow-shrink (original).mov").
+    /// Nothing is left beside it or in the journal, and Space Freed notes the shrink.
     private func shrinkVideosScenario() async throws {
         let path = DiskScanner.standardize(try sandboxed(home + "/Movies/Shrink Fixture/flow-shrink.mov"))
         try FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent,
@@ -959,8 +960,9 @@ final class FlowTest {
         let info = await VideoInspector.info(path: path)
         try expect(info?.isHEVC == true, "the new video is \(info?.codec ?? "unreadable")")
         let folder = (path as NSString).deletingLastPathComponent
-        let leftovers = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).filter { $0.contains(".shrinking-") }
-        try expect(leftovers.isEmpty, "temporary files were left: \(leftovers)")
+        let items = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
+        try expect(items == ["flow-shrink.mov"], "the folder holds \(items)")
+        try expect(ShrinkVideosModel.journal.entries().isEmpty, "the shrink journal still has entries")
         let history = AppEnvironment.history?.load() ?? []
         try expect(history.last?.tool == .shrinkVideos && history.last?.results.map(\.path) == [path],
                    "the history does not have the shrink")

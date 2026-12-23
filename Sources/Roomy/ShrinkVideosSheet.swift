@@ -31,7 +31,10 @@ extension AppModel {
         else { return false }
         let flags = tree.flags(node)
         if flags.contains(.removed) || flags.contains(.dataless) || flags.contains(.inaccessible) { return false }
-        return !verdict(for: node).isBlocked
+        guard !verdict(for: node).isBlocked else { return false }
+        let path = path(of: node)
+        // Cloud drives are left alone, and so are editing formats such as ProRes (Spotlight knows the codec).
+        return !CloudPlaceholder.isInCloudFolder(path) && !VideoInspector.spotlightSaysEditingFormat(path: path)
     }
 
     func openShrinkVideo(_ node: ScanTree.Index) {
@@ -136,7 +139,7 @@ private struct ShrinkVideosHeader: View {
                 EmptyView()
             case .ready:
                 ToolSheetTotal(value: Text(String(format: String(localized: "about %@"), shrink.estimatedSaving.bytes)),
-                               caption: Text("could be saved"))
+                               caption: Text("could be freed"))
                     .contentTransition(.numericText(value: Double(shrink.estimatedSaving)))
                     .animation(Motion.quick.unless(reduceMotion), value: shrink.estimatedSaving)
             case .working, .finished:
@@ -145,10 +148,10 @@ private struct ShrinkVideosHeader: View {
                         .font(.system(size: 28, weight: .bold, design: .rounded))
                         .foregroundStyle(shrink.savedBytes > 0 ? Color.green : Color.primary)
                         .animation(reduceMotion ? nil : .easeOut(duration: 0.9), value: shrink.savedBytes)
-                    Text("saved").font(.caption).foregroundStyle(.secondary)
+                    Text("freed when you empty the Trash").font(.caption).foregroundStyle(.secondary)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(String(format: String(localized: "%@ saved"), shrink.savedBytes.bytes))
+                .accessibilityLabel(String(format: String(localized: "Frees %@ when you empty the Trash"), shrink.savedBytes.bytes))
             }
         }
     }
@@ -272,7 +275,8 @@ private struct ShrinkVideoRow: View {
         let quality = model.shrinkVideos.quality
         if let result = row.result {
             if result.succeeded {
-                Text(String(format: String(localized: "%@ became %@"), result.originalBytes.bytes, result.newBytes.bytes))
+                Text(String(format: String(localized: "%@ became %@. Frees %@ when you empty the Trash."),
+                            result.originalBytes.bytes, result.newBytes.bytes, result.savedBytes.bytes))
             } else {
                 Text(result.message ?? String(localized: "Unknown error"))
             }
@@ -308,7 +312,9 @@ private struct ShrinkVideoRow: View {
         case .working(let fraction):
             return String(format: String(localized: "Shrinking, %lld percent"), Int(fraction * 100))
         case .done(let result):
-            if result.succeeded { return String(format: String(localized: "Saved %@"), result.savedBytes.bytes) }
+            if result.succeeded {
+                return String(format: String(localized: "Frees %@ when you empty the Trash"), result.savedBytes.bytes)
+            }
             return result.message ?? ""
         }
     }
@@ -348,7 +354,7 @@ private struct DoneBadge: View {
             switch result.outcome {
             case .shrunk:
                 HStack(spacing: 6) {
-                    CountingBytes(shown ? result.savedBytes : 0, suffix: String(localized: " saved"))
+                    CountingBytes(shown ? result.savedBytes : 0)
                         .font(.callout.weight(.semibold))
                         .foregroundStyle(.green)
                     Image(systemName: "checkmark.circle.fill")

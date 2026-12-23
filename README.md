@@ -202,19 +202,39 @@ A macOS app that shows what is using space on your disk and helps you free it up
   or **Shrink Video…** in the context menu of a MOV, MP4 or M4V file) makes big videos smaller instead of removing
   them: screen recordings and camera exports are often several times larger than HEVC needs. The sheet shows each
   video with a thumbnail, its size now and about how big it will be (its length × the bit rate HEVC is expected to
-  need), and a **Same size** / **1080p** choice (1080p scales larger videos down to 1920 × 1080). Videos under 20 MB,
-  files kept only in the cloud, links, anything inside a Photos, iMovie, Final Cut or TV library, anything the safety
-  rules protect and files another app has open (`lsof`) are left out, and so is an HEVC video already near the
-  expected bit rate ("Already compact"). **Shrink** re-encodes one video at a time on this Mac with AVFoundation
-  (`AVAssetExportPresetHEVCHighestQuality` or `AVAssetExportPresetHEVC1920x1080`), off the main thread, with a ring
-  per video and a bar for the whole pass; **Stop** cancels the current video and skips the rest. The new file is
-  written next to the original under a hidden temporary name (`.Name.shrinking-1a2b3c4d.mov`) and checked: it must
-  exist, have a video track, last within 0.5 seconds of the original and be at least 10% smaller, or it is removed
-  and the original kept ("Already compact"). It then gets the original's creation and modification dates,
-  permissions and Finder tags, the original goes to the Trash and the new file takes its name. If that last rename
-  fails, the original is put back from the Trash; if even that fails, both copies are kept. Nothing is deleted for
-  good except the temporary file of a failed attempt, and each video saved is listed in Space Freed. Return never
-  starts the work. Finished rows show the space saved counting up with a check; with Reduce Motion it just appears.
+  need), and a **Same size** / **1080p** choice (1080p scales larger videos down so the long side fits 1920 and the
+  short side 1080, portrait videos included). Left out, each with its reason:
+  - videos under 20 MB, links, files with more than one name (hard links) and APFS clones, since shrinking them would
+    free little or nothing;
+  - anything in iCloud Drive or a cloud drive in `~/Library/CloudStorage` (cloud-only or downloaded), anything inside
+    a Photos, iMovie, Final Cut or TV library, and anything the safety rules protect;
+  - files another app may have open (`lsof`; Finder, Quick Look and Spotlight reading a file do not count, and an
+    `lsof` that does not answer within 5 seconds counts as open);
+  - videos with more than one video or audio track, or with subtitles, chapters, timecode or other tracks; HDR,
+    10-bit, wide-colour and Dolby Vision videos; spatial (MV-HEVC) videos; editing formats such as ProRes, ProRes RAW,
+    DNxHD/HR, lossless, uncompressed and alpha ("Editing format, kept as is", and the context menu does not offer
+    them); and HEVC videos unless their bit rate is at least twice what HEVC is expected to need ("Already compact").
+
+  **Shrink** re-encodes one video at a time on this Mac with AVFoundation (`AVAssetExportPresetHEVCHighestQuality`
+  or `AVAssetExportPresetHEVC1920x1080`, keeping the original's metadata), off the main thread, with a ring per video
+  and a bar for the whole pass; **Stop** cancels the current video and skips the rest. It needs as much free space as
+  the original takes. The new file is written to macOS's private item replacement folder on the same disk and
+  checked against the original: the same number of video, audio and other tracks, the same length overall and per
+  track (within 0.5 seconds), the picture turned the same way with the expected size (within 4 pixels), HEVC, and at
+  least 10% smaller, or it is removed and the original kept ("Already compact"). It then gets the original's extended
+  attributes, Finder tags and access list (`copyfile`), its creation and modification dates and, last, its
+  permissions. If the original changed in any way meanwhile (inode, size, or modification and status change times to
+  the nanosecond, checked again right before the swap), nothing is swapped. The swap itself is one atomic step
+  (`renamex_np` with `RENAME_SWAP`), so a file is always at the video's path. The original is then moved beside the
+  video as "Name (original).mov" and from there to the Trash, so Put Back brings it back next to the video under that
+  name. If either step fails, the two files are swapped back and the new one removed; if even that fails, both stay
+  visible and the message says where. A journal in `~/Library/Application Support/Roomy/ShrinkInProgress` notes each
+  step, and the next launch cleans up after a crash: an unfinished new file is removed, and an original that was
+  already swapped out goes to the Trash. Nothing is deleted for good except new files that were not kept. Quitting
+  while it works asks first, then stops and waits until the current video is cleaned up. The space is freed when you
+  empty the Trash, and each video shows "Frees … when you empty the Trash"; every shrink is listed in Space Freed.
+  Return never starts the work. Finished rows show the space counting up with a check; with Reduce Motion it just
+  appears.
 - **Cloud Space** (below Space Hunters in the sidebar, the toolbar, or ⇧⌘L, "Free Up Cloud Space…") frees space
   without deleting anything: it removes the downloaded copies of files kept in **iCloud Drive** (and apps' iCloud
   folders in `~/Library/Mobile Documents`) and in **Dropbox, OneDrive, Google Drive and Box** (`~/Library/CloudStorage`).

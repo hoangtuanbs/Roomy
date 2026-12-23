@@ -49,9 +49,32 @@ final class ShrinkVideosModel {
     /// Smaller videos are shown as too small. The flow test lowers it for its small fixture video.
     static var minimumBytes: Int64 { AppEnvironment.isFlowTest ? 1_000_000 : 20_000_000 }
 
+    /// Where shrinks in progress are noted: the flow test's sandbox, or Application Support.
+    static let journal: ShrinkJournal = AppEnvironment.flowSandbox.map {
+        ShrinkJournal(directory: $0 + "/state/ShrinkInProgress")
+    } ?? .standard
+
     func makeService() -> ShrinkVideosService {
-        ShrinkVideosService(policy: AppEnvironment.policy, history: AppEnvironment.history,
+        ShrinkVideosService(policy: AppEnvironment.policy, history: AppEnvironment.history, journal: Self.journal,
                             minimumBytes: Self.minimumBytes)
+    }
+
+    init() {
+        // Clean up what a crash or forced quit left behind in earlier runs. The flow test, the screen tour and the
+        // background check never do, so they cannot touch the files of a RoomyDisk that is running.
+        guard !AppEnvironment.isFlowTest, !AppEnvironment.isBackgroundCheck, !AppEnvironment.isScreenTour else { return }
+        let journal = Self.journal
+        Task.detached(priority: .utility) { journal.sweep(trasher: SystemTrasher()) }
+    }
+
+    /// Stops the work and calls `done` on the main thread once the current video is cleaned up.
+    func stop(then done: @escaping @MainActor () -> Void) {
+        guard let task, isWorking else { return done() }
+        task.cancel()
+        Task { @MainActor in
+            _ = await task.value
+            done()
+        }
     }
 
     var isWorking: Bool { phase == .working }

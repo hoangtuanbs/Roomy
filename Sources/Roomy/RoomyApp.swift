@@ -139,6 +139,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         MainActor.assumeIsolated { CrashReportsModel.shared.start() }
     }
 
+    /// Quitting while Shrink Videos works asks first, then stops it and waits until the current video is cleaned up,
+    /// so no unfinished file is left and an original is never left half swapped.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        MainActor.assumeIsolated {
+            guard let shrink = MainWindow.model?.shrinkVideos, shrink.isWorking else { return .terminateNow }
+            let alert = NSAlert()
+            alert.messageText = String(localized: "Stop shrinking videos and quit?")
+            alert.informativeText = String(localized: "The video being shrunk now is left as it was. Videos already shrunk stay shrunk.")
+            alert.addButton(withTitle: String(localized: "Stop and Quit"))
+            alert.addButton(withTitle: String(localized: "Keep Shrinking"))
+            guard alert.runModal() == .alertFirstButtonReturn else { return .terminateCancel }
+            shrink.stop { NSApp.reply(toApplicationShouldTerminate: true) }
+            return .terminateLater
+        }
+    }
+
     // Keep running with the menu bar icon after the last window closes.
     // The flow test closes the window on purpose, to check a notification click opens a new one.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
