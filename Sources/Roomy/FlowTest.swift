@@ -122,7 +122,6 @@ final class FlowTest {
         if let only, !only.contains(name) { return }
         let start = Date()
         Self.setStep(name)
-        defer { Self.setStep("closing the sheets after \(name)") }
         do {
             try await body()
             passed += 1
@@ -131,6 +130,7 @@ final class FlowTest {
             failed += 1
             say("flow: FAIL \(name): \(error)")
         }
+        Self.setStep("closing the sheets after \(name)")
         await closeSheets()
     }
 
@@ -155,7 +155,10 @@ final class FlowTest {
         let thread = Thread {
             Thread.sleep(forTimeInterval: timeLimit)
             print("flow: FAIL time-limit: the flow test did not finish within \(Int(timeLimit)) s, during \(step()); "
-                  + "\(mainThreadState()); \(screenState())")
+                  + mainThreadState())
+            fflush(stdout)
+            // Asked after the line above is out, in case the window server itself is what does not answer.
+            print("flow: note at the time limit, \(screenState())")
             fflush(stdout)
             exit(1)
         }
@@ -221,8 +224,11 @@ final class FlowTest {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
             as? [[String: Any]] ?? []
         var owners: [String] = []
+        let menuBar = Int(CGWindowLevelForKey(.statusWindow))
         for window in windows {
             guard (window[kCGWindowOwnerPID as String] as? Int32) != me,
+                  // Other apps' menu bar icons are always there.
+                  (window[kCGWindowLayer as String] as? Int) != menuBar,
                   (window[kCGWindowAlpha as String] as? Double ?? 1) > 0,
                   let owner = window[kCGWindowOwnerName as String] as? String, !ignored.contains(owner),
                   !owners.contains(owner) else { continue }
