@@ -143,7 +143,7 @@ private struct CrashReportDetail: View {
                     Label(copied ? "Copied" : "Copy Report", systemImage: copied ? "checkmark" : "doc.on.doc")
                         .contentTransition(.symbolEffect(.replace))
                 }
-                .keyboardShortcut("c", modifiers: [.command, .shift])
+                .keyboardShortcut("c", modifiers: [.command, .option])
                 Button("Show in Finder") { model.showInFinder(report) }
                 Spacer()
                 Button(role: .destructive) { model.delete(report) } label: { Label("Delete", systemImage: "trash") }
