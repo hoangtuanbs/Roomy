@@ -66,7 +66,9 @@ final class SpaceReportTests: XCTestCase {
         tree.append(name: "<script>alert(1)<.txt", parent: ScanTree.root, kind: .file, size: 5 * mb, modified: 1000, flags: [])
         tree.append(name: "say \"hi\" & 'bye'.mov", parent: ScanTree.root, kind: .file, size: 4 * mb, modified: 1000, flags: [])
         tree.append(name: "\u{202E}gpj.exe", parent: ScanTree.root, kind: .file, size: 3 * mb, modified: 1000, flags: [])
-        let broken = String(decoding: [0x62, 0xFF, 0xFE, 0x61], as: UTF8.self)
+        // As the scan names it: each byte that is not UTF-8 is kept as a private-use character.
+        let broken = FileNameBytes.name([0x62, 0xFF, 0xFE, 0x61] as [UInt8])
+        XCTAssertTrue(FileNameBytes.hasEscapes(broken))
         tree.append(name: broken + ".zip", parent: ScanTree.root, kind: .file, size: 2 * mb, modified: 1000, flags: [])
         tree.append(name: "line\nbreak\u{7}.doc", parent: ScanTree.root, kind: .file, size: 1 * mb, modified: 1000, flags: [])
         tree.finalize()
@@ -78,6 +80,7 @@ final class SpaceReportTests: XCTestCase {
         XCTAssertFalse(html.contains("\u{202E}"), "a bidirectional control must not reach the page")
         XCTAssertTrue(html.contains("[U+202E]gpj.exe"))
         XCTAssertTrue(html.contains("b\u{FFFD}\u{FFFD}a.zip"), "invalid UTF-8 is shown as replacement characters")
+        XCTAssertFalse(html.unicodeScalars.contains { $0.value >= 0x10FF80 }, "escaped bytes must not reach the page")
         XCTAssertFalse(html.contains("line\nbreak"), "a line break in a name must not split the page")
         XCTAssertTrue(html.contains("line\u{FFFD}break\u{FFFD}.doc"))
     }
@@ -86,6 +89,21 @@ final class SpaceReportTests: XCTestCase {
         XCTAssertEqual(SpaceReport.escape("a<b>&\"'c"), "a&lt;b&gt;&amp;&quot;&#39;c")
         XCTAssertEqual(SpaceReport.escape("\u{200F}x\u{2066}"), "[U+200F]x[U+2066]")
         XCTAssertEqual(SpaceReport.escape("plain text, ünïcode 漢字"), "plain text, ünïcode 漢字")
+        XCTAssertEqual(SpaceReport.escape("a\u{200B}b\u{2060}c\u{FEFF}d\u{2028}e\u{200D}f"),
+                       "a[U+200B]b[U+2060]c[U+FEFF]d[U+2028]e[U+200D]f")
+        XCTAssertEqual(SpaceReport.escape(FileNameBytes.name([0x61, 0x80, 0x62] as [UInt8])), "a\u{FFFD}b")
+    }
+
+    func testRenamedAccountHidesTheHomeFolderName() {
+        let opts = SpaceReport.Options(hideUserName: true, homePath: "/Users/oldname", userName: "tuan",
+                                       fullName: "Tuan Vu")
+        XCTAssertEqual(SpaceReport.displayPath("/Users/oldname/Movies", options: opts), "~/Movies")
+        XCTAssertEqual(SpaceReport.displayPath("/Volumes/Backup/Users/oldname/Movies", options: opts),
+                       "/Volumes/Backup/Users/…/Movies")
+        XCTAssertEqual(SpaceReport.displayPath("/Volumes/Backup/oldnamesake", options: opts),
+                       "/Volumes/Backup/oldnamesake", "only the whole word is hidden")
+        XCTAssertEqual(SpaceReport.displayPath("/Volumes/Tuan/Vu Files", options: opts), "/Volumes/…/Vu Files",
+                       "the full name is hidden only whole, not in parts")
     }
 
     func testDisplayPathRules() {
@@ -149,6 +167,9 @@ final class SpaceReportTests: XCTestCase {
         XCTAssertTrue(report(tree, complete: false, unanswered: 2)
             .contains("This scan is incomplete: 2 folders did not answer."))
         XCTAssertFalse(report(tree).contains("incomplete"))
+        let stopped = report(tree, complete: false, unanswered: 0)
+        XCTAssertTrue(stopped.contains("This scan is incomplete: the disk stopped answering."))
+        XCTAssertFalse(stopped.contains("0 folders"))
     }
 
     func testRightToLeftNamesStayLeftToRight() {

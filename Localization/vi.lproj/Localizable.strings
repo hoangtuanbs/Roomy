@@ -1845,3 +1845,4 @@
 "Save Space Report…" = "Lưu báo cáo dung lượng…";
 "Hide my user name and home folder" = "Ẩn tên người dùng và thư mục chính của tôi";
 "This scan is incomplete: %lld folders did not answer." = "Lần quét này chưa đầy đủ: %lld thư mục không phản hồi.";
+"This scan is incomplete: the disk stopped answering." = "Lần quét này chưa đầy đủ: ổ đĩa đã ngừng phản hồi.";

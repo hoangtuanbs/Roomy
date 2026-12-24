@@ -1845,3 +1845,4 @@
 "Save Space Report…" = "容量レポートを保存…";
 "Hide my user name and home folder" = "ユーザ名とホームフォルダを隠す";
 "This scan is incomplete: %lld folders did not answer." = "このスキャンは不完全です: %lld 個のフォルダが応答しませんでした。";
+"This scan is incomplete: the disk stopped answering." = "このスキャンは不完全です: ディスクが応答しなくなりました。";

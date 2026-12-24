@@ -1845,3 +1845,4 @@
 "Save Space Report…" = "保存空间报告…";
 "Hide my user name and home folder" = "隐藏我的用户名和主文件夹";
 "This scan is incomplete: %lld folders did not answer." = "此次扫描不完整：%lld 个文件夹没有响应。";
+"This scan is incomplete: the disk stopped answering." = "此次扫描不完整：磁盘停止响应。";

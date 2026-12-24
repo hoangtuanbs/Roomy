@@ -1845,3 +1845,4 @@
 "Save Space Report…" = "Guardar informe de espacio…";
 "Hide my user name and home folder" = "Ocultar mi nombre de usuario y carpeta personal";
 "This scan is incomplete: %lld folders did not answer." = "Este análisis está incompleto: %lld carpetas no respondieron.";
+"This scan is incomplete: the disk stopped answering." = "Este análisis está incompleto: el disco dejó de responder.";

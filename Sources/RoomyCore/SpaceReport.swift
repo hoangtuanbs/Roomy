@@ -94,8 +94,11 @@ public enum SpaceReport {
             body += "<p class=\"meta\">\(escape(String(format: String(localized: "Scanned %@"), dateText(scannedAt))))</p>\n"
         }
         if !input.scanIsComplete {
-            let notice = String(format: String(localized: "This scan is incomplete: %lld folders did not answer."),
-                                input.unansweredFolders)
+            // The scan can stop because the disk stopped answering before any single folder was given up on.
+            let notice = input.unansweredFolders > 0
+                ? String(format: String(localized: "This scan is incomplete: %lld folders did not answer."),
+                         input.unansweredFolders)
+                : String(localized: "This scan is incomplete: the disk stopped answering.")
             body += "<p class=\"warning\">\(escape(notice))</p>\n"
         }
         body += "</header>\n"
@@ -135,8 +138,9 @@ public enum SpaceReport {
     // MARK: Escaping
 
     /// Makes `text` safe inside HTML, both as text and inside a quoted attribute. Characters that would confuse a
-    /// reader (bidirectional controls, as in a name that runs backwards on screen) are shown as `[U+202E]`, and other
-    /// control characters become U+FFFD.
+    /// reader (bidirectional controls, as in a name that runs backwards on screen, and invisible ones such as a
+    /// zero-width space) are shown as `[U+202E]`. Other control characters, and the bytes of a name that are not
+    /// valid UTF-8 (kept by the scan as private-use characters, see `FileNameBytes`), become U+FFFD.
     public static func escape(_ text: String) -> String {
         var out = ""
         out.reserveCapacity(text.utf8.count)
@@ -148,9 +152,10 @@ public enum SpaceReport {
             case 0x3E: out += "&gt;"
             case 0x22: out += "&quot;"
             case 0x27: out += "&#39;"
-            case 0x202A...0x202E, 0x2066...0x2069, 0x200E, 0x200F, 0x061C:
+            case 0x202A...0x202E, 0x2066...0x2069, 0x200E, 0x200F, 0x061C,
+                 0x200B...0x200D, 0x2060...0x2064, 0xFEFF, 0x2028, 0x2029:
                 out += String(format: "[U+%04X]", value)
-            case 0x00...0x1F, 0x7F...0x9F:
+            case 0x00...0x1F, 0x7F...0x9F, FileNameBytes.firstEscape...0x10FFFF:
                 out += "\u{FFFD}"
             default:
                 out.unicodeScalars.append(scalar)
@@ -194,15 +199,24 @@ public enum SpaceReport {
         return unique
     }
 
-    /// Replaces the user's short and full name wherever they appear as a whole word, in any letter case.
+    /// Replaces the user's short and full name, and the name of the home folder, wherever they appear as a whole
+    /// word, in any letter case. The home folder's name differs from the short name when the account was renamed
+    /// or moved from another Mac.
     static func redactNames(_ text: String, _ options: Options) -> String {
         var out = text
         // The longer name first: "Tuan Vu" must go before its "Tuan" would turn it into "… Vu".
-        let names = [options.fullName, options.userName].sorted { $0.count > $1.count }
+        let names = [options.fullName, options.userName, homeFolderName(options.homePath)]
+            .sorted { $0.count > $1.count }
         for name in names where !name.trimmingCharacters(in: .whitespaces).isEmpty {
             out = replaceWholeWord(name, in: out)
         }
         return out
+    }
+
+    /// The last part of the home folder path ("tuan" in "/Users/tuan"), or "" when there is none.
+    static func homeFolderName(_ home: String) -> String {
+        guard home.hasPrefix("/") else { return "" }
+        return home.split(separator: "/").last.map(String.init) ?? ""
     }
 
     /// Replaces each occurrence of `word` that is not part of a longer word with `…`.

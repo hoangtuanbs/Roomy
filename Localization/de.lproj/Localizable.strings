@@ -1845,3 +1845,4 @@
 "Save Space Report…" = "Speicherbericht sichern…";
 "Hide my user name and home folder" = "Meinen Benutzernamen und Basisordner verbergen";
 "This scan is incomplete: %lld folders did not answer." = "Dieser Scan ist unvollständig: %lld Ordner haben nicht geantwortet.";
+"This scan is incomplete: the disk stopped answering." = "Dieser Scan ist unvollständig: Das Volume antwortet nicht mehr.";
