@@ -102,24 +102,27 @@ private struct TreemapElements: View, Equatable {
                                uniquingKeysWith: { a, _ in a })
         ZStack {
             ForEach(Array(order), id: \.self) { node in
-                if let rect = rects[node] {
-                    Color.clear
-                        .frame(width: rect.width, height: rect.height)
-                        .position(x: rect.midX, y: rect.midY)
-                        .allowsHitTesting(false)
-                        .accessibilityElement()
-                        .accessibilityLabel(label(for: node))
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityAddTraits(model.selection == node ? .isSelected : [])
-                        .accessibilityAction {
-                            if tree.kind(node) == .directory { model.open(node) } else { model.reveal(node) }
-                        }
-                        .accessibilityAction(named: Text("Reveal in Finder")) { model.reveal(node) }
-                        .accessibilityAction(named: Text("Add to Tray")) { _ = model.addToTray(node) }
-                        .accessibilitySortPriority(Double(tree.size(node)))
-                }
+                if let rect = rects[node] { element(node, in: rect) }
             }
         }
+    }
+
+    /// One tile's VoiceOver element. Kept apart from `body` so the compiler type-checks it in reasonable time.
+    private func element(_ node: ScanTree.Index, in rect: CGRect) -> some View {
+        Color.clear
+            .frame(width: rect.width, height: rect.height)
+            .position(x: rect.midX, y: rect.midY)
+            .allowsHitTesting(false)
+            .accessibilityElement()
+            .accessibilityLabel(label(for: node))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAddTraits(model.selection == node ? .isSelected : [])
+            .accessibilityAction {
+                if tree.kind(node) == .directory { model.open(node) } else { model.reveal(node) }
+            }
+            .accessibilityAction(named: Text("Reveal in Finder")) { model.reveal(node) }
+            .accessibilityAction(named: Text("Add to Tray")) { _ = model.addToTray(node) }
+            .accessibilitySortPriority(Double(tree.size(node)))
     }
 
     private func label(for node: ScanTree.Index) -> String {
