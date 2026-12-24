@@ -58,7 +58,12 @@ final class DiskOverviewModel {
 
     /// Measures the pieces of System Data for the disk as it is now. Awaited from the sheet's task, which cancels it.
     func measureSystemData(tree: ScanTree?, fullDiskAccess: Bool) async {
-        guard let space, isStartupDisk else { return }
+        guard let space, isStartupDisk else {
+            // The disk can't be read now, or is no longer the startup disk: don't leave old pieces showing.
+            systemData.reset()
+            showSystemData = false
+            return
+        }
         await systemData.measure(space: space, isWholeDisk: isWholeDisk,
                                  snapshotCount: snapshotState == .loaded ? snapshots.count : nil,
                                  tree: tree, fullDiskAccess: fullDiskAccess, home: AppEnvironment.home)

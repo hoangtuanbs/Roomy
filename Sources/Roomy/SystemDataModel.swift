@@ -79,6 +79,14 @@ final class SystemDataModel {
         phase = measurements.isEmpty ? .idle : .ready
     }
 
+    /// Forgets what was measured, and stops any measuring still coming in from being shown.
+    func reset() {
+        generation += 1
+        measurements = [:]
+        breakdown = nil
+        phase = .idle
+    }
+
     private func rebuild() {
         breakdown = SystemDataBreakdown.make(measurements: Array(measurements.values), hidden: hidden,
                                              purgeable: purgeable, snapshotCount: snapshotCount, foundByScan: lookup)

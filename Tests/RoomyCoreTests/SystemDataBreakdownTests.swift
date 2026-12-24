@@ -253,6 +253,8 @@ final class SystemDataBreakdownTests: XCTestCase {
         let m = await measurer(tree, timeLimit: 0.2).measure(.swap)
         XCTAssertLessThan(Date().timeIntervalSince(start), 2.5, "it waited for the stuck read")
         guard case .timedOut = m.size else { return XCTFail("expected a time-out, got \(m.size)") }
+        XCTAssertEqual(m.paths.map(\.path), ["/System/Volumes/VM", "/private/var/vm/sleepimage"],
+                       "a stuck piece keeps its folders, so Show in Finder still works")
     }
 
     func testTimedOutPieceStillCountsWhatItFound() {
@@ -411,8 +413,9 @@ final class SystemDataBreakdownTests: XCTestCase {
         let tree = FakeTree(files: ["\(utm)/Linux.utm/disk.img": 5_000, "\(parallels)/Win.pvm/disk": 7_000,
                                     "\(home)/Parallels/Mac.pvm/disk": 3_000])
         let m = measurer(tree).measureNow(.virtualMachines)
-        XCTAssertEqual(m.size, .bytes(3_000))
-        XCTAssertFalse(m.paths.contains { $0.path == utm || $0.path == parallels })
+        XCTAssertEqual(m.size, .atLeast(3_000, .needsFullDiskAccess), "the unread folders are said to need Full Disk Access")
+        XCTAssertEqual(m.paths.first { $0.path == utm }?.size, .denied(.needsFullDiskAccess))
+        XCTAssertEqual(m.paths.first { $0.path == parallels }?.size, .denied(.needsFullDiskAccess))
         XCTAssertFalse(tree.touched.contains { $0.hasPrefix(utm) || $0.hasPrefix(parallels) },
                        "a folder macOS would ask about was touched: \(tree.touched.filter { $0.contains("Containers") || $0.contains("Documents") })")
     }
@@ -423,6 +426,22 @@ final class SystemDataBreakdownTests: XCTestCase {
         let m = measurer(tree, scanned: [parallels: 6_500]).measureNow(.virtualMachines)
         XCTAssertEqual(m.paths.first { $0.path == parallels }?.size, .bytes(6_500))
         XCTAssertFalse(tree.touched.contains { $0.hasPrefix(parallels) })
+    }
+
+    func testPromptingFolderNotInTheScanNeedsFullDiskAccess() {
+        let downloads = "\(home)/Library/Containers/com.apple.mail/Data/Library/Mail Downloads"
+        let docker = "\(home)/Library/Containers/com.docker.docker/Data/vms"
+        let tree = FakeTree(files: ["\(home)/Library/Mail/V10/msg": 500, "\(downloads)/a.pdf": 900,
+                                    "\(docker)/0/Docker.raw": 9_000])
+        let mail = measurer(tree).measureNow(.mail)
+        XCTAssertEqual(mail.paths.first { $0.path == downloads }?.size, .denied(.needsFullDiskAccess))
+        XCTAssertEqual(mail.size, .atLeast(500, .needsFullDiskAccess), "not an exact size with a folder left out")
+        let vms = measurer(tree).measureNow(.virtualMachines)
+        XCTAssertEqual(vms.size, .denied(.needsFullDiskAccess), "not \"Zero KB\"")
+        XCTAssertFalse(tree.touched.contains { $0.hasPrefix("\(home)/Library/Containers") },
+                       "a protected container was looked at, which can make macOS ask")
+        let b = SystemDataBreakdown.make(measurements: [vms], hidden: 10_000, purgeable: 0, snapshotCount: nil) { _ in 0 }
+        XCTAssertEqual(b.pieces.first { $0.kind == .virtualMachines }?.action, .fullDiskAccess)
     }
 
     func testPromptingFoldersAreReadWithFullDiskAccess() {

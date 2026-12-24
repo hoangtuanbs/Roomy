@@ -281,10 +281,15 @@ public struct SystemDataLocations: Sendable {
         }
     }
 
+    /// The folders of `kind` that are known without reading anything: patterns are not looked up.
+    public func fixedPaths(for kind: SystemDataKind) -> [String] {
+        paths(for: kind, reader: NothingReader())
+    }
+
     /// Every folder that would prompt, of every piece. Patterns are not looked up (none of them prompts), so this
     /// reads nothing and can run on the main thread.
     public func promptingPaths() -> [String] {
-        SystemDataKind.measured.flatMap { paths(for: $0, reader: NothingReader()) }.filter(promptsForAccess)
+        SystemDataKind.measured.flatMap(fixedPaths).filter(promptsForAccess)
     }
 
     private func children(of folder: String, reader: SystemDataFileReader,
@@ -388,7 +393,11 @@ public struct SystemDataMeasurer: Sendable {
         let me = self
         let hardLimit = timeLimit + max(1, timeLimit * 0.25)
         let result = await TimeLimit.run(seconds: hardLimit) { me.measureNow(kind) }
-        return result ?? SystemDataMeasurement(kind: kind, paths: [SystemDataPathSize(path: "", size: .timedOut(0))])
+        if let result { return result }
+        // Stuck: keep the piece's folders (those known without reading anything), so "Show in Finder" and its tool
+        // still work.
+        let paths = locations.fixedPaths(for: kind).map { SystemDataPathSize(path: $0, size: .timedOut(0)) }
+        return SystemDataMeasurement(kind: kind, paths: paths.isEmpty ? [SystemDataPathSize(path: "", size: .timedOut(0))] : paths)
     }
 
     /// Measures one piece on the calling thread. Blocking.
@@ -397,8 +406,10 @@ public struct SystemDataMeasurer: Sendable {
         var out: [SystemDataPathSize] = []
         for path in locations.paths(for: kind, reader: reader) {
             if !fullDiskAccess && locations.promptsForAccess(path) {
-                // Never read: macOS would ask. The scan may already know its size.
-                if let found = scannedPromptingPaths[path] { out.append(SystemDataPathSize(path: path, size: .bytes(found))) }
+                // Never read, not even looked up: macOS would ask. The scan may already know its size; otherwise
+                // say that Full Disk Access is needed, rather than showing it as empty.
+                let size: SystemDataSize = scannedPromptingPaths[path].map { .bytes($0) } ?? .denied(.needsFullDiskAccess)
+                out.append(SystemDataPathSize(path: path, size: size))
                 continue
             }
             out.append(SystemDataPathSize(path: path, size: size(of: path, deadline: deadline)))
