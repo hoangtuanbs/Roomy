@@ -38,6 +38,7 @@ final class FlowTest {
         let test = FlowTest(model: model, sandbox: sandbox)
         current = test
         watchClock()
+        watchMainThread()
         Task { @MainActor in await test.runAll() }
     }
 
@@ -120,6 +121,8 @@ final class FlowTest {
     private func run(_ name: String, _ body: () async throws -> Void) async {
         if let only, !only.contains(name) { return }
         let start = Date()
+        Self.setStep(name)
+        defer { Self.setStep("closing the sheets after \(name)") }
         do {
             try await body()
             passed += 1
@@ -151,11 +154,81 @@ final class FlowTest {
     private static func watchClock() {
         let thread = Thread {
             Thread.sleep(forTimeInterval: timeLimit)
-            print("flow: FAIL time-limit: the flow test did not finish within \(Int(timeLimit)) s")
+            print("flow: FAIL time-limit: the flow test did not finish within \(Int(timeLimit)) s, during \(step()); "
+                  + "\(mainThreadState()); \(screenState())")
             fflush(stdout)
             exit(1)
         }
         thread.start()
+    }
+
+    // MARK: Finding out what holds a run up
+
+    /// What the run is doing, for the messages of the watchers, which run on threads of their own.
+    nonisolated(unsafe) private static var currentStep = "starting"
+    /// When the main thread last answered the heartbeat.
+    nonisolated(unsafe) private static var lastBeat = Date()
+    nonisolated private static let stateLock = NSLock()
+
+    private static func setStep(_ step: String) {
+        stateLock.withLock { currentStep = step }
+    }
+
+    nonisolated private static func step() -> String {
+        stateLock.withLock { currentStep }
+    }
+
+    nonisolated private static func mainThreadState() -> String {
+        let quiet = Date().timeIntervalSince(stateLock.withLock { lastBeat })
+        return quiet < 3 ? "the main thread answers" : String(format: "the main thread has not answered for %.0f s", quiet)
+    }
+
+    /// A heartbeat on the main thread, and a thread that says when it stops: a step that waits on the main thread (a
+    /// system dialog, a call into another app that does not return) holds up every check, and their own time limits
+    /// cannot fire, so the run would otherwise only end at the overall time limit without saying where it stood.
+    private static func watchMainThread() {
+        let beat = DispatchSource.makeTimerSource(queue: .main)
+        beat.schedule(deadline: .now(), repeating: 1)
+        beat.setEventHandler { stateLock.withLock { lastBeat = Date() } }
+        beat.resume()
+        heartbeat = beat
+        let thread = Thread {
+            var reported = false
+            while true {
+                Thread.sleep(forTimeInterval: 2)
+                let quiet = Date().timeIntervalSince(stateLock.withLock { lastBeat })
+                if quiet >= 10, !reported {
+                    reported = true
+                    print("flow: note the main thread has not answered for \(Int(quiet)) s, during \(step()); \(screenState())")
+                    fflush(stdout)
+                } else if quiet < 3, reported {
+                    reported = false
+                    print("flow: note the main thread answers again, during \(step())")
+                    fflush(stdout)
+                }
+            }
+        }
+        thread.start()
+    }
+    nonisolated(unsafe) private static var heartbeat: DispatchSourceTimer?
+
+    /// The windows of other apps on screen, such as a permission prompt or a Finder dialog in front of RoomyDisk.
+    /// Only the apps' names are read, which needs no screen recording permission.
+    nonisolated static func screenState() -> String {
+        let me = ProcessInfo.processInfo.processIdentifier
+        let ignored: Set<String> = ["Window Server", "Dock", "Wallpaper", "Control Center", "SystemUIServer",
+                                    "Notification Center", "Spotlight", "TextInputMenuAgent", "Menubar"]
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] ?? []
+        var owners: [String] = []
+        for window in windows {
+            guard (window[kCGWindowOwnerPID as String] as? Int32) != me,
+                  (window[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+                  let owner = window[kCGWindowOwnerName as String] as? String, !ignored.contains(owner),
+                  !owners.contains(owner) else { continue }
+            owners.append(owner)
+        }
+        return owners.isEmpty ? "no other app has a window on screen" : "on screen: " + owners.joined(separator: ", ")
     }
 
     // MARK: The sandbox
@@ -321,7 +394,7 @@ final class FlowTest {
         let start = Date()
         while !done() {
             if Date().timeIntervalSince(start) > limit {
-                throw Failure("timed out after \(Int(limit)) s waiting for \(what) (\(Self.focusState()))")
+                throw Failure("timed out after \(Int(limit)) s waiting for \(what) (\(Self.focusState()); \(Self.screenState()))")
             }
             try? await Task.sleep(for: .milliseconds(50))
         }
