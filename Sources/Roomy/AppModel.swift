@@ -867,7 +867,7 @@ final class AppModel {
                       event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
                       let window = event.window, !(window is NSPanel), window.attachedSheet == nil,
                       !self.anySheetOpen else { return false }
-                if event.keyCode == 53, self.find.isActive {
+                if event.keyCode == 53, self.find.isActive, window.identifier?.rawValue.hasPrefix("main") == true {
                     self.find.clear()
                     return true
                 }

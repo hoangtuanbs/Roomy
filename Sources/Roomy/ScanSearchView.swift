@@ -26,6 +26,8 @@ private struct FindInScanModifier: ViewModifier {
             }
             .onChange(of: model.find.criteria) { _, _ in model.find.refresh(tree: model.tree) }
             .onChange(of: model.treeVersion) { _, _ in model.find.refresh(tree: model.tree) }
+            // The scan may have changed while no window was open to see it: search the one shown now.
+            .onAppear { if model.find.results(in: model.tree) == nil { model.find.refresh(tree: model.tree) } }
     }
 }
 

@@ -47,8 +47,11 @@ final class ScanSearchModel {
     var isPresented = false
     private(set) var results: ScanSearchResults?
     private(set) var isSearching = false
-    /// Counts each new set of results, so the list can play its entrance again for them.
+    /// Counts each new search, so the list can play its entrance again for it. The same search run again on a changed
+    /// scan (after trashing a result, say) keeps the count, so the list keeps its place.
     private(set) var generation = 0
+    /// The criteria the current results were found with.
+    @ObservationIgnored private var resultsCriteria: Criteria?
 
     @ObservationIgnored private var pending: Task<Void, Never>?
     /// The scan the results were made from. Their indexes mean nothing in another scan, so they are shown only for it.
@@ -72,6 +75,7 @@ final class ScanSearchModel {
         cancel()
         results = nil
         resultsTree = nil
+        resultsCriteria = nil
         isSearching = false
     }
 
@@ -96,6 +100,7 @@ final class ScanSearchModel {
             resultsTree = nil
         }
         let search = makeSearch()
+        let searched = criteria
         let snapshot = tree.searchSnapshot()
         isSearching = true
         pending = Task { [weak self] in
@@ -112,7 +117,8 @@ final class ScanSearchModel {
             self.results = found
             self.resultsTree = tree
             self.isSearching = false
-            self.generation += 1
+            if self.resultsCriteria != searched { self.generation += 1 }
+            self.resultsCriteria = searched
         }
     }
 
