@@ -50,7 +50,8 @@ jobs:
         run: |
           codesign --verify --deep --strict build/RoomyDisk.app
           # One download for every Mac: the app and Sparkle must hold both Apple silicon and Intel code.
-          for bin in build/RoomyDisk.app/Contents/MacOS/RoomyDisk build/RoomyDisk.app/Contents/Frameworks/Sparkle.framework/Sparkle; do
+          for bin in build/RoomyDisk.app/Contents/MacOS/RoomyDisk build/RoomyDisk.app/Contents/Frameworks/Sparkle.framework/Sparkle \
+            build/RoomyDisk.app/Contents/PlugIns/RoomyWidget.appex/Contents/MacOS/RoomyWidget; do
             archs=$(lipo -archs "$bin")
             echo "$bin: $archs"
             for arch in arm64 x86_64; do
@@ -58,6 +59,11 @@ jobs:
             done
           done
           plutil -lint build/RoomyDisk.app/Contents/Info.plist
+          # The widget: macOS shows it only when its extension plist is valid and it runs in the App Sandbox.
+          widget=build/RoomyDisk.app/Contents/PlugIns/RoomyWidget.appex
+          plutil -lint "$widget/Contents/Info.plist"
+          codesign -d --entitlements - "$widget" 2>/dev/null | grep -q com.apple.security.app-sandbox \
+            || { echo "::error::The widget is not signed with the App Sandbox entitlement"; exit 1; }
           test -f build/RoomyDisk.app/Contents/Resources/AppIcon.icns
           agent=build/RoomyDisk.app/Contents/Library/LaunchAgents/io.github.hoangtuanbs.Roomy.background.plist
           test -f "$agent" || { echo "::error::The background check's launch agent is missing"; exit 1; }

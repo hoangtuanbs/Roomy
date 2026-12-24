@@ -165,6 +165,8 @@ enum BackgroundCheckMode {
         await AutoCleanWatch.check(atLaunch: false)
         // Auto Clean may have freed space while RoomyDisk was closed.
         WidgetRefresher.reload()
+        // The reload is a message to WidgetKit; give it a moment to leave before the process exits.
+        try? await Task.sleep(for: .seconds(1))
         print("roomy: background check finished: \(result)")
         return 0
     }
