@@ -449,7 +449,8 @@ public struct DuplicateFolderFinder: Sendable {
         var found = 0
         /// Each folder that matched, with the id of its group.
         var confirmed: [ScanTree.Index: String] = [:]
-        /// Hashes already worked out, by file identity and kind of hash.
+        /// Hashes already worked out, by file stamp and kind of hash. The stamp is the one taken when the folder was
+        /// described, so a file written since (even to the same length) is read again rather than matched by an old hash.
         var hashes: [HashRequest: String] = [:]
 
         init(total: Int64, progress: (@Sendable (DuplicateFolderProgress) -> Void)?) {
@@ -471,6 +472,19 @@ public struct DuplicateFolderFinder: Sendable {
         let length: Int64
         /// Where a symbolic link points.
         let target: String
+        /// Length of a file's resource fork, 0 when it has none. Copies whose data match but whose resource forks
+        /// differ (old Mac fonts, icons, aliases) are not the same.
+        var resourceFork: Int64 = 0
+    }
+
+    /// The length of the resource fork of the file at `path`, 0 when it has none or it cannot be read.
+    static func resourceForkLength(_ path: String) -> Int64 {
+        #if canImport(Darwin)
+        let length = FileNameBytes.withPath(path) { getxattr($0, "com.apple.ResourceFork", nil, 0, 0, XATTR_NOFOLLOW) }
+        return Int64(max(0, length))
+        #else
+        return 0
+        #endif
     }
 
     /// A file inside a folder, as it is on disk now.
@@ -481,6 +495,8 @@ public struct DuplicateFolderFinder: Sendable {
         let identity: FileIdentity
         let linkCount: UInt64
         let node: ScanTree.Index
+        /// Taken before the file is read, and the same stamp the folder's snapshot holds.
+        let stamp: FileStamp
     }
 
     private struct FileIdentity: Hashable {
@@ -488,8 +504,10 @@ public struct DuplicateFolderFinder: Sendable {
         let inode: UInt64
     }
 
+    /// A hash of one file as it was when stamped: the stamp holds the file's identity, length and times, so a hash
+    /// worked out for an earlier version of the file is never reused.
     private struct HashRequest: Hashable {
-        let identity: FileIdentity
+        let stamp: FileStamp
         let full: Bool
     }
 
@@ -579,6 +597,9 @@ public struct DuplicateFolderFinder: Sendable {
                 let name = tree.name(child)
                 let relative = prefix + name
                 let childPath = path + "/" + relative
+                // Moving the folder moves everything inside, so nothing inside may be blocked either (the Music app's
+                // media folder or a Messages store inside a folder that is itself allowed).
+                if policy.verdict(for: childPath).isBlocked { return nil }
                 switch tree.kind(child) {
                 case .directory, .package:
                     if Self.refusedFolderNames.contains(name) { return nil }
@@ -592,12 +613,13 @@ public struct DuplicateFolderFinder: Sendable {
                           now.kind == .file, now.inode == stamp.inode, now.length == stamp.length,
                           !CloudPlaceholder.isDataless(flags: now.fileFlags, allocated: now.allocated, length: now.length,
                                                        isDirectory: false, inCloudFolder: false) else { return nil }
-                    let item = Item(relative: relative, kind: .file, length: now.length, target: "")
+                    let item = Item(relative: relative, kind: .file, length: now.length, target: "",
+                                    resourceFork: Self.resourceForkLength(childPath))
                     items.append(item)
                     stamps[relative] = stamp
                     files.append((item, FileState(path: childPath, length: now.length, allocated: now.allocated,
                                                   identity: FileIdentity(device: now.device, inode: now.inode),
-                                                  linkCount: now.linkCount, node: child)))
+                                                  linkCount: now.linkCount, node: child, stamp: stamp)))
                 case .symlink:
                     if Self.isFinderMetadata(name) { continue }
                     guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: childPath) else { return nil }
@@ -627,7 +649,7 @@ public struct DuplicateFolderFinder: Sendable {
             positions[i] = needed
             guard needed else { continue }
             for member in group {
-                let request = HashRequest(identity: member.files[i].identity, full: full)
+                let request = HashRequest(stamp: member.files[i].stamp, full: full)
                 if state.hashes[request] == nil, requests[request] == nil { requests[request] = member.files[i] }
             }
         }
@@ -642,7 +664,7 @@ public struct DuplicateFolderFinder: Sendable {
             var tokens = full ? member.tokens : Array(repeating: "", count: count)
             for i in 0..<count where positions[i] {
                 // A file that could not be read matches nothing.
-                tokens[i] = state.hashes[HashRequest(identity: member.files[i].identity, full: full)]
+                tokens[i] = state.hashes[HashRequest(stamp: member.files[i].stamp, full: full)]
                     ?? "unreadable:" + member.path + "/" + String(i)
             }
             if !full {
@@ -771,7 +793,8 @@ public struct DuplicateFolderFinder: Sendable {
                     stack.append(relative + "/")
                 case .file:
                     if isFinderMetadata(entry.name) { continue }
-                    out.append(Item(relative: relative, kind: .file, length: entry.length, target: ""))
+                    out.append(Item(relative: relative, kind: .file, length: entry.length, target: "",
+                                    resourceFork: resourceForkLength(folder + "/" + relative)))
                 case .symlink:
                     if isFinderMetadata(entry.name) { continue }
                     let target = (try? FileManager.default.destinationOfSymbolicLink(atPath: folder + "/" + relative)) ?? ""

@@ -165,6 +165,56 @@ final class DuplicateFoldersTests: XCTestCase {
         XCTAssertFalse(found.contains(["C", "C backup"]), "an extra ._ file is an extra file")
     }
 
+    func testResourceForksThatDifferAreNotAMatch() async throws {
+        try project("A")
+        try project("A backup")
+        try project("B", seed: 30)
+        try project("B backup", seed: 30)
+        func setFork(_ relative: String, _ data: Data) throws {
+            let result = (home + "/" + relative).withCString { path in
+                data.withUnsafeBytes { setxattr(path, "com.apple.ResourceFork", $0.baseAddress, data.count, 0, 0) }
+            }
+            try XCTSkipIf(result != 0, "this disk does not keep resource forks")
+        }
+        try setFork("A/notes.txt", content(seed: 31, count: 500))
+        try setFork("A backup/notes.txt", content(seed: 31, count: 500))
+        try setFork("B/notes.txt", content(seed: 32, count: 500))
+        let groups = try await find()
+        let found = Set(groups.map(names))
+        XCTAssertTrue(found.contains(["A", "A backup"]), "\(found)")
+        XCTAssertFalse(found.contains(["B", "B backup"]), "a resource fork only one copy has is different contents")
+        let group = try XCTUnwrap(groups.first { names($0) == ["A", "A backup"] })
+        let copy = try XCTUnwrap(group.folders.first { $0.name == "A backup" })
+        let original = try XCTUnwrap(group.folders.first { $0.name == "A" })
+        XCTAssertTrue(DuplicateFolderFinder.stillMatches(copy, original))
+    }
+
+    func testAFileEditedDuringTheSearchIsReadAgain() async throws {
+        // P1 and P2 differ in big.bin, so they are compared and their d/f.bin files hashed, but do not match. Q1 and Q2,
+        // compared next, match, and the progress sent when they are found rewrites P2's f.bin to the same length
+        // before the d subfolders are compared: the hash of its old contents must not be used.
+        var big = content(seed: 80, count: 300_000)
+        try file("P1/big.bin", big)
+        big[150_000] ^= 0xFF
+        try file("P2/big.bin", big)
+        try file("P1/d/f.bin", content(seed: 81, count: 1_000))
+        let edited = try file("P2/d/f.bin", content(seed: 81, count: 1_000))
+        try file("Q1/q.bin", content(seed: 83, count: 100_000))
+        try file("Q2/q.bin", content(seed: 83, count: 100_000))
+
+        let written = ReadLog()
+        let replacement = content(seed: 82, count: 1_000)
+        let groups = try await finder().find(folder: home, progress: { step in
+            guard step.found == 1, written.paths.isEmpty else { return }
+            written.add(edited)
+            guard let handle = FileHandle(forWritingAtPath: edited) else { return }
+            handle.write(replacement)
+            try? handle.close()
+        })
+        XCTAssertEqual(written.paths, [edited], "the file was not edited between the groups")
+        XCTAssertEqual(groups.map(names), [["Q1", "Q2"]])
+    }
+
     func testFoldersHoldingATrashOrASystemStoreAreRefused() async throws {
         for store in [".Trashes", ".Trash", ".DocumentRevisions-V100", ".Spotlight-V100", ".TemporaryItems"] {
             try project("Disk \(store)/Photos")
@@ -262,6 +312,15 @@ final class DuplicateFoldersTests: XCTestCase {
         XCTAssertTrue(selection.selectedFolders(in: group).isEmpty, "the protected folder was ticked")
         selection.toggle(protected, in: group)
         XCTAssertTrue(selection.selectedFolders(in: group).isEmpty, "the protected folder was ticked")
+    }
+
+    func testAFolderHoldingSomethingBlockedIsNotOffered() async throws {
+        // Music/Music is allowed, but the Music app's media folder inside it is not.
+        try project("Music/Music/Media")
+        try project("Backup/Music/Media")
+        let groups = try await find()
+        let found = groups.flatMap { $0.folders.map(\.path) }
+        XCTAssertFalse(found.contains { $0.hasPrefix(home + "/Music/") }, "\(found)")
     }
 
     func testFoldersThatOnlyShareANameNeedAReview() async throws {
