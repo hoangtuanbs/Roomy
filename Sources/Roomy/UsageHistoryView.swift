@@ -358,8 +358,9 @@ private struct UsageChartCard: View {
                 RuleMark(y: .value("Capacity", Double(total)))
                     .foregroundStyle(.secondary)
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [5, 4]))
-                    // Below the line, on the right: above it the label ran into the card's "Used space" title.
-                    .annotation(position: .bottom, alignment: .trailing, spacing: 3) {
+                    // Below the line, on the left: above it the label ran into the card's "Used space" title, and on the
+                    // right it covered the newest reading, which is just under the line when the disk is nearly full.
+                    .annotation(position: .bottom, alignment: .leading, spacing: 3) {
                         Text("Capacity")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
@@ -401,7 +402,7 @@ private struct UsageChartCard: View {
         }
         .chartPlotStyle { plot in
             plot.mask {
-                // Taller than the plot, so the tooltip and the capacity label above the line are not cut off.
+                // Taller than the plot, so the tooltip is not cut off.
                 GeometryReader { geo in
                     Rectangle()
                         .frame(width: (geo.size.width + 120) * drawProgress, height: geo.size.height + 80)
