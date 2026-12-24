@@ -370,6 +370,15 @@ public struct ShrinkVideosService: Sendable {
         self.isOpenElsewhere = isOpenElsewhere ?? { OpenFileCheck.mayBeOpenElsewhere($0) }
     }
 
+    /// Runs `isOpenElsewhere` (which waits on `lsof` for up to a few seconds) on a dispatch queue, so it does not hold
+    /// one of the few threads Swift's tasks share.
+    func openElsewhere(_ path: String) async -> Bool {
+        let check = isOpenElsewhere
+        return await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .utility).async { continuation.resume(returning: check(path)) }
+        }
+    }
+
     // MARK: Picking
 
     /// The cheap checks that need no video decoding: kind, size, links, clones, cloud, libraries and the safety rules.
@@ -386,7 +395,13 @@ public struct ShrinkVideosService: Sendable {
                                        isDirectory: false, inCloudFolder: inCloud) {
             return (bytes, .cloudOnly)
         }
-        if inCloud { return (bytes, .syncedFolder) }
+        // Synced by path (iCloud Drive, cloud drives) or by iCloud itself (Desktop & Documents, where screen
+        // recordings land), here or where links lead.
+        let real = SafetyPolicy.resolved(path) ?? path
+        if inCloud || CloudPlaceholder.isInCloudFolder(real) || CloudPlaceholder.isUbiquitous(path)
+            || (real != path && CloudPlaceholder.isUbiquitous(real)) {
+            return (bytes, .syncedFolder)
+        }
         if BigVideoFinder.isInsideLibraryBundle(path) || SafetyPolicy.isInsideRenamedPhotosLibrary(path) {
             return (bytes, .insideLibrary)
         }
@@ -500,7 +515,7 @@ public struct ShrinkVideosService: Sendable {
 
         if let skip { return result(.skipped(skip)) }
         if Task.isCancelled { return result(.cancelled) }
-        if isOpenElsewhere(path) { return result(.skipped(.openElsewhere)) }
+        if await openElsewhere(path) { return result(.skipped(.openElsewhere)) }
         guard let identity = FileIdentity(path: path) else { return result(.skipped(.missing)) }
         guard let original = await inspect(path) else { return result(.skipped(.unreadable)) }
         let candidate = ShrinkCandidate(path: path, bytes: bytes, info: original, skip: nil, minimumSaving: minimumSaving)
@@ -605,6 +620,8 @@ public struct ShrinkVideosService: Sendable {
         guard FileIdentity(path: path) == identity else {
             return give(.failed(String(localized: "The video changed while it was being shrunk, so the new file was removed. The original was not changed.")))
         }
+        // An app may have opened it during the encode (an editor about to save, a player): leave it alone.
+        if await openElsewhere(path) { return give(.skipped(.openElsewhere)) }
 
         // 4. The original beside itself, visible. Noted first; not cancelled from here on.
         let aside = Self.asidePath(for: path)

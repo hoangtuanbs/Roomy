@@ -639,14 +639,33 @@ final class ShrinkVideosTests: XCTestCase {
         assertUntouched(path, data)
     }
 
-    func testCrashDuringEncodingTrashesWhatItCannotIdentify() async throws {
+    func testCrashDuringEncodingDeletesTheHalfWrittenFile() async throws {
         let (path, data) = try await crash(after: .journalWritten)
-        // A half-written file whose inode was never noted.
+        // A half-written file whose inode was never noted: deleted, not left in the Trash.
         let work = try XCTUnwrap(journal.entries().first?.entry.workFolder)
         fm.createFile(atPath: work + "/encoded.mov", contents: Data(repeating: 3, count: 100))
         let report = sweepAfterCrash()
+        XCTAssertEqual(report.deleted.map { ($0 as NSString).lastPathComponent }, ["encoded.mov"])
+        XCTAssertEqual(report.trashed, [])
+        XCTAssertEqual(trashed(), [])
+        XCTAssertEqual(contents(path), data)
+        assertClean(path)
+    }
+
+    func testCrashDuringEncodingTrashesWhatItCannotIdentify() async throws {
+        let (path, data) = try await crash(after: .journalWritten)
+        let work = try XCTUnwrap(journal.entries().first?.entry.workFolder)
+        // Another name, another extension, and an encoded.mov with a second link elsewhere: all trashed.
+        fm.createFile(atPath: work + "/other.mov", contents: Data(repeating: 1, count: 100))
+        fm.createFile(atPath: work + "/encoded.mp4", contents: Data(repeating: 2, count: 100))
+        let linked = home + "/linked.mov"
+        fm.createFile(atPath: linked, contents: Data(repeating: 3, count: 100))
+        try fm.linkItem(atPath: linked, toPath: work + "/encoded.mov")
+        let report = sweepAfterCrash()
         XCTAssertEqual(report.deleted, [])
-        XCTAssertEqual(report.trashed.map { ($0 as NSString).lastPathComponent }, ["encoded.mov"])
+        XCTAssertEqual(Set(report.trashed.map { ($0 as NSString).lastPathComponent }),
+                       ["other.mov", "encoded.mp4", "encoded.mov"])
+        XCTAssertEqual(contents(linked), Data(repeating: 3, count: 100))
         XCTAssertEqual(contents(path), data)
         assertClean(path)
     }
@@ -1016,6 +1035,19 @@ final class ShrinkVideosTests: XCTestCase {
         let result = await service(open: true).shrink(path: path, quality: .sameSize)
         XCTAssertEqual(result.outcome, .skipped(.openElsewhere))
         XCTAssertEqual(contents(path), originalData)
+    }
+
+    func testFileOpenedDuringTheEncodeIsSkippedBeforeTheSwap() async throws {
+        let path = try await movie()
+        let originalData = contents(path)
+        let checks = Counter()
+        var shrinker = service()
+        // Free before the encode, open by the time the new file is ready.
+        shrinker.isOpenElsewhere = { _ in checks.next() > 1 }
+        let result = await shrinker.shrink(path: path, quality: .sameSize)
+        XCTAssertEqual(result.outcome, .skipped(.openElsewhere))
+        XCTAssertEqual(checks.next(), 3, "checked before the encode and again before the swap")
+        assertUntouched(path, originalData)
     }
 
     func testLsofOutputIgnoresThisAppFinderQuickLookAndSpotlight() {

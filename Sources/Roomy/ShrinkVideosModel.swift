@@ -59,8 +59,11 @@ final class ShrinkVideosModel {
     } ?? .standard
 
     func makeService() -> ShrinkVideosService {
-        ShrinkVideosService(policy: AppEnvironment.policy, history: AppEnvironment.history, journal: Self.journal,
-                            minimumBytes: Self.minimumBytes)
+        // The flow test's fixture is its own file in its sandbox: it skips lsof, which can take seconds per check.
+        let neverOpen: @Sendable (String) -> Bool = { _ in false }
+        return ShrinkVideosService(policy: AppEnvironment.policy, history: AppEnvironment.history, journal: Self.journal,
+                            minimumBytes: Self.minimumBytes,
+                            isOpenElsewhere: AppEnvironment.isFlowTest ? neverOpen : nil)
     }
 
     init() {

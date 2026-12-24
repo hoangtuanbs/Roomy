@@ -268,7 +268,7 @@ public struct AutoCleanPlanner: Sendable {
         guard let rootEntry = DirectoryReader.entry(atPath: realRoot), rootEntry.device == entry.device else {
             return .skip(String(localized: "This is on another disk."))
         }
-        if CloudPlaceholder.isInCloudFolder(real) || CloudPlaceholder.isInCloudFolder(path) || Self.isUbiquitous(path) {
+        if CloudPlaceholder.isInCloudFolder(real) || CloudPlaceholder.isInCloudFolder(path) || CloudPlaceholder.isUbiquitous(path) {
             return .skip(String(localized: "This is in a cloud folder."))
         }
         switch policy.verdict(for: path) {
@@ -361,15 +361,6 @@ public struct AutoCleanPlanner: Sendable {
             .compactMap { $0 }.max() ?? Date()
         #else
         return .distantPast
-        #endif
-    }
-
-    /// True for an item iCloud keeps in sync, such as in Desktop & Documents with iCloud Drive on.
-    static func isUbiquitous(_ path: String) -> Bool {
-        #if canImport(Darwin)
-        return (try? FileNameBytes.fileURL(path).resourceValues(forKeys: [.isUbiquitousItemKey]))?.isUbiquitousItem == true
-        #else
-        return false
         #endif
     }
 

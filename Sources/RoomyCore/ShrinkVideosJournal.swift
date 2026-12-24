@@ -111,7 +111,8 @@ public struct ShrinkJournal: Sendable {
         public var workFolder: String
         public var workVolume: String
         public var workVolumeRoot: String
-        /// The encoded file's inode on the work folder's volume, once it exists: the only file this feature deletes.
+        /// The encoded file's inode on the work folder's volume, once it exists: the only file this feature deletes
+        /// (apart from the half-written `encoded.<ext>` an encode stopped by a crash leaves before this is noted).
         public var encodedInode: UInt64?
         /// "Name (original).mov", noted before the original is renamed to it.
         public var aside: String?
@@ -264,7 +265,8 @@ public struct ShrinkJournal: Sendable {
         return done
     }
 
-    /// Empties the entry's work folder: the recorded encoded file is deleted, anything else goes to the Trash, and
+    /// Empties the entry's work folder: the recorded encoded file (or an unfinished encode's) is deleted, anything
+    /// else goes to the Trash, and
     /// the empty folders are removed. True only when the work folder is confirmed gone on its own volume: the volume
     /// is mounted and the nearest folder above it that exists is on that volume.
     @discardableResult
@@ -286,7 +288,7 @@ public struct ShrinkJournal: Sendable {
                 let item = DiskScanner.join(folder, name)
                 let isEncoded = DirectoryReader.entry(atPath: item)?.kind == .file
                     && ShrinkVolume.holds(item, inode: entry.encodedInode, on: entry.workVolume)
-                if isEncoded, (try? fm.removeItem(atPath: item)) != nil {
+                if isEncoded || isUnfinishedEncode(name: name, at: item, of: entry), (try? fm.removeItem(atPath: item)) != nil {
                     report.deleted.append(item)
                 } else if (try? trasher.moveToTrash(path: item)) != nil {
                     report.trashed.append(item)
@@ -300,6 +302,21 @@ public struct ShrinkJournal: Sendable {
         var above = (folder as NSString).deletingLastPathComponent
         while FileIdentity(path: above) == nil, above != "/" { above = (above as NSString).deletingLastPathComponent }
         return ShrinkVolume.info(ofFolder: above)?.uuid == entry.workVolume
+    }
+
+    /// True for the partial file an encode stopped by a crash leaves behind, before its inode could be noted: only
+    /// a plain file (no links) named exactly `encoded.<the video's extension>`, directly inside a work folder named
+    /// `RoomyShrink-<UUID>`, for an entry whose encode never finished (no encoded inode, nothing renamed yet).
+    /// Deleted rather than trashed, so a crash does not leave a large half-written video in the Trash.
+    static func isUnfinishedEncode(name: String, at item: String, of entry: Entry) -> Bool {
+        guard entry.encodedInode == nil, entry.aside == nil,
+              name == "encoded." + (entry.video as NSString).pathExtension else { return false }
+        let folderName = (entry.workFolder as NSString).lastPathComponent
+        guard folderName.hasPrefix(ShrinkVideosService.temporaryPrefix),
+              UUID(uuidString: String(folderName.dropFirst(ShrinkVideosService.temporaryPrefix.count))) != nil,
+              let file = DirectoryReader.entry(atPath: item), file.kind == .file, file.linkCount == 1
+        else { return false }
+        return true
     }
 
     /// Removes a folder only when it is empty (`rmdir`), so nothing in it can be lost.
@@ -332,6 +349,7 @@ public enum OpenFileCheck {
     }
 
     /// True when another app may have the file open: lsof lists one, or lsof did not answer within `timeout`.
+    /// It waits for lsof, so callers in a task run it on a dispatch queue (see `ShrinkVideosService.openElsewhere`).
     /// (`lsof -b`, which avoids calls that can block, cannot look files up by name on macOS, so a timeout guards it.)
     public static func mayBeOpenElsewhere(_ path: String, timeout: TimeInterval = 5) -> Bool {
         #if os(macOS)
@@ -356,7 +374,8 @@ public enum OpenFileCheck {
             process.terminate()
             return true
         }
-        _ = read.wait(timeout: .now() + 1)
+        // The output is read only once the reader has finished; a reader still going counts as "may be open".
+        if read.wait(timeout: .now() + 1) == .timedOut { return true }
         return !others(inOutput: String(decoding: box.data, as: UTF8.self),
                        me: ProcessInfo.processInfo.processIdentifier).isEmpty
         #else

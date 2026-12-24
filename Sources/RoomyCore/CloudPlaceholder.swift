@@ -21,6 +21,16 @@ public enum CloudPlaceholder {
         return slashed.contains("/Library/Mobile Documents/") || slashed.contains("/Library/CloudStorage/")
     }
 
+    /// True for an item iCloud keeps in sync, such as in Desktop & Documents with iCloud Drive on (where the path
+    /// itself names no cloud folder).
+    public static func isUbiquitous(_ path: String) -> Bool {
+        #if canImport(Darwin)
+        return (try? FileNameBytes.fileURL(path).resourceValues(forKeys: [.isUbiquitousItemKey]))?.isUbiquitousItem == true
+        #else
+        return false
+        #endif
+    }
+
     /// Reads the flags of one item. Nil when it cannot be read.
     public static func isDataless(path: String) -> Bool? {
         guard let entry = DirectoryReader.entry(atPath: path) else { return nil }

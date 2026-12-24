@@ -948,7 +948,8 @@ final class FlowTest {
         try expect(shrink.estimatedSaving > 0, "no saving is estimated")
         shrink.quality = .sameSize
         shrink.start()
-        try await waitUntil("the shrink", limit: 90) { shrink.phase == .finished }
+        // A two-second fixture encodes in a few seconds; a stall fails here instead of using up the time limit.
+        try await waitUntil("the shrink", limit: 30) { shrink.phase == .finished }
         guard let result = shrink.results.first, shrink.results.count == 1 else { throw Failure("no result") }
         try expect(result.succeeded, "shrinking failed: \(result.message ?? "?")")
         guard let trash = result.trashedTo else { throw Failure("no Trash location for the original") }
