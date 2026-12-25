@@ -617,7 +617,7 @@ struct HoverCaption: View {
 
     var body: some View {
         Group {
-            if let tree = model.tree, let node = model.hovered ?? model.selection, !tree.flags(node).contains(.removed) {
+            if let tree = model.tree, let node = model.hovered ?? model.selection, tree.contains(node), !tree.flags(node).contains(.removed) {
                 let category = model.category(of: node)
                 HStack(spacing: 8) {
                     IconTile(symbol: category.symbol, gradient: .tile(category.color), size: 18)

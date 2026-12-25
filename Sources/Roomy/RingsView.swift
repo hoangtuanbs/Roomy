@@ -150,7 +150,7 @@ private struct RingsChart: View {
 
     var body: some View {
         GeometryReader { geo in
-            if let tree = model.tree {
+            if let tree = model.tree, tree.contains(folder) {
                 let _ = model.treeVersion
                 let geometry = RingGeometry(size: geo.size)
                 let arcs = Sunburst.layout(tree: tree, center: folder, maxDepth: RingGeometry.depth, minSpan: 0.003)

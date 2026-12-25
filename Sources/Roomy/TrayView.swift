@@ -259,7 +259,7 @@ private struct TrayChip: View {
     @State private var isHovered = false
 
     var body: some View {
-        if let tree = model.tree {
+        if let tree = model.tree, tree.contains(node) {
             let color = model.category(of: node).color
             let path = tree.path(of: node)
 

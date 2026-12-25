@@ -534,6 +534,14 @@ final class AppModel {
         var folderPath: String?
         var selectionPath: String?
         var trayPaths: [String] = []
+        var compressPaths: [String] = []
+        var queuePaths: [String] = []
+        if let old = tree {
+            // The compress sheet can stay open while a refresh lands: its items carry over by path even without
+            // keepPlace, so it never shows (or counts) another item of the new tree.
+            compressPaths = compressTargets.filter(old.contains).map { old.path(of: $0) }
+            queuePaths = compressQueue.filter(old.contains).map { old.path(of: $0) }
+        }
         if keepPlace, let old = tree {
             folderPath = old.path(of: currentFolder)
             selectionPath = selection.map { old.path(of: $0) }
@@ -544,6 +552,9 @@ final class AppModel {
         currentFolder = folderPath.flatMap { new.index(ofPath: $0) } ?? ScanTree.root
         selection = selectionPath.flatMap { new.index(ofPath: $0) }
         basket = Set(trayPaths.compactMap { new.index(ofPath: $0) })
+        compressTargets = compressPaths.compactMap { new.index(ofPath: $0) }
+        compressQueue = queuePaths.compactMap { new.index(ofPath: $0) }
+        if showCompress, compressTargets.isEmpty, !isCompressing, compressResults == nil { showCompress = false }
         hovered = nil
         scannedAt = date
         isRefreshing = false

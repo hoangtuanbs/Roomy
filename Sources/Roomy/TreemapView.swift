@@ -197,7 +197,7 @@ private struct TreemapCanvas: View {
 
     var body: some View {
         GeometryReader { geo in
-            if let tree = model.tree {
+            if let tree = model.tree, tree.contains(folder) {
                 let version = model.treeVersion
                 let tiles = memory.layout(tree: tree, version: version, folder: folder, size: geo.size) {
                     TreemapBuilder.tiles(tree: tree, folder: folder, in: CGRect(origin: .zero, size: geo.size))

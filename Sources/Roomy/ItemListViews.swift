@@ -81,7 +81,8 @@ struct FolderListView: View {
                 .itemListActions(model)
                 // Only short lists animate their rows, so a folder with thousands of items stays quick.
                 .animation(Motion.list(children.count, reduceMotion), value: children)
-                .id(model.currentFolder)
+                // A new scan's tree starts a new list, so no row of the old one is drawn against it.
+                .id(FolderListID(tree: model.tree.map(ObjectIdentifier.init), folder: model.currentFolder))
             }
         }
     }
@@ -129,6 +130,7 @@ struct BiggestFilesView: View {
                     .scrollContentBackground(.hidden)
                     .itemListActions(model)
                     .animation(Motion.list(files.count, reduceMotion), value: files)
+                    .id(model.tree.map(ObjectIdentifier.init))
                 }
             }
         }
@@ -333,4 +335,10 @@ struct ItemRow: View {
         if size >= 100_000_000 { return Color(red: 0.92, green: 0.52, blue: 0.20) }
         return .primary
     }
+}
+
+/// Which list the folder view shows: a folder of one scan's tree.
+private struct FolderListID: Hashable {
+    let tree: ObjectIdentifier?
+    let folder: ScanTree.Index
 }

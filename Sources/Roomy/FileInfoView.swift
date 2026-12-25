@@ -73,7 +73,7 @@ private struct FileInfoDetails: View {
     @State private var copied = false
 
     var body: some View {
-        if let tree = model.tree {
+        if let tree = model.tree, tree.contains(node) {
             let path = model.path(of: node)
             let category = model.category(of: node)
             let verdict = model.verdict(for: node)
