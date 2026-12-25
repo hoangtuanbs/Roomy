@@ -358,7 +358,7 @@ final class AppModel {
             ("Desktop", "menubar.dock.rectangle"), ("Documents", "doc"), ("Downloads", "arrow.down.circle"),
             ("Pictures", "photo"), ("Movies", "film"), ("Developer", "hammer"), ("Development", "hammer"),
         ]
-        var list = [Location(path: home, name: NSUserName(), symbol: "house")]
+        var list = [Location(path: home, name: (home as NSString).lastPathComponent, symbol: "house")]
         for (name, symbol) in standard where fm.fileExists(atPath: home + "/" + name) {
             list.append(Location(path: home + "/" + name, name: name, symbol: symbol))
         }
