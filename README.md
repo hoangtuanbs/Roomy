@@ -489,13 +489,8 @@ Locally, `VERSION=1.0.0 BUILD_NUMBER=7 ./scripts/build-app.sh` builds with a ver
 `--snapshot <file.png>` saves the window as an image and quits, which is how `docs/screenshot.png` is made.
 
 `RoomyDisk --flow-test <sandbox>` runs the app's flows end to end on the real models and sheets: scanning, Review
-<<<<<<< HEAD
-and Clean, Compress, Smart Clean, Duplicates (files and folders), the Uninstaller, Space Hunters, Cloud Space, the background check and
+and Clean, Compress, Shrink Videos, Smart Clean, Duplicates (files and folders), the Uninstaller, Space Hunters, Cloud Space, the background check and
 Quick Clean, Disk Health, CSV export, the space report, the notification routes, Settings and the translations. It prints
-=======
-and Clean, Compress, Shrink Videos, Smart Clean, Duplicates, the Uninstaller, Space Hunters, Cloud Space, the background check and
-Quick Clean, Disk Health, CSV export, the notification routes, Settings and the translations. It prints
->>>>>>> a171fbd (Translate Shrink Videos and describe it in the README)
 `flow: PASS <name>` or `flow: FAIL <name>: <reason>` for each and exits with status 1 when any fails;
 `--flow-only <name>,<name>` runs only some. It only runs on a folder inside `$TMPDIR` or `$RUNNER_TEMP` (the Build
 workflow makes one with sample files): the features look in `<sandbox>/home` instead of your home folder, settings
