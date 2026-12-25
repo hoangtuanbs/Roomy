@@ -223,8 +223,6 @@ final class FlowTest {
     }
     nonisolated(unsafe) private static var heartbeat: DispatchSourceTimer?
 
-    /// What the main thread is doing while it doesn't answer: a 2-second `sample` of this app (the tool that ships with
-    /// macOS, which may look at its own user's processes), cut down to the main thread's busiest calls.
     /// The main thread, noted when the watchdog starts, so another thread can ask it for its backtrace.
     nonisolated(unsafe) private static var mainPThread: pthread_t?
 
@@ -233,37 +231,42 @@ final class FlowTest {
     nonisolated private static func printMainThreadBacktrace() {
         guard let main = mainPThread else { return }
         signal(SIGUSR2) { _ in
-            var frames = [UnsafeMutableRawPointer?](repeating: nil, count: 64)
-            let count = backtrace(&frames, Int32(frames.count))
-            let header = "flow: backtrace of the main thread\n"
-            _ = header.withCString { Darwin.write(1, $0, strlen($0)) }
-            backtrace_symbols_fd(&frames, count, 1)
+            // No allocation in here: the main thread may be stuck holding the allocator's lock.
+            withUnsafeTemporaryAllocation(of: UnsafeMutableRawPointer?.self, capacity: 64) { frames in
+                let count = backtrace(frames.baseAddress, 64)
+                let header: StaticString = "flow: backtrace of the main thread\n"
+                _ = Darwin.write(1, header.utf8Start, header.utf8CodeUnitCount)
+                backtrace_symbols_fd(frames.baseAddress, count, 1)
+            }
         }
+        fflush(stdout)
         pthread_kill(main, SIGUSR2)
         Thread.sleep(forTimeInterval: 0.5)
         fflush(stdout)
     }
 
+    /// What the main thread is doing while it doesn't answer: a 2-second `sample` of this app (the tool that ships with
+    /// macOS, which may look at its own user's processes), cut down to the main thread's busiest calls.
     nonisolated private static func printMainThreadSample() {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/sample")
-        process.arguments = [String(ProcessInfo.processInfo.processIdentifier), "2", "-mayDie"]
-        let pipe = Pipe()
-        process.standardOutput = pipe
+        let report = FileManager.default.temporaryDirectory.appendingPathComponent("flow-sample-\(UUID().uuidString).txt")
+        defer { try? FileManager.default.removeItem(at: report) }
+        process.arguments = [String(ProcessInfo.processInfo.processIdentifier), "2", "-mayDie", "-file", report.path]
         let errors = Pipe()
+        process.standardOutput = errors
         process.standardError = errors
         do { try process.run() } catch {
             print("flow: note could not sample the main thread: \(error.localizedDescription)")
             printMainThreadBacktrace()
             return
         }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
         let errorText = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         process.waitUntilExit()
+        let data = (try? Data(contentsOf: report)) ?? Data()
         let lines = String(decoding: data, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false)
         // The call graph lists each thread; the main thread's block starts at its "com.apple.main-thread" line and
-        // ends at the next thread. Its deepest frames say where it waits, so keep the lines with the most samples
-        // down to 40 levels.
+        // ends at the next thread. Its deepest frames say where it waits, so keep its first 60 lines.
         guard let start = lines.firstIndex(where: { $0.contains("com.apple.main-thread") }) else {
             let why = errorText.split(separator: "\n").prefix(3).joined(separator: " / ")
             print("flow: note sample gave no main thread (status \(process.terminationStatus)): \(why.prefix(300))")
