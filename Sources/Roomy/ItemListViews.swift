@@ -7,7 +7,8 @@ struct NodeMenu: View {
     let node: ScanTree.Index
 
     var body: some View {
-        if let tree = model.tree {
+        // The list can still hand over a row of the tree it showed before, for one update after a new scan replaced it.
+        if let tree = model.tree, tree.contains(node) {
             let kind = tree.kind(node)
             if kind == .directory {
                 Button("Open Folder") { model.open(node) }
@@ -157,7 +158,8 @@ struct ItemRow: View {
     @State private var hovering = false
 
     var body: some View {
-        if let tree = model.tree {
+        // The list can still hand over a row of the tree it showed before, for one update after a new scan replaced it.
+        if let tree = model.tree, tree.contains(node) {
             let kind = tree.kind(node)
             let category = model.category(of: node)
             let verdict = model.verdict(for: node)

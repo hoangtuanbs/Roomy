@@ -84,6 +84,10 @@ public final class ScanTree: @unchecked Sendable {
 
     public var count: Int { names.count }
 
+    /// Whether `i` is an item of this tree. A view can still hold an index from the tree it showed before, and a new
+    /// scan's tree may have fewer items, so a view checks before it reads one.
+    public func contains(_ i: Index) -> Bool { Int(i) >= 0 && Int(i) < names.count }
+
     /// True when every folder was read and answered, so the tree is the folder as it is now. Only such a tree is saved
     /// to the cache or recorded in the size history: a partial one would show the folders that did not answer as
     /// empty, and later comparisons would read that as a shrink.
