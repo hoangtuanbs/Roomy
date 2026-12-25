@@ -210,6 +210,7 @@ final class FlowTest {
                     reported = true
                     print("flow: note the main thread has not answered for \(Int(quiet)) s, during \(step()); \(screenState())")
                     fflush(stdout)
+                    printMainThreadSample()
                 } else if quiet < 3, reported {
                     reported = false
                     print("flow: note the main thread answers again, during \(step())")
@@ -220,6 +221,40 @@ final class FlowTest {
         thread.start()
     }
     nonisolated(unsafe) private static var heartbeat: DispatchSourceTimer?
+
+    /// What the main thread is doing while it doesn't answer: a 2-second `sample` of this app (the tool that ships with
+    /// macOS, which may look at its own user's processes), cut down to the main thread's busiest calls.
+    nonisolated private static func printMainThreadSample() {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/sample")
+        process.arguments = [String(ProcessInfo.processInfo.processIdentifier), "2", "-mayDie"]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        do { try process.run() } catch {
+            print("flow: note could not sample the main thread: \(error.localizedDescription)")
+            return
+        }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        let lines = String(decoding: data, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false)
+        // The call graph lists each thread; the main thread's block starts at its "com.apple.main-thread" line and
+        // ends at the next thread. Its deepest frames say where it waits, so keep the lines with the most samples
+        // down to 40 levels.
+        guard let start = lines.firstIndex(where: { $0.contains("com.apple.main-thread") }) else {
+            print("flow: note the sample has no main thread")
+            return
+        }
+        var block: [Substring] = []
+        for line in lines[(start + 1)...] {
+            if line.contains("Thread_") || line.trimmingCharacters(in: .whitespaces).isEmpty { break }
+            block.append(line)
+        }
+        for line in block.prefix(60) {
+            print("flow: sample \(line.trimmingCharacters(in: .whitespaces).prefix(220))")
+        }
+        fflush(stdout)
+    }
 
     /// The windows of other apps on screen, such as a permission prompt or a Finder dialog in front of RoomyDisk.
     /// Only the apps' names are read, which needs no screen recording permission.
