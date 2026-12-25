@@ -121,11 +121,16 @@ XML
 echo "Built $ZIP, signed, notarized and stapled, with build/appcast.xml"
 
 if [[ "$PUBLISH" == "--publish" ]]; then
-    cat > build/notes.md <<NOTES
+    # The notes written for this version, when there are any (docs/release-notes/<version>.md), else a short default.
+    if [[ -f "docs/release-notes/$VERSION.md" ]]; then
+        cp "docs/release-notes/$VERSION.md" build/notes.md
+    else
+        cat > build/notes.md <<NOTES
 Download **RoomyDisk-$VERSION.zip**, unzip it and move **RoomyDisk.app** to Applications.
 This version is signed and notarized by Apple. Installed copies update themselves.
 Runs on Apple silicon and Intel Macs with macOS 14 or later.
 NOTES
+    fi
     # A tag that is already pushed says which commit this is, so --target is only for a new one. GitHub refuses --target
     # from a workflow's own token when that commit's workflow files differ from the default branch's, and they usually
     # do: hoangtuanbs/Roomy only gets tags, so its main stays behind.
