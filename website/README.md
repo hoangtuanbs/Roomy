@@ -69,4 +69,5 @@ Optional bot check: create a free Cloudflare Turnstile widget for the site (host
 ## Updating screenshots
 
 Replace the files in `assets/img/` with the same names (`treemap`, `rings`, `smart-clean`, `duplicates`,
-`uninstaller`, `space-hunters`, `cloud-space`, `disk-health`, `menu-bar`), as `.jpg` plus `.webp`.
+`uninstaller`, `space-hunters`, `cloud-space`, `disk-health`, `menu-bar`), as `.jpg` (1000 px wide; the menu bar 1000 px tall). The screens come from the screen tour:
+`RoomyDisk --scan <folder> --tour <dir>`, with `CFFIXED_USER_HOME` set to a demo home so no personal files show.

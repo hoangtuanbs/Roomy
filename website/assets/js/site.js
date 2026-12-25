@@ -90,7 +90,6 @@
   var tabs = [].slice.call(document.querySelectorAll(".tabs [role=tab]"));
   var mac = document.getElementById("mac");
   var shotImg = document.getElementById("shotImg");
-  var shotWebp = document.getElementById("shotWebp");
   var shotPanel = document.getElementById("shot");
   var cap = document.getElementById("shotCap");
   var current = 0, autoTimer = null, userPicked = false;
@@ -109,7 +108,6 @@
     shotPanel.setAttribute("aria-labelledby", t.id);
     mac.classList.add("is-swapping");
     setTimeout(function () {
-      shotWebp.srcset = "assets/img/" + t.dataset.shot + ".webp";
       shotImg.src = "assets/img/" + t.dataset.shot + ".jpg";
       shotImg.alt = "RoomyDisk " + t.textContent + " screen";
       cap.textContent = t.dataset.cap;

@@ -6,7 +6,7 @@ A macOS app that shows what is using space on your disk and helps you free it up
 
 ![RoomyDisk main view](docs/screenshot.png)
 
-*Folders sorted by size on the left and a treemap of the same folder on the right, with two items ticked for cleanup.*
+*A home folder sorted by size on the left, with the disk overview above it, and a treemap of the same folder on the right.*
 
 - **Scan** your home folder, any folder or a whole disk. Folders are read in parallel and hard links are counted once.
   **APFS clones** (copies made with Finder's Duplicate, `cp -c` or apps that clone) share their blocks on disk, so the
@@ -338,8 +338,11 @@ A macOS app that shows what is using space on your disk and helps you free it up
   with sizes, and moves nothing. `roomy-scan clean` lists the same items and asks "Move … to the Trash? [y/N]";
   only "y" moves them (`--yes` skips the question, for scripts). The same safety rules apply, caches of open apps
   are left alone, everything goes to the Trash (never deleted), and the clean shows in Space Freed as "Command Line".
-- **Settings** (⌘,) has three tabs: **General** (the menu bar icon), **Checks & Alerts** (automatic checks, their
-  notice and the low-space alert) and **Updates**.
+- **Settings** (⌘,) has six tabs: **General** (the menu bar icon), **Checks & Alerts** (automatic checks, their
+  notice and the low-space alert), **Watched Folders**, **Usage History**, **Updates** and **Privacy** (crash reports).
+- **Crash reports** (off unless you turn them on in Settings › Privacy, or Help › Crash Reports…): macOS records why
+  RoomyDisk crashed or stopped responding, and with this on RoomyDisk keeps those reports on your Mac for 90 days and
+  tells you when there is a new one. Nothing is sent: you read a report and decide whether to post it on GitHub.
 - **Desktop widget**: right-click the desktop, choose **Edit Widgets…** and search for RoomyDisk. **Free space** comes
   in three sizes: a ring with the startup disk's free space (small), the ring plus two more drives (medium), and used,
   free and size with every drive (large). It turns amber when a disk is getting full and red when it is almost full,
@@ -486,7 +489,8 @@ git push release v1.0.0
 Locally, `VERSION=1.0.0 BUILD_NUMBER=7 ./scripts/build-app.sh` builds with a version number.
 
 `build/RoomyDisk.app/Contents/MacOS/RoomyDisk --scan <folder>` opens RoomyDisk already scanning a folder. Adding
-`--snapshot <file.png>` saves the window as an image and quits, which is how `docs/screenshot.png` is made.
+`--snapshot <file.png>` saves the window as an image and quits. `docs/screenshot.png` and the website's pictures come from the screen tour
+(`--tour <dir>`) run on a demo home folder (`CFFIXED_USER_HOME`), so no personal files show.
 
 `RoomyDisk --flow-test <sandbox>` runs the app's flows end to end on the real models and sheets: scanning, Review
 and Clean, Compress, Shrink Videos, Smart Clean, Duplicates (files and folders), the Uninstaller, Space Hunters, Cloud Space, the background check and
