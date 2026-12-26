@@ -71,3 +71,5 @@ Optional bot check: create a free Cloudflare Turnstile widget for the site (host
 Replace the files in `assets/img/` with the same names (`treemap`, `rings`, `smart-clean`, `duplicates`,
 `uninstaller`, `space-hunters`, `cloud-space`, `disk-health`, `menu-bar`), as `.jpg` (1000 px wide; the menu bar 1000 px tall). The screens come from the screen tour:
 `RoomyDisk --scan <folder> --tour <dir>`, with `CFFIXED_USER_HOME` set to a demo home so no personal files show.
+The Uninstaller, Disk Health and menu bar screens list the real apps and disks of the Mac they run on, so take those on a
+clean Mac or keep the older pictures.
