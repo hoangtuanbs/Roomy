@@ -266,7 +266,7 @@ final class FlowTest {
         let data = (try? Data(contentsOf: report)) ?? Data()
         let lines = String(decoding: data, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false)
         // The call graph lists each thread; the main thread's block starts at its "com.apple.main-thread" line and
-        // ends at the next thread. Its deepest frames say where it waits, so keep its first 60 lines.
+        // ends at the next thread.
         guard let start = lines.firstIndex(where: { $0.contains("com.apple.main-thread") }) else {
             let why = errorText.split(separator: "\n").prefix(3).joined(separator: " / ")
             print("flow: note sample gave no main thread (status \(process.terminationStatus)): \(why.prefix(300))")
@@ -278,7 +278,16 @@ final class FlowTest {
             if line.contains("Thread_") || line.trimmingCharacters(in: .whitespaces).isEmpty { break }
             block.append(line)
         }
-        for line in block.prefix(60) {
+        // The graph runs from the outermost call inwards, busiest branch first, so its busiest path is the opening run
+        // of lines that each sit deeper than the one before. The end of that run says where the main thread waits.
+        func depth(_ line: Substring) -> Int { line.firstIndex(where: \.isNumber).map { line.distance(from: line.startIndex, to: $0) } ?? 0 }
+        var path: [Substring] = []
+        for line in block {
+            if let last = path.last, depth(line) <= depth(last) { break }
+            path.append(line)
+        }
+        let shown = path.count > 45 ? Array(path.prefix(5)) + ["…"] + Array(path.suffix(40)) : path
+        for line in shown {
             print("flow: sample \(line.trimmingCharacters(in: .whitespaces).prefix(220))")
         }
         fflush(stdout)
